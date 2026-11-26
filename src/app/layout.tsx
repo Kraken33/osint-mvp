@@ -20,9 +20,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Roots Tree — Build Your Family Tree & Discover Hidden Relatives",
+  title: "Roots Tree — Check If Your Family Roots Qualify for an EU Passport or Residency",
   description:
-    "Enter your name, add parents and grandparents in a simple downward roots tree, and discover where your family came from.",
+    "Enter the family names you remember in a simple roots tree and check citizenship or residence permit leads across Poland, Latvia, Germany, Lithuania, Romania, and Israel.",
 };
 
 export default function RootLayout({
