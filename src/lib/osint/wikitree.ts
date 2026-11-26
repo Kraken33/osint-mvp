@@ -1,0 +1,180 @@
+import { analyzeSurnames } from "@/lib/onomastics/surnameSignals";
+import { generateSurnameVariants } from "@/lib/translit/variants";
+import type {
+  CandidateProfile,
+  SurnameVariantGroup,
+  WikiTreeRecord,
+} from "@/lib/types";
+
+const wikiTreeCache = new Map<
+  string,
+  { value: WikiTreeRecord[]; expiresAt: number }
+>();
+
+const wikiTreeCandidateCache = new Map<
+  string,
+  { value: CandidateProfile[]; expiresAt: number }
+>();
+
+interface RawWikiTreeMatch {
+  Id?: number;
+  Name?: string;
+  ShortName?: string;
+  BirthDate?: string;
+  DeathDate?: string;
+  BirthLocation?: string;
+}
+
+async function queryWikiTreeRaw(
+  lastName: string,
+  firstName?: string
+): Promise<RawWikiTreeMatch[]> {
+  if (!lastName || lastName.length < 2) return [];
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+
+  try {
+    const params = new URLSearchParams({
+      action: "searchPerson",
+      LastName: lastName,
+      limit: "6",
+    });
+    if (firstName && firstName.length >= 2) {
+      params.set("FirstName", firstName);
+    }
+
+    const url = `https://api.wikitree.com/api.php?${params.toString()}`;
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) return [];
+    const data = (await res.json()) as Array<{ matches?: RawWikiTreeMatch[] }>;
+    return data?.[0]?.matches ?? [];
+  } catch {
+    clearTimeout(timer);
+    return [];
+  }
+}
+
+export async function searchWikiTree(
+  variantGroups: SurnameVariantGroup[]
+): Promise<WikiTreeRecord[]> {
+  const latinTargets = Array.from(
+    new Set(
+      variantGroups.map((g) => g.latinPrimary).filter((v) => v.length >= 2)
+    )
+  ).slice(0, 2);
+
+  if (latinTargets.length === 0) return [];
+
+  const cacheKey = latinTargets.join("|").toLowerCase();
+  const cached = wikiTreeCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const results = await Promise.all(
+    latinTargets.map((t) => queryWikiTreeRaw(t))
+  );
+
+  const uniqueMap = new Map<string, WikiTreeRecord>();
+  for (const m of results.flat()) {
+    if (!m.Name || !m.ShortName) continue;
+    if (!uniqueMap.has(m.Name)) {
+      uniqueMap.set(m.Name, {
+        id: m.Id ?? Math.floor(Math.random() * 1_000_000),
+        wikiId: m.Name,
+        shortName: m.ShortName,
+        birthDate:
+          m.BirthDate && m.BirthDate !== "0000-00-00" ? m.BirthDate : undefined,
+        deathDate:
+          m.DeathDate && m.DeathDate !== "0000-00-00" ? m.DeathDate : undefined,
+        birthLocation: m.BirthLocation || undefined,
+        url: `https://www.wikitree.com/wiki/${encodeURIComponent(m.Name)}`,
+      });
+    }
+  }
+
+  const records = Array.from(uniqueMap.values()).slice(0, 6);
+  wikiTreeCache.set(cacheKey, {
+    value: records,
+    expiresAt: Date.now() + 1000 * 60 * 30,
+  });
+
+  return records;
+}
+
+function extractYear(birthDate?: string): number | undefined {
+  if (!birthDate || birthDate === "0000-00-00") return undefined;
+  const m = birthDate.match(/^(\d{4})/);
+  if (!m) return undefined;
+  const yr = Number.parseInt(m[1], 10);
+  return yr > 0 ? yr : undefined;
+}
+
+export async function searchWikiTreeCandidates(
+  firstName: string,
+  lastName: string
+): Promise<CandidateProfile[]> {
+  const cleanLast = lastName.trim();
+  const cleanFirst = firstName.trim();
+  if (!cleanLast) return [];
+
+  const cacheKey = `${cleanFirst}|${cleanLast}`.toLowerCase();
+  const cached = wikiTreeCandidateCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const latLast = generateSurnameVariants(cleanLast).latinPrimary;
+  const latFirst = cleanFirst
+    ? generateSurnameVariants(cleanFirst).latinPrimary
+    : "";
+
+  const candidates: CandidateProfile[] = [];
+  const seen = new Set<string>();
+
+  const surnameCountries = Array.from(
+    new Set(analyzeSurnames([cleanLast]).flatMap((s) => s.countries))
+  );
+
+  const pushMatches = (
+    matches: RawWikiTreeMatch[],
+    matchType: CandidateProfile["matchType"]
+  ) => {
+    for (const m of matches) {
+      if (!m.Name || !m.ShortName || seen.has(m.Name)) continue;
+      seen.add(m.Name);
+      candidates.push({
+        id: `wikitree-${m.Name}`,
+        fullName: m.ShortName,
+        birthYear: extractYear(m.BirthDate),
+        birthLocation: m.BirthLocation || undefined,
+        source: "WikiTree",
+        matchType,
+        detectedCountries: surnameCountries,
+        url: `https://www.wikitree.com/wiki/${encodeURIComponent(m.Name)}`,
+      });
+    }
+  };
+
+  if (latFirst.length >= 2) {
+    const exact = await queryWikiTreeRaw(latLast, latFirst);
+    pushMatches(exact, "exact_name");
+  }
+
+  if (candidates.length < 3) {
+    const broad = await queryWikiTreeRaw(latLast);
+    pushMatches(broad, "surname_branch");
+  }
+
+  const trimmed = candidates.slice(0, 6);
+  wikiTreeCandidateCache.set(cacheKey, {
+    value: trimmed,
+    expiresAt: Date.now() + 1000 * 60 * 30,
+  });
+  return trimmed;
+}
