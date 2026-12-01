@@ -17,10 +17,16 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { DeepReportSections } from "@/components/DeepReportSections";
 import { COUNTRY_META } from "@/lib/i18n/translations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type {
+  DeepArchiveAddon,
+  DeepResearchJobState,
+  FullDossierAddon,
   LeadMatchStrength,
+  PaidReportTier,
+  ReportTier,
   TreeScanFullReport,
   TreeScanTeaser,
 } from "@/lib/tree/treeTypes";
@@ -28,10 +34,15 @@ import type { Locale } from "@/lib/types";
 
 interface RootsResultsViewProps {
   locale: Locale;
+  tier: ReportTier;
   teaser: TreeScanTeaser;
   fullReport: TreeScanFullReport | null;
+  deepJob: DeepResearchJobState;
+  deepArchiveAddon: DeepArchiveAddon | null;
+  fullDossierAddon: FullDossierAddon | null;
   unlocked: boolean;
-  onOpenUnlock: () => void;
+  onOpenUnlock: (preferredTier?: PaidReportTier) => void;
+  onRetryDeepResearch: () => void;
   onEditTree: () => void;
   onResetTree: () => void;
 }
@@ -44,14 +55,20 @@ const STRENGTH_BADGE_STYLES: Record<LeadMatchStrength, string> = {
 
 export function RootsResultsView({
   locale,
+  tier,
   teaser,
   fullReport,
+  deepJob,
+  deepArchiveAddon,
+  fullDossierAddon,
   unlocked,
   onOpenUnlock,
+  onRetryDeepResearch,
   onEditTree,
   onResetTree,
 }: RootsResultsViewProps) {
   const t = TREE_TRANSLATIONS[locale].results;
+  const pricingTiers = TREE_TRANSLATIONS[locale].pricing.tiers;
   const hasFindings =
     teaser.totalLeads > 0 ||
     teaser.borderMatchesCount > 0 ||
@@ -216,10 +233,44 @@ export function RootsResultsView({
               {t.lockedSubtitle}
             </p>
 
+            {/* Quick 3-tier anchor strip (€5 / €10 / €20) */}
+            <div className="mt-4 grid grid-cols-3 gap-1.5 text-center">
+              <button
+                type="button"
+                onClick={() => onOpenUnlock("basic")}
+                className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-2 transition hover:border-[#172B4D]"
+              >
+                <div className="text-sm font-extrabold text-[#172B4D]">€5</div>
+                <div className="truncate text-[10px] font-medium text-slate-500">
+                  {pricingTiers.basic.name}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenUnlock("deep_archive")}
+                className="rounded-xl border border-[#B8873B]/60 bg-[#FDF8EE] p-2 transition hover:border-[#172B4D]"
+              >
+                <div className="text-sm font-extrabold text-[#8A6120]">€10</div>
+                <div className="truncate text-[10px] font-semibold text-[#8A6120]">
+                  {pricingTiers.deep_archive.name}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenUnlock("full_dossier")}
+                className="rounded-xl border border-[#172B4D]/30 bg-[#172B4D]/5 p-2 transition hover:border-[#172B4D]"
+              >
+                <div className="text-sm font-extrabold text-[#172B4D]">€20</div>
+                <div className="truncate text-[10px] font-semibold text-[#172B4D]">
+                  {pricingTiers.full_dossier.name}
+                </div>
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={onOpenUnlock}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68]"
+              onClick={() => onOpenUnlock("deep_archive")}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68]"
             >
               <LockOpen className="h-4 w-4" aria-hidden="true" />
               <span>{t.unlockCta}</span>
@@ -245,6 +296,17 @@ export function RootsResultsView({
               </p>
             </div>
           </div>
+
+          {/* Deep Research Progress / €10 & €20 Reports / Post-€5 Upsell */}
+          <DeepReportSections
+            locale={locale}
+            tier={tier}
+            deepJob={deepJob}
+            deepArchiveAddon={deepArchiveAddon}
+            fullDossierAddon={fullDossierAddon}
+            onOpenUpgrade={(pref) => onOpenUnlock(pref)}
+            onRetryDeepResearch={onRetryDeepResearch}
+          />
 
           {/* 1. Real Archive & Genealogy Leads */}
           {fullReport.leads.length > 0 && (
@@ -554,7 +616,7 @@ export function RootsResultsView({
         <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-[#F8F7F4]/95 pt-2.5 backdrop-blur-md md:hidden">
           <button
             type="button"
-            onClick={onOpenUnlock}
+            onClick={() => onOpenUnlock("deep_archive")}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#1E3A68]"
           >
             <LockOpen className="h-4 w-4" aria-hidden="true" />

@@ -1,5 +1,17 @@
 import type { Locale } from "@/lib/types";
-import type { LeadMatchStrength, PersonRelation } from "@/lib/tree/treeTypes";
+import type {
+  LeadMatchStrength,
+  PaidReportTier,
+  PersonRelation,
+} from "@/lib/tree/treeTypes";
+
+export interface PricingTierCopy {
+  name: string;
+  tagline: string;
+  badge?: string;
+  eta: string;
+  features: string[];
+}
 
 export interface TreeTranslations {
   header: {
@@ -77,6 +89,59 @@ export interface TreeTranslations {
     editTreeBtn: string;
     newTreeBtn: string;
   };
+  pricing: {
+    modalBadge: string;
+    upgradeModalBadge: string;
+    modalTitle: string;
+    upgradeModalTitle: string;
+    modalSubtitle: string;
+    upgradeModalSubtitle: string;
+    includedLabel: string;
+    upgradeDiffNote: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    emailHint: string;
+    payCta: (eur: number) => string;
+    upgradeCta: (diffEur: number) => string;
+    processing: string;
+    cancelButton: string;
+    guarantee: string;
+    tiers: Record<PaidReportTier, PricingTierCopy>;
+  };
+  deepReport: {
+    jobRunningTitle: string;
+    jobRunningSub: string;
+    jobFailedTitle: string;
+    retryBtn: string;
+    upsellAfterBasicBadge: string;
+    upsellAfterBasicTitle: string;
+    upsellAfterBasicSub: string;
+    upsellToDeepBtn: string;
+    upsellToDossierBtn: string;
+    upsellAfterDeepTitle: string;
+    upsellAfterDeepSub: string;
+    upsellDeepToDossierBtn: string;
+    deepArchiveTitle: string;
+    townHistoriesTitle: string;
+    deepFindingsTitle: string;
+    lettersTitle: string;
+    lettersSub: string;
+    copyLetterBtn: string;
+    copiedBtn: string;
+    dossierTitle: string;
+    printPdfBtn: string;
+    pathwayAuditsTitle: string;
+    chanceLabel: Record<"high" | "medium" | "low", string>;
+    languageLabel: string;
+    timelineLabel: string;
+    blockersLabel: string;
+    documentsLabel: string;
+    roadmapTitle: string;
+    warningsTitle: string;
+    citationsTitle: string;
+    engineLabel: string;
+    actionLabel: string;
+  };
   unlockModal: {
     badge: string;
     title: string;
@@ -95,7 +160,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     header: {
       subtitle: "Family Roots Explorer",
       badge: "LIVE OSINT",
-      promisePill: "Free Live Scan • €5 to Unlock",
+      promisePill: "Free Live Scan • From €5",
     },
     hero: {
       badge: "Live Archive Research • Up to 4 Generations",
@@ -170,12 +235,12 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       analyzedSummary: (peopleCount, generations) =>
         `Based on ${peopleCount} ${peopleCount === 1 ? "person" : "people"} across ${generations} ${generations === 1 ? "generation" : "generations"}`,
       aiVerifiedBadge: "AI-Verified Citations",
-      lockedBadge: "FULL REPORT LOCKED",
-      lockedTitle: "Unlock real archive links & full dossier for €5",
+      lockedBadge: "REPORT LOCKED • PACKAGES FROM €5",
+      lockedTitle: "Choose how deep to unlock your roots report",
       lockedSubtitle:
-        "Reveal exact record titles, clickable source URLs, nationalities, archive case numbers, local archive guides, and pre-filled deep-hunt links.",
-      unlockCta: "Unlock Real Report — €5",
-      unlockedBannerTitle: "Live Research Report Unlocked (Demo Mode — €0 charged)",
+        "Open your found archive links immediately for €5, or add Deep Archive Research (€10) and a Full Citizenship Dossier (€20).",
+      unlockCta: "Choose Plan & Unlock (from €5)",
+      unlockedBannerTitle: "Live Research Report Unlocked",
       unlockedBannerSub:
         "Every record and URL below comes from live public archives checked for your tree. Always verify exact kinship via patronymic and birthplace.",
       linkedAncestorLabel: "Tree branch",
@@ -198,8 +263,110 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       editTreeBtn: "Edit My Roots Tree",
       newTreeBtn: "Start New Tree",
     },
+    pricing: {
+      modalBadge: "CHOOSE YOUR DEPTH • ONE-TIME PAYMENT",
+      upgradeModalBadge: "UPGRADE REPORT • PAY ONLY THE DIFFERENCE",
+      modalTitle: "Unlock Your Live Archive Report",
+      upgradeModalTitle: "Go Deeper With AI Archival & Legal Research",
+      modalSubtitle:
+        "Start with instant access to all found records (€5) or add multi-engine Deep Research and ready-to-send archive letters.",
+      upgradeModalSubtitle:
+        "You already unlocked the basic report — upgrade anytime by paying only the price difference.",
+      includedLabel: "Already Unlocked",
+      upgradeDiffNote: "Pay only the difference from your current plan",
+      emailLabel: "Email for deep report delivery (optional)",
+      emailPlaceholder: "you@example.com",
+      emailHint:
+        "Your €5 report opens instantly while Deep Research runs in the background (1–5 min).",
+      payCta: (eur) => `Unlock for €${eur} (Demo — €0)`,
+      upgradeCta: (diffEur) => `Upgrade for +€${diffEur} (Demo — €0)`,
+      processing: "Activating package...",
+      cancelButton: "Maybe later",
+      guarantee:
+        "Demo Checkout: no card is billed. Deep Research runs live immediately on your family tree.",
+      tiers: {
+        basic: {
+          name: "Basic Unlock",
+          tagline: "All found records & direct links",
+          eta: "Instant",
+          features: [
+            "Direct links to OpenList, WikiTree & indexed European records",
+            "Extracted nationalities, birthplaces & archive case numbers",
+            "1918–1945 historical border matches",
+            "Pre-filled deep links (Yad Vashem, Pamyat Naroda, Arolsen, JewishGen)",
+          ],
+        },
+        deep_archive: {
+          name: "Deep Archive",
+          tagline: "Perplexity Deep Research + Archive Letters",
+          badge: "MOST POPULAR",
+          eta: "Instant + 1–2 min deep pass",
+          features: [
+            "Everything in Basic Unlock immediately",
+            "Deep archival investigation per town & decade (Perplexity Deep Research)",
+            "Exact oblast/parish archive trajectories & metric book survival",
+            "Personalized ready-to-send archive request letters in local languages",
+          ],
+        },
+        full_dossier: {
+          name: "Full Citizenship Dossier",
+          tagline: "Perplexity + Google Gemini Deep Research",
+          badge: "MAXIMUM DEPTH",
+          eta: "Instant + 3–6 min dual deep pass",
+          features: [
+            "Everything in Deep Archive + letters",
+            "Dual-engine verification (Google Gemini Deep Research + Perplexity)",
+            "Legal audit of EU/Israel citizenship programs, blockers & timelines",
+            "Step-by-step 6–12 month document roadmap + printable PDF dossier",
+          ],
+        },
+      },
+    },
+    deepReport: {
+      jobRunningTitle: "Deep Research is running in the background...",
+      jobRunningSub:
+        "You can already explore your unlocked archive leads below. New sections will appear automatically as soon as research finishes.",
+      jobFailedTitle: "Deep research hit a temporary snag",
+      retryBtn: "Retry Deep Research",
+      upsellAfterBasicBadge: "WANT TO GO DEEPER?",
+      upsellAfterBasicTitle:
+        "Turn these leads into exact archive fonds, ready letters & a citizenship plan",
+      upsellAfterBasicSub:
+        "Upgrade your unlocked report by paying only the difference — keep everything you already opened.",
+      upsellToDeepBtn: "Upgrade to Deep Archive (+€5)",
+      upsellToDossierBtn: "Upgrade to Full Dossier (+€15)",
+      upsellAfterDeepTitle: "Ready for a full legal citizenship roadmap?",
+      upsellAfterDeepSub:
+        "Add Google Gemini Deep Research legal audit, exact document chain, blockers check & printable PDF plan.",
+      upsellDeepToDossierBtn: "Upgrade to Full Citizenship Dossier (+€10)",
+      deepArchiveTitle: "Deep Archive Investigation (€10 Tier)",
+      townHistoriesTitle: "Ancestral Towns & Where Metric Books Are Held Today",
+      deepFindingsTitle: "Deep Archival Findings & Action Items",
+      lettersTitle: "Personalized Archive Request Letters",
+      lettersSub:
+        "Written in the official language of each target archive and pre-filled with your ancestor details. Copy, add your contact info, and send.",
+      copyLetterBtn: "Copy Letter",
+      copiedBtn: "Copied!",
+      dossierTitle: "Full Citizenship & Repatriation Dossier (€20 Tier)",
+      printPdfBtn: "Print / Save PDF",
+      pathwayAuditsTitle: "Citizenship & Repatriation Legal Audit",
+      chanceLabel: {
+        high: "Strong Potential",
+        medium: "Moderate Potential",
+        low: "Exploratory",
+      },
+      languageLabel: "Language requirement",
+      timelineLabel: "Est. timeline",
+      blockersLabel: "Key legal blockers to verify",
+      documentsLabel: "Required document chain",
+      roadmapTitle: "Step-by-Step 6–12 Month Action Roadmap",
+      warningsTitle: "Critical Pitfalls & Expert Warnings",
+      citationsTitle: "Verified Research Citations",
+      engineLabel: "Research engine",
+      actionLabel: "Next action",
+    },
     unlockModal: {
-      badge: "ONE-TIME UNLOCK • €5",
+      badge: "ONE-TIME UNLOCK • FROM €5",
       title: "Unlock Real Archive Leads & Full Dossier",
       subtitle:
         "Reveal every verified source URL, archival reference, border match, and exact local archive guide we found.",
@@ -222,7 +389,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     header: {
       subtitle: "Карта семейных корней",
       badge: "LIVE OSINT",
-      promisePill: "Бесплатный поиск • €5 за открытие",
+      promisePill: "Бесплатный поиск • от €5",
     },
     hero: {
       badge: "Живой архивный поиск • до 4 поколений",
@@ -297,12 +464,12 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       analyzedSummary: (peopleCount, generations) =>
         `Проверено по вашим данным: ${peopleCount} чел., поколений: ${generations}`,
       aiVerifiedBadge: "Проверено с цитатами",
-      lockedBadge: "ПОЛНЫЙ ОТЧЁТ СКРЫТ",
-      lockedTitle: "Откройте реальные ссылки на архивы и полный отчёт за €5",
+      lockedBadge: "ОТЧЁТ СКРЫТ • ПАКЕТЫ ОТ €5",
+      lockedTitle: "Выберите глубину отчёта по вашим корням",
       lockedSubtitle:
-        "Покажем точные названия записей, прямые ссылки на первоисточники, графу национальности, номера архивных дел и адреса нужных архивов.",
-      unlockCta: "Открыть реальный отчёт — €5",
-      unlockedBannerTitle: "Живой отчёт открыт (Демо-режим — списано €0)",
+        "Откройте найденные ссылки сразу за €5, либо добавьте Глубокий архивный поиск (€10) и Полное досье на гражданство (€20).",
+      unlockCta: "Выбрать пакет и открыть (от €5)",
+      unlockedBannerTitle: "Живой отчёт открыт",
       unlockedBannerSub:
         "Все записи и ссылки ниже получены из реальных открытых архивов. Обязательно сверяйте отчество, год и место рождения для подтверждения родства.",
       linkedAncestorLabel: "Ветка дерева",
@@ -325,8 +492,110 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       editTreeBtn: "Редактировать дерево",
       newTreeBtn: "Начать заново",
     },
+    pricing: {
+      modalBadge: "ВЫБЕРИТЕ ГЛУБИНУ • РАЗОВАЯ ОПЛАТА",
+      upgradeModalBadge: "АПГРЕЙД ОТЧЁТА • ДОПЛАТА ТОЛЬКО РАЗНИЦЫ",
+      modalTitle: "Откройте отчёт по вашим корням",
+      upgradeModalTitle: "Углубите поиск с ИИ-расследованием архивов и права",
+      modalSubtitle:
+        "Откройте найденные ссылки мгновенно за €5 или закажите глубокий поиск архивных фондов, готовые письма и план на гражданство.",
+      upgradeModalSubtitle:
+        "Базовый отчёт уже открыт — вы можете улучшить пакет, доплатив только разницу в цене.",
+      includedLabel: "Уже открыто",
+      upgradeDiffNote: "Вы доплачиваете только разницу с текущим тарифом",
+      emailLabel: "Email для получения глубокого отчёта (необязательно)",
+      emailPlaceholder: "you@example.com",
+      emailHint:
+        "Базовая часть за €5 откроется мгновенно, а глубокое исследование подгрузится в фоне за 1–5 минут.",
+      payCta: (eur) => `Открыть за €${eur} (Демо — €0)`,
+      upgradeCta: (diffEur) => `Улучшить за +€${diffEur} (Демо — €0)`,
+      processing: "Активируем пакет...",
+      cancelButton: "Позже",
+      guarantee:
+        "Демо-режим оплаты: реальные списания не производятся, но глубокий поиск запустится по-настоящему.",
+      tiers: {
+        basic: {
+          name: "Базовый",
+          tagline: "Все найденные записи и ссылки",
+          eta: "Мгновенно",
+          features: [
+            "Прямые ссылки на OpenList, WikiTree и индексированные архивы",
+            "Национальность, места рождения и номера архивных дел",
+            "Проверка исторических границ 1918–1945 гг.",
+            "Готовые ссылки в закрытые базы (Память народа, Yad Vashem, Arolsen, JewishGen)",
+          ],
+        },
+        deep_archive: {
+          name: "Расширенный архивный",
+          tagline: "Perplexity Deep Research + Письма в архивы",
+          badge: "ПОПУЛЯРНЫЙ",
+          eta: "Сразу + 1–2 мин глубокий поиск",
+          features: [
+            "Всё из Базового тарифа — открывается мгновенно",
+            "Глубокий поиск архивных фондов по городам и сёлам (Perplexity Deep Research)",
+            "История переименований и судьба метрических книг после WWII",
+            "Готовые персональные письма-запросы в нужные архивы на языке страны",
+          ],
+        },
+        full_dossier: {
+          name: "Полное досье на гражданство",
+          tagline: "Perplexity + Google Gemini Deep Research",
+          badge: "МАКСИМУМ",
+          eta: "Сразу + 3–6 мин двойной анализ",
+          features: [
+            "Всё из Расширенного тарифа + письма в архивы",
+            "Двойное ИИ-расследование (Google Gemini Deep Research + Perplexity)",
+            "Правовой аудит программ гражданства ЕС/Израиля, блокеры и сроки",
+            "Пошаговая дорожная карта на 6–12 мес. + PDF-версия для печати",
+          ],
+        },
+      },
+    },
+    deepReport: {
+      jobRunningTitle: "Глубокое исследование выполняется в фоне...",
+      jobRunningSub:
+        "Вы уже можете изучать открытые ссылки и записи ниже. Новые разделы появятся автоматически сразу после завершения.",
+      jobFailedTitle: "При глубоком поиске произошёл временный сбой",
+      retryBtn: "Повторить глубокий поиск",
+      upsellAfterBasicBadge: "ХОТИТЕ БОЛЬШЕ ДЕТАЛЕЙ?",
+      upsellAfterBasicTitle:
+        "Получите точные фонды архивов, готовые письма и план на гражданство",
+      upsellAfterBasicSub:
+        "Доплатите только разницу от уже открытого Базового отчёта — все текущие находки останутся на месте.",
+      upsellToDeepBtn: "Расширенный архивный (+€5)",
+      upsellToDossierBtn: "Полное досье на гражданство (+€15)",
+      upsellAfterDeepTitle: "Нужен полный правовой план получения гражданства?",
+      upsellAfterDeepSub:
+        "Добавьте двойной анализ (Google Gemini Deep Research), проверку блокеров, цепочку документов и пошаговую дорожную карту в PDF.",
+      upsellDeepToDossierBtn: "Улучшить до Полного досье (+€10)",
+      deepArchiveTitle: "Глубокое архивное исследование (Пакет €10)",
+      townHistoriesTitle: "Города предков и где сегодня хранятся метрические книги",
+      deepFindingsTitle: "Глубокие архивные находки и конкретные шаги",
+      lettersTitle: "Персональные письма-запросы в архивы",
+      lettersSub:
+        "Составлены на официальном языке нужного архива и уже заполнены данными ваших предков. Скопируйте, впишите свои контакты и отправьте.",
+      copyLetterBtn: "Скопировать письмо",
+      copiedBtn: "Скопировано!",
+      dossierTitle: "Полное досье на гражданство и репатриацию (Пакет €20)",
+      printPdfBtn: "Печать / Сохранить PDF",
+      pathwayAuditsTitle: "Правовой аудит программ гражданства",
+      chanceLabel: {
+        high: "Высокий потенциал",
+        medium: "Средний потенциал",
+        low: "Требует проверки",
+      },
+      languageLabel: "Языковые требования",
+      timelineLabel: "Ориентировочный срок",
+      blockersLabel: "Ключевые ограничения и блокеры",
+      documentsLabel: "Необходимая цепочка документов",
+      roadmapTitle: "Пошаговая дорожная карта на 6–12 месяцев",
+      warningsTitle: "Важные риски и советы эксперта",
+      citationsTitle: "Проверенные источники исследования",
+      engineLabel: "Движок исследования",
+      actionLabel: "Что сделать",
+    },
     unlockModal: {
-      badge: "РАЗОВОЕ ОТКРЫТИЕ • €5",
+      badge: "РАЗОВОЕ ОТКРЫТИЕ • ОТ €5",
       title: "Открыть реальные архивные находки и ссылки",
       subtitle:
         "Покажем все проверенные ссылки на первоисточники, номера дел, исторические границы и инструкции по запросам в архивы.",
@@ -349,7 +618,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     header: {
       subtitle: "Мапа родинного коріння",
       badge: "LIVE OSINT",
-      promisePill: "Безкоштовний пошук • €5 за відкриття",
+      promisePill: "Безкоштовний пошук • від €5",
     },
     hero: {
       badge: "Живий архівний пошук • до 4 поколінь",
@@ -424,12 +693,12 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       analyzedSummary: (peopleCount, generations) =>
         `Перевірено за вашими даними: ${peopleCount} ос., поколінь: ${generations}`,
       aiVerifiedBadge: "Перевірено з посиланнями",
-      lockedBadge: "ПОВНИЙ ЗВІТ ПРИХОВАНО",
-      lockedTitle: "Відкрийте реальні посилання на архіви та повний звіт за €5",
+      lockedBadge: "ЗВІТ ПРИХОВАНО • ПАКЕТИ ВІД €5",
+      lockedTitle: "Оберіть глибину звіту про ваше коріння",
       lockedSubtitle:
-        "Покажемо точні назви записів, прямі посилання на першоджерела, національність, номери архівних справ та контакти потрібних архівів.",
-      unlockCta: "Відкрити реальний звіт — €5",
-      unlockedBannerTitle: "Живий звіт відкрито (Демо-режим — списано €0)",
+        "Відкрийте знайдені посилання миттєво за €5 або додайте Глибокий архівний пошук (€10) та Повне досьє на громадянство (€20).",
+      unlockCta: "Обрати пакет і відкрити (від €5)",
+      unlockedBannerTitle: "Живий звіт відкрито",
       unlockedBannerSub:
         "Усі записи й посилання нижче отримані з реальних відкритих архівів. Обов'язково звіряйте по батькові, рік і місце народження.",
       linkedAncestorLabel: "Гілка дерева",
@@ -452,8 +721,110 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       editTreeBtn: "Редагувати дерево",
       newTreeBtn: "Почати знову",
     },
+    pricing: {
+      modalBadge: "ОБЕРІТЬ ГЛИБИНУ • РАЗОВА ОПЛАТА",
+      upgradeModalBadge: "АПГРЕЙД ЗВІТУ • ДОПЛАТА ЛИШЕ РІЗНИЦІ",
+      modalTitle: "Відкрийте звіт про ваше коріння",
+      upgradeModalTitle: "Поглибте пошук з ШІ-розслідуванням архівів і права",
+      modalSubtitle:
+        "Відкрийте знайдені посилання миттєво за €5 або замовте глибокий пошук архівних фондів, готові листи та план на громадянство.",
+      upgradeModalSubtitle:
+        "Базовий звіт уже відкрито — ви можете покращити пакет, доплативши лише різницю.",
+      includedLabel: "Уже відкрито",
+      upgradeDiffNote: "Ви доплачуєте лише різницю з поточним тарифом",
+      emailLabel: "Email для отримання глибокого звіту (необов'язково)",
+      emailPlaceholder: "you@example.com",
+      emailHint:
+        "Базова частина за €5 відкриється миттєво, а глибоке дослідження підвантажиться у фоні за 1–5 хвилин.",
+      payCta: (eur) => `Відкрити за €${eur} (Демо — €0)`,
+      upgradeCta: (diffEur) => `Покращити за +€${diffEur} (Демо — €0)`,
+      processing: "Активуємо пакет...",
+      cancelButton: "Пізніше",
+      guarantee:
+        "Демо-режим оплати: реальні списання не проводяться, але глибокий пошук запуститься по-справжньому.",
+      tiers: {
+        basic: {
+          name: "Базовий",
+          tagline: "Усі знайдені записи та посилання",
+          eta: "Миттєво",
+          features: [
+            "Прямі посилання на OpenList, WikiTree та індексовані архіви",
+            "Національність, місця народження та номери архівних справ",
+            "Перевірка історичних кордонів 1918–1945 рр.",
+            "Готові посилання в закриті бази (Yad Vashem, Arolsen, JewishGen та ін.)",
+          ],
+        },
+        deep_archive: {
+          name: "Розширений архівний",
+          tagline: "Perplexity Deep Research + Листи в архіви",
+          badge: "ПОПУЛЯРНИЙ",
+          eta: "Одразу + 1–2 хв глибокий пошук",
+          features: [
+            "Усе з Базового тарифу — відкривається миттєво",
+            "Глибокий пошук архівних фондів по містах і селах (Perplexity Deep Research)",
+            "Історія перейменувань і доля метричних книг після WWII",
+            "Готові персональні листи-запити в потрібні архіви мовою країни",
+          ],
+        },
+        full_dossier: {
+          name: "Повне досьє на громадянство",
+          tagline: "Perplexity + Google Gemini Deep Research",
+          badge: "МАКСИМУМ",
+          eta: "Одразу + 3–6 хв подвійний аналіз",
+          features: [
+            "Усе з Розширеного тарифу + листи в архіви",
+            "Подвійне ШІ-розслідування (Google Gemini Deep Research + Perplexity)",
+            "Правовий аудит програм громадянства ЄС/Ізраїлю, блокери та терміни",
+            "Покрокова дорожня карта на 6–12 міс. + PDF-версія для друку",
+          ],
+        },
+      },
+    },
+    deepReport: {
+      jobRunningTitle: "Глибоке дослідження виконується у фоні...",
+      jobRunningSub:
+        "Ви вже можете переглядати відкриті посилання та записи нижче. Нові розділи з'являться автоматично одразу після завершення.",
+      jobFailedTitle: "Під час глибокого пошуку стався тимчасовий збій",
+      retryBtn: "Повторити глибокий пошук",
+      upsellAfterBasicBadge: "ХОЧЕТЕ БІЛЬШЕ ДЕТАЛЕЙ?",
+      upsellAfterBasicTitle:
+        "Отримайте точні фонди архівів, готові листи та план на громадянство",
+      upsellAfterBasicSub:
+        "Доплатіть лише різницю від уже відкритого Базового звіту — усі поточні знахідки залишаться.",
+      upsellToDeepBtn: "Розширений архівний (+€5)",
+      upsellToDossierBtn: "Повне досьє на громадянство (+€15)",
+      upsellAfterDeepTitle: "Потрібен повний правовий план отримання громадянства?",
+      upsellAfterDeepSub:
+        "Додайте подвійний аналіз (Google Gemini Deep Research), перевірку блокерів, ланцюжок документів та покрокову дорожню карту у PDF.",
+      upsellDeepToDossierBtn: "Покращити до Повного досьє (+€10)",
+      deepArchiveTitle: "Глибоке архівне дослідження (Пакет €10)",
+      townHistoriesTitle: "Міста предків і де сьогодні зберігаються метричні книги",
+      deepFindingsTitle: "Глибокі архівні знахідки та конкретні кроки",
+      lettersTitle: "Персональні листи-запити до архівів",
+      lettersSub:
+        "Складені офіційною мовою потрібного архіву й уже заповнені даними ваших предків. Скопіюйте, додайте контакти та надішліть.",
+      copyLetterBtn: "Скопіювати лист",
+      copiedBtn: "Скопійовано!",
+      dossierTitle: "Повне досьє на громадянство й репатріацію (Пакет €20)",
+      printPdfBtn: "Друк / Зберегти PDF",
+      pathwayAuditsTitle: "Правовий аудит програм громадянства",
+      chanceLabel: {
+        high: "Високий потенціал",
+        medium: "Середній потенціал",
+        low: "Потребує перевірки",
+      },
+      languageLabel: "Мовні вимоги",
+      timelineLabel: "Орієнтовний термін",
+      blockersLabel: "Ключові обмеження та блокери",
+      documentsLabel: "Необхідний ланцюжок документів",
+      roadmapTitle: "Покрокова дорожня карта на 6–12 місяців",
+      warningsTitle: "Важливі ризики та поради експерта",
+      citationsTitle: "Перевірені джерела дослідження",
+      engineLabel: "Рушій дослідження",
+      actionLabel: "Що зробити",
+    },
     unlockModal: {
-      badge: "РАЗОВЕ ВІДКРИТТЯ • €5",
+      badge: "РАЗОВЕ ВІДКРИТТЯ • ВІД €5",
       title: "Відкрити реальні архівні знахідки та посилання",
       subtitle:
         "Покажемо всі перевірені посилання на першоджерела, номери справ, історичні кордони та інструкції щодо запитів в архіви.",

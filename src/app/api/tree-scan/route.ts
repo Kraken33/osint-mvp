@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { runDiyMiniResearch } from "@/lib/osint/miniResearch";
-import { saveTreeScan } from "@/lib/store/treeScanStore";
+import {
+  createIdleDeepJob,
+  saveTreeScan,
+} from "@/lib/store/treeScanStore";
 import {
   hasPersonAnyName,
   type FamilyTreeState,
+  type ReportTier,
   type TreeScanApiResponse,
 } from "@/lib/tree/treeTypes";
 import type { Locale } from "@/lib/types";
@@ -44,19 +48,28 @@ export async function POST(req: Request) {
       fullReport.borderFindings.length > 0 ||
       fullReport.archiveGuides.length > 0;
 
+    const initialTier: ReportTier = hasLockedFindings ? "locked" : "basic";
+    const deepJob = createIdleDeepJob();
+
     const scanId = randomUUID();
     saveTreeScan({
       scanId,
+      tree,
+      locale,
+      tier: initialTier,
       unlocked: !hasLockedFindings,
       teaser,
       fullReport,
+      deepJob,
       createdAt: Date.now(),
     });
 
     const response: TreeScanApiResponse = {
       scanId,
+      tier: initialTier,
       unlocked: !hasLockedFindings,
       teaser,
+      deepJob,
       ...(hasLockedFindings ? {} : { fullReport }),
     };
 

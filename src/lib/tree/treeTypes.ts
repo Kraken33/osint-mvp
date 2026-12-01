@@ -115,17 +115,144 @@ export interface TreeScanFullReport {
   }>;
 }
 
+export type ReportTier = "locked" | "basic" | "deep_archive" | "full_dossier";
+
+export type PaidReportTier = Exclude<ReportTier, "locked">;
+
+export const TIER_PRICE_EUR: Record<PaidReportTier, number> = {
+  basic: 5,
+  deep_archive: 10,
+  full_dossier: 20,
+};
+
+export const TIER_RANK: Record<ReportTier, number> = {
+  locked: 0,
+  basic: 1,
+  deep_archive: 2,
+  full_dossier: 3,
+};
+
+export function getUpgradeDeltaEur(
+  currentTier: ReportTier,
+  targetTier: PaidReportTier
+): number {
+  const currentPrice =
+    currentTier === "locked" ? 0 : TIER_PRICE_EUR[currentTier];
+  return Math.max(0, TIER_PRICE_EUR[targetTier] - currentPrice);
+}
+
+export type DeepResearchJobStatus =
+  | "idle"
+  | "queued"
+  | "running"
+  | "completed"
+  | "failed";
+
+export interface DeepResearchJobState {
+  status: DeepResearchJobStatus;
+  targetTier: PaidReportTier | null;
+  progress: number;
+  stageLabel: string;
+  interactionId?: string;
+  error?: string;
+  startedAt?: number;
+  completedAt?: number;
+}
+
+export interface DeepTownHistory {
+  ancestorName: string;
+  town: string;
+  historicalNames: string;
+  archiveInstitution: string;
+  recordsStatus: string;
+  citationUrl?: string;
+}
+
+export interface DeepArchiveFinding {
+  id: string;
+  country: CountryCode;
+  title: string;
+  category: string;
+  summary: string;
+  actionItem: string;
+  sourceUrl?: string;
+}
+
+export interface PersonalizedArchiveLetter {
+  id: string;
+  country: CountryCode;
+  targetAuthority: string;
+  languageLabel: string;
+  title: string;
+  body: string;
+}
+
+export interface DeepArchiveAddon {
+  engineUsed: string;
+  generatedAt: number;
+  summary: string;
+  townHistories: DeepTownHistory[];
+  deepFindings: DeepArchiveFinding[];
+  personalizedLetters: PersonalizedArchiveLetter[];
+}
+
+export interface DossierPathwayAudit {
+  country: CountryCode;
+  programName: string;
+  legalBasis: string;
+  estimatedChance: ConfidenceLevel;
+  languageRequirement: string;
+  estimatedTimeline: string;
+  keyBlockers: string[];
+  requiredDocumentChain: string[];
+}
+
+export interface DossierRoadmapStep {
+  phase: string;
+  timeframe: string;
+  title: string;
+  details: string;
+  priority: "critical" | "recommended";
+}
+
+export interface FullDossierAddon {
+  engineUsed: string;
+  generatedAt: number;
+  legalVerdictSummary: string;
+  pathwayAudits: DossierPathwayAudit[];
+  roadmapSteps: DossierRoadmapStep[];
+  expertWarnings: string[];
+  citations: Array<{ title: string; url: string }>;
+}
+
 export interface TreeScanApiResponse {
   scanId: string;
+  tier: ReportTier;
   unlocked: boolean;
   teaser: TreeScanTeaser;
   fullReport?: TreeScanFullReport;
+  deepJob?: DeepResearchJobState;
+  deepArchiveAddon?: DeepArchiveAddon;
+  fullDossierAddon?: FullDossierAddon;
 }
 
 export interface TreeUnlockApiResponse {
   scanId: string;
+  tier: PaidReportTier;
   unlocked: true;
+  chargedEur: number;
   fullReport: TreeScanFullReport;
+  deepJob: DeepResearchJobState;
+  deepArchiveAddon?: DeepArchiveAddon;
+  fullDossierAddon?: FullDossierAddon;
+}
+
+export interface TreeResearchStatusResponse {
+  scanId: string;
+  tier: ReportTier;
+  deepJob: DeepResearchJobState;
+  deepArchiveAddon?: DeepArchiveAddon;
+  fullDossierAddon?: FullDossierAddon;
 }
 
 /** Legacy mock types kept for backward compatibility if referenced */

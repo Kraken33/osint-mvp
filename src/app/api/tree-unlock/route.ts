@@ -1,11 +1,34 @@
 import { NextResponse } from "next/server";
-import { markTreeScanUnlocked } from "@/lib/store/treeScanStore";
-import type { TreeUnlockApiResponse } from "@/lib/tree/treeTypes";
+import { triggerDeepResearchJob } from "@/lib/osint/deepResearchRunner";
+import {
+  getTreeScan,
+  upgradeTreeScanTier,
+} from "@/lib/store/treeScanStore";
+import {
+  getUpgradeDeltaEur,
+  type PaidReportTier,
+  type TreeUnlockApiResponse,
+} from "@/lib/tree/treeTypes";
+
+export const maxDuration = 60;
+
+function parseTier(raw: unknown): PaidReportTier {
+  if (raw === "deep_archive" || raw === "full_dossier" || raw === "basic") {
+    return raw;
+  }
+  return "basic";
+}
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as { scanId?: string };
+    const body = (await req.json()) as {
+      scanId?: string;
+      targetTier?: string;
+      email?: string;
+    };
     const scanId = typeof body.scanId === "string" ? body.scanId.trim() : "";
+    const targetTier = parseTier(body.targetTier);
+    const email = typeof body.email === "string" ? body.email.trim() : undefined;
 
     if (!scanId) {
       return NextResponse.json(
@@ -14,18 +37,39 @@ export async function POST(req: Request) {
       );
     }
 
-    const entry = markTreeScanUnlocked(scanId);
-    if (!entry) {
+    const before = getTreeScan(scanId);
+    if (!before) {
       return NextResponse.json(
         { error: "Research scan not found or expired. Please run a new scan." },
         { status: 404 }
       );
     }
 
+    const chargedEur = getUpgradeDeltaEur(before.tier, targetTier);
+    const entry = upgradeTreeScanTier(scanId, targetTier, email);
+    if (!entry) {
+      return NextResponse.json(
+        { error: "Failed to upgrade report tier." },
+        { status: 500 }
+      );
+    }
+
+    // Kick off asynchronous Perplexity / Gemini Deep Research for 10 € & 20 € tiers
+    if (targetTier === "deep_archive" || targetTier === "full_dossier") {
+      triggerDeepResearchJob(scanId, targetTier);
+    }
+
+    const updated = getTreeScan(scanId) ?? entry;
+
     const response: TreeUnlockApiResponse = {
-      scanId: entry.scanId,
+      scanId: updated.scanId,
+      tier: updated.tier === "locked" ? "basic" : updated.tier,
       unlocked: true,
-      fullReport: entry.fullReport,
+      chargedEur,
+      fullReport: updated.fullReport,
+      deepJob: updated.deepJob,
+      deepArchiveAddon: updated.deepArchiveAddon,
+      fullDossierAddon: updated.fullDossierAddon,
     };
 
     return NextResponse.json(response);
