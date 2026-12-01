@@ -6,11 +6,23 @@ import {
 } from "@/lib/store/treeScanStore";
 import {
   getUpgradeDeltaEur,
+  TIER_MAX_FILES,
   type PaidReportTier,
   type TreeUnlockApiResponse,
+  type UserAttachmentPayload,
+  type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 
 export const maxDuration = 60;
+
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+]);
+
+const MAX_BASE64_LENGTH = 5_600_000; // ~4 MB binary file
 
 function parseTier(raw: unknown): PaidReportTier {
   if (raw === "deep_archive" || raw === "full_dossier" || raw === "basic") {
@@ -19,16 +31,59 @@ function parseTier(raw: unknown): PaidReportTier {
   return "basic";
 }
 
+function sanitizeAttachments(
+  raw: unknown,
+  targetTier: PaidReportTier
+): UserAttachmentPayload[] {
+  const maxFiles = TIER_MAX_FILES[targetTier];
+  if (maxFiles <= 0 || !Array.isArray(raw)) return [];
+
+  const clean: UserAttachmentPayload[] = [];
+  for (const item of raw) {
+    if (clean.length >= maxFiles) break;
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Partial<UserAttachmentPayload>;
+    const mimeType =
+      typeof obj.mimeType === "string" ? obj.mimeType.trim().toLowerCase() : "";
+    const dataBase64 =
+      typeof obj.dataBase64 === "string"
+        ? obj.dataBase64.replace(/^data:[^;]+;base64,/, "").trim()
+        : "";
+    const name =
+      typeof obj.name === "string" && obj.name.trim()
+        ? obj.name.trim().slice(0, 120)
+        : `document-${clean.length + 1}`;
+
+    if (!ALLOWED_MIME_TYPES.has(mimeType)) continue;
+    if (!dataBase64 || dataBase64.length > MAX_BASE64_LENGTH) continue;
+
+    clean.push({
+      name,
+      mimeType,
+      dataBase64,
+      sizeBytes: typeof obj.sizeBytes === "number" ? obj.sizeBytes : undefined,
+    });
+  }
+  return clean;
+}
+
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       scanId?: string;
       targetTier?: string;
       email?: string;
+      userNotes?: string;
+      attachments?: unknown;
     };
     const scanId = typeof body.scanId === "string" ? body.scanId.trim() : "";
     const targetTier = parseTier(body.targetTier);
     const email = typeof body.email === "string" ? body.email.trim() : undefined;
+    const notes =
+      typeof body.userNotes === "string"
+        ? body.userNotes.trim().slice(0, 2500)
+        : "";
+    const attachments = sanitizeAttachments(body.attachments, targetTier);
 
     if (!scanId) {
       return NextResponse.json(
@@ -59,9 +114,12 @@ export async function POST(req: Request) {
       );
     }
 
-    // Kick off asynchronous Perplexity / Gemini Deep Research for 10 € & 20 € tiers
+    const userContext: UserResearchContextInput | undefined =
+      notes || attachments.length > 0 ? { notes, attachments } : undefined;
+
+    // Kick off asynchronous Vision OCR + Perplexity / Gemini Deep Research for 10 € & 20 € tiers
     if (targetTier === "deep_archive" || targetTier === "full_dossier") {
-      await triggerDeepResearchJob(scanId, targetTier);
+      await triggerDeepResearchJob(scanId, targetTier, userContext);
     }
 
     const updated = (await getTreeScan(scanId)) ?? entry;

@@ -19,6 +19,7 @@ import type {
   TreeScanApiResponse,
   TreeScanFullReport,
   TreeUnlockApiResponse,
+  UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 
 const IDLE_JOB: DeepResearchJobState = {
@@ -137,7 +138,8 @@ function SavedReportContent() {
 
   const handleConfirmUnlock = async (
     targetTier: PaidReportTier,
-    email?: string
+    email?: string,
+    userContext?: UserResearchContextInput
   ) => {
     if (!scanId) return;
     setIsUnlocking(true);
@@ -145,7 +147,13 @@ function SavedReportContent() {
       const res = await fetch("/api/tree-unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scanId, targetTier, email }),
+        body: JSON.stringify({
+          scanId,
+          targetTier,
+          email,
+          userNotes: userContext?.notes,
+          attachments: userContext?.attachments,
+        }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as TreeUnlockApiResponse;

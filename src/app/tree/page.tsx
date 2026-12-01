@@ -21,6 +21,7 @@ import {
   type TreeScanApiResponse,
   type TreeScanFullReport,
   type TreeUnlockApiResponse,
+  type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 
 type FunnelPhase = "tree" | "searching" | "results";
@@ -225,7 +226,8 @@ export default function TreeToolPage() {
 
   const handleConfirmUnlock = async (
     targetTier: PaidReportTier,
-    email?: string
+    email?: string,
+    userContext?: UserResearchContextInput
   ) => {
     if (!scanData) return;
     setIsUnlocking(true);
@@ -238,6 +240,8 @@ export default function TreeToolPage() {
           scanId: scanData.scanId,
           targetTier,
           email,
+          userNotes: userContext?.notes,
+          attachments: userContext?.attachments,
         }),
       });
 

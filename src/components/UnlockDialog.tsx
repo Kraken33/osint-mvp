@@ -1,15 +1,21 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   CheckCircle2,
+  ChevronDown,
   Clock,
   Crown,
+  FileText,
   Loader2,
   LockOpen,
   Mail,
+  MessageSquareText,
+  Paperclip,
   ShieldCheck,
   Sparkles,
+  Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { NativeDialog } from "@/components/NativeDialog";
@@ -17,10 +23,13 @@ import { COUNTRY_META } from "@/lib/i18n/translations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import {
   getUpgradeDeltaEur,
+  TIER_MAX_FILES,
   TIER_PRICE_EUR,
   TIER_RANK,
   type PaidReportTier,
   type ReportTier,
+  type UserAttachmentPayload,
+  type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 import type { CountryCode, Locale } from "@/lib/types";
 
@@ -32,10 +41,43 @@ interface UnlockDialogProps {
   initialSelectedTier?: PaidReportTier;
   matchedCountries?: CountryCode[];
   onClose: () => void;
-  onConfirmUnlock: (targetTier: PaidReportTier, email?: string) => void;
+  onConfirmUnlock: (
+    targetTier: PaidReportTier,
+    email?: string,
+    userContext?: UserResearchContextInput
+  ) => void;
 }
 
 const PAID_DEEP_TIERS: PaidReportTier[] = ["deep_archive", "full_dossier"];
+
+const ALLOWED_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+]);
+
+const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const idx = result.indexOf(",");
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatBytes(bytes?: number): string {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function UnlockDialog({
   open,
@@ -49,6 +91,9 @@ export function UnlockDialog({
 }: UnlockDialogProps) {
   const titleId = useId();
   const emailId = useId();
+  const notesId = useId();
+  const fileInputId = useId();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const t = TREE_TRANSLATIONS[locale];
   const p = t.pricing;
 
@@ -68,15 +113,90 @@ export function UnlockDialog({
 
   const [selectedTier, setSelectedTier] = useState<PaidReportTier>(defaultTier);
   const [email, setEmail] = useState("");
+  const [showExtraContext, setShowExtraContext] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [attachments, setAttachments] = useState<UserAttachmentPayload[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
 
-  // Ensure selectedTier is always strictly higher than currentTier if available
   const effectiveTier: PaidReportTier =
     selectedTier !== "basic" && TIER_RANK[selectedTier] > TIER_RANK[currentTier]
       ? selectedTier
       : defaultTier;
 
+  const maxFiles = TIER_MAX_FILES[effectiveTier];
   const deltaEur = getUpgradeDeltaEur(currentTier, effectiveTier);
-  const needsEmailHint = true;
+  const visibleAttachments = attachments.slice(0, maxFiles);
+
+  const handleSelectTier = (tierId: PaidReportTier) => {
+    setSelectedTier(tierId);
+    setFileError(null);
+    const limit = TIER_MAX_FILES[tierId];
+    if (attachments.length > limit) {
+      setAttachments((prev) => prev.slice(0, limit));
+    }
+  };
+
+  const handleFilesSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    setFileError(null);
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    const remaining = maxFiles - visibleAttachments.length;
+    if (remaining <= 0) {
+      setFileError(p.filesLimitError(maxFiles));
+      e.target.value = "";
+      return;
+    }
+
+    const toProcess = files.slice(0, remaining);
+    if (files.length > remaining) {
+      setFileError(p.filesLimitError(maxFiles));
+    }
+
+    const nextItems: UserAttachmentPayload[] = [];
+    for (const file of toProcess) {
+      if (!ALLOWED_TYPES.has(file.type) || file.size > MAX_FILE_BYTES) {
+        setFileError(p.filesSizeError);
+        continue;
+      }
+      try {
+        const dataBase64 = await readFileAsBase64(file);
+        nextItems.push({
+          name: file.name,
+          mimeType: file.type,
+          dataBase64,
+          sizeBytes: file.size,
+        });
+      } catch {
+        setFileError(p.filesSizeError);
+      }
+    }
+
+    if (nextItems.length > 0) {
+      setAttachments((prev) => [...prev, ...nextItems].slice(0, maxFiles));
+    }
+    e.target.value = "";
+  };
+
+  const handleRemoveAttachment = (idx: number) => {
+    setFileError(null);
+    setAttachments((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleConfirm = () => {
+    const cleanNotes = notes.trim();
+    const userContext: UserResearchContextInput | undefined =
+      cleanNotes || visibleAttachments.length > 0
+        ? {
+            notes: cleanNotes || undefined,
+            attachments:
+              visibleAttachments.length > 0 ? visibleAttachments : undefined,
+          }
+        : undefined;
+    onConfirmUnlock(effectiveTier, email.trim() || undefined, userContext);
+  };
 
   return (
     <NativeDialog
@@ -156,7 +276,7 @@ export function UnlockDialog({
                 key={tierId}
                 type="button"
                 disabled={alreadyOwned}
-                onClick={() => setSelectedTier(tierId)}
+                onClick={() => handleSelectTier(tierId)}
                 aria-pressed={isSelected}
                 className={`relative flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
                   alreadyOwned
@@ -182,13 +302,16 @@ export function UnlockDialog({
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           isMax
                             ? "bg-[#172B4D] text-white"
-                            : "bg-[#FDF8EE] text-[#8A6120] border border-[#B8873B]/40"
+                            : "border border-[#B8873B]/40 bg-[#FDF8EE] text-[#8A6120]"
                         }`}
                       >
                         {isMax ? (
                           <Crown className="h-2.5 w-2.5" aria-hidden="true" />
                         ) : (
-                          <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                          <Sparkles
+                            className="h-2.5 w-2.5"
+                            aria-hidden="true"
+                          />
                         )}
                         {copy.badge}
                       </span>
@@ -272,27 +395,170 @@ export function UnlockDialog({
           })}
         </div>
 
-        {/* Optional Email Capture for Background Deep Research (€10 / €20) */}
-        {needsEmailHint && (
-          <div className="mt-4 rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5">
-            <label
-              htmlFor={emailId}
-              className="flex items-center gap-1.5 text-xs font-semibold text-[#172B4D]"
-            >
-              <Mail className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
-              <span>{p.emailLabel}</span>
-            </label>
-            <input
-              id={emailId}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={p.emailPlaceholder}
-              className="roots-input mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
+        {/* Paid Advantage: Collapsible Family Hypotheses & Historical Certificates Upload */}
+        <div className="mt-4 rounded-2xl border border-[#B8873B]/40 bg-[#FDF8EE]/60">
+          <button
+            type="button"
+            aria-expanded={showExtraContext}
+            onClick={() => setShowExtraContext((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#FDF8EE] rounded-2xl"
+          >
+            <div className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#172B4D]">
+              <Paperclip
+                className="h-4 w-4 shrink-0 text-[#B8873B]"
+                aria-hidden="true"
+              />
+              <span className="truncate">{p.contextSectionTitle}</span>
+              {(visibleAttachments.length > 0 || notes.trim().length > 0) && (
+                <span className="shrink-0 rounded-full bg-[#2A6F4E]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#1E4F38]">
+                  {visibleAttachments.length > 0
+                    ? `${visibleAttachments.length}/${maxFiles}`
+                    : "✓"}
+                </span>
+              )}
+            </div>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                showExtraContext ? "rotate-180" : ""
+              }`}
+              aria-hidden="true"
             />
-            <p className="mt-1 text-[11px] text-slate-500">{p.emailHint}</p>
-          </div>
-        )}
+          </button>
+
+          {showExtraContext && (
+            <div className="space-y-3 border-t border-[#B8873B]/25 px-4 pb-4 pt-3">
+              {/* Family notes / guesses textarea */}
+              <div>
+                <label
+                  htmlFor={notesId}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                >
+                  <MessageSquareText
+                    className="h-3.5 w-3.5 text-[#2A6F4E]"
+                    aria-hidden="true"
+                  />
+                  <span>{p.notesLabel}</span>
+                </label>
+                <textarea
+                  id={notesId}
+                  rows={3}
+                  maxLength={2500}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={p.notesPlaceholder}
+                  className="roots-input mt-1.5 w-full resize-y rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs leading-relaxed text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15 sm:text-sm"
+                />
+              </div>
+
+              {/* Certificates / PDF / Image uploader */}
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor={fileInputId}
+                    className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    <FileText
+                      className="h-3.5 w-3.5 text-[#172B4D]"
+                      aria-hidden="true"
+                    />
+                    <span>{p.filesLabel(maxFiles)}</span>
+                  </label>
+                  <span className="font-mono text-[11px] font-semibold text-[#8A6120]">
+                    {visibleAttachments.length} / {maxFiles}
+                  </span>
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  id={fileInputId}
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  onChange={handleFilesSelected}
+                  className="sr-only"
+                />
+
+                <button
+                  type="button"
+                  disabled={visibleAttachments.length >= maxFiles}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="mt-1.5 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stone-400 bg-white px-3 py-2.5 text-xs font-semibold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Upload className="h-4 w-4 text-[#B8873B]" aria-hidden="true" />
+                  <span>{p.filesButton}</span>
+                </button>
+
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {p.filesHint(maxFiles)}
+                </p>
+
+                {fileError && (
+                  <p role="alert" className="mt-1.5 text-xs font-medium text-rose-700">
+                    {fileError}
+                  </p>
+                )}
+
+                {visibleAttachments.length > 0 && (
+                  <ul className="mt-2 space-y-1.5">
+                    {visibleAttachments.map((att, idx) => (
+                      <li
+                        key={`${att.name}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FileText
+                            className="h-3.5 w-3.5 shrink-0 text-[#2A6F4E]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate font-medium text-[#172B4D]">
+                            {att.name}
+                          </span>
+                          {att.sizeBytes && (
+                            <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                              {formatBytes(att.sizeBytes)}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment(idx)}
+                          aria-label={`Remove ${att.name}`}
+                          className="rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <p className="mt-2 text-[10px] leading-snug text-slate-500">
+                  {p.filesPrivacyNote}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Optional Email Capture for Background Deep Research (€10 / €20) */}
+        <div className="mt-3 rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5">
+          <label
+            htmlFor={emailId}
+            className="flex items-center gap-1.5 text-xs font-semibold text-[#172B4D]"
+          >
+            <Mail className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
+            <span>{p.emailLabel}</span>
+          </label>
+          <input
+            id={emailId}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder={p.emailPlaceholder}
+            className="roots-input mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
+          />
+          <p className="mt-1 text-[11px] text-slate-500">{p.emailHint}</p>
+        </div>
 
         {/* Action Buttons */}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse sm:items-center">
@@ -300,7 +566,7 @@ export function UnlockDialog({
             type="button"
             autoFocus
             disabled={isUnlocking || deltaEur <= 0}
-            onClick={() => onConfirmUnlock(effectiveTier, email.trim() || undefined)}
+            onClick={handleConfirm}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] disabled:opacity-60 sm:flex-1"
           >
             {isUnlocking ? (
@@ -312,9 +578,7 @@ export function UnlockDialog({
               <>
                 <LockOpen className="h-4 w-4" aria-hidden="true" />
                 <span>
-                  {isUpgradeMode
-                    ? p.upgradeCta(deltaEur)
-                    : p.payCta(deltaEur)}
+                  {isUpgradeMode ? p.upgradeCta(deltaEur) : p.payCta(deltaEur)}
                 </span>
               </>
             )}

@@ -101,6 +101,15 @@ export interface TreeTranslations {
     emailLabel: string;
     emailPlaceholder: string;
     emailHint: string;
+    contextSectionTitle: string;
+    notesLabel: string;
+    notesPlaceholder: string;
+    filesLabel: (maxFiles: number) => string;
+    filesButton: string;
+    filesHint: (maxFiles: number) => string;
+    filesLimitError: (maxFiles: number) => string;
+    filesSizeError: string;
+    filesPrivacyNote: string;
     payCta: (eur: number) => string;
     upgradeCta: (diffEur: number) => string;
     processing: string;
@@ -146,6 +155,17 @@ export interface TreeTranslations {
     citationsTitle: string;
     engineLabel: string;
     actionLabel: string;
+    userContextTitle: string;
+    documentsReviewedTitle: string;
+    hypothesesCheckedTitle: string;
+    readinessLabels: Record<
+      "ready" | "needs_apostille_or_reissue" | "needs_verification",
+      string
+    >;
+    verdictLabels: Record<
+      "plausible" | "needs_archive_check" | "conflict_detected",
+      string
+    >;
   };
   unlockModal: {
     badge: string;
@@ -283,6 +303,20 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       emailPlaceholder: "you@example.com",
       emailHint:
         "Deep Research runs live in the background (1–5 min) and stays permanently saved at your report link.",
+      contextSectionTitle: "Add family guesses & historical certificates (optional)",
+      notesLabel: "Family legends, guesses & uncertainties",
+      notesPlaceholder:
+        "e.g. Grandma wasn't sure if he was born in 1928 or 1932; family rumor says deported in 1941; surname might have been spelled with Sch/Sz...",
+      filesLabel: (maxFiles) =>
+        `Attach historical certificates / photos (up to ${maxFiles} files)`,
+      filesButton: "Choose JPG, PNG, WebP or PDF",
+      filesHint: (maxFiles) =>
+        `Up to ${maxFiles} files, max 4 MB each. AI reads old Soviet/European stamps, handwriting, 5th-line ethnicity & act numbers.`,
+      filesLimitError: (maxFiles) =>
+        `This package allows up to ${maxFiles} files (switch to €20 for up to 5 files).`,
+      filesSizeError: "Each file must be 4 MB or smaller (JPG, PNG, WebP, PDF).",
+      filesPrivacyNote:
+        "Privacy: upload only historical certificates/extracts (no modern passports/IDs). Raw files are analyzed in memory and never stored permanently.",
       payCta: (eur) => `Start Deep Research — €${eur} (Demo — €0)`,
       upgradeCta: (diffEur) => `Upgrade for +€${diffEur} (Demo — €0)`,
       processing: "Launching Deep Research...",
@@ -303,25 +337,25 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         deep_archive: {
           name: "Deep Archive + Letters",
-          tagline: "Perplexity Deep Research + Official Letters",
+          tagline: "Perplexity Deep Research + Official Letters + 2 Docs OCR",
           badge: "MOST POPULAR",
           eta: "1–2 min deep pass",
           features: [
-            "Deep archival investigation per town & decade (Perplexity / multi-pass OSINT)",
-            "Exact oblast/parish archive trajectories & metric book survival",
+            "Upload up to 2 old certificates (JPG/PDF) + write family guesses — AI reads stamps & verifies hypotheses",
+            "Deep archival investigation per town & decade + surviving metric-book fonds",
             "Personalized ready-to-send archive request letters in DE / PL / RO / RU",
-            "Pre-filled search links for gated portals (Yad Vashem, Pamyat Naroda, Arolsen, JewishGen)",
+            "All found leads + pre-filled gated archive portals (Yad Vashem, Pamyat Naroda, Arolsen, JewishGen)",
           ],
         },
         full_dossier: {
           name: "Full Citizenship Dossier",
-          tagline: "Perplexity + Google Gemini Deep Research",
+          tagline: "Perplexity + Gemini Deep Research + 5 Docs Legal Audit",
           badge: "MAXIMUM DEPTH",
           eta: "3–6 min dual deep pass",
           features: [
-            "Everything in Deep Archive + official letters + gated portal links",
-            "Dual-engine verification (Google Gemini Deep Research + Perplexity)",
-            "Legal audit of EU/Israel citizenship programs, blockers & timelines",
+            "Upload up to 5 certificates/military IDs + notes — full consular readiness & spelling-mismatch audit",
+            "Everything in Deep Archive + official letters + gated portals",
+            "Dual-engine verification (Google Gemini Deep Research + Perplexity) & legal eligibility blockers",
             "Step-by-step 6–12 month document roadmap + printable PDF dossier",
           ],
         },
@@ -375,6 +409,19 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       citationsTitle: "Verified Research Citations",
       engineLabel: "Research engine",
       actionLabel: "Next action",
+      userContextTitle: "Analysis of Your Uploaded Certificates & Family Hypotheses",
+      documentsReviewedTitle: "Uploaded Historical Documents (AI Vision OCR)",
+      hypothesesCheckedTitle: "Your Family Guesses & Uncertainties Checked",
+      readinessLabels: {
+        ready: "Strong Consular Evidence",
+        needs_apostille_or_reissue: "Needs Apostille / Duplicate",
+        needs_verification: "Needs Corroboration",
+      },
+      verdictLabels: {
+        plausible: "Plausible",
+        needs_archive_check: "Needs Archive Check",
+        conflict_detected: "Discrepancy Noted",
+      },
     },
     unlockModal: {
       badge: "ONE-TIME UNLOCK • FROM €5",
@@ -518,6 +565,20 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       emailPlaceholder: "you@example.com",
       emailHint:
         "Глубокий поиск выполняется в фоне (1–5 минут) и навсегда сохраняется по постоянной ссылке вашего отчёта.",
+      contextSectionTitle: "Добавьте семейные догадки и фото справок (необязательно)",
+      notesLabel: "Ваши догадки, семейные легенды и неточности",
+      notesPlaceholder:
+        "Напр.: не уверены в годе рождения (1928–1932); бабушка говорила про высылку в 1941 г.; фамилию могли записать через Ш или Щ; село было где-то под Черновцами...",
+      filesLabel: (maxFiles) =>
+        `Прикрепить фото/PDF справок и свидетельств (до ${maxFiles} файлов)`,
+      filesButton: "Выбрать JPG, PNG, WebP или PDF",
+      filesHint: (maxFiles) =>
+        `До ${maxFiles} файлов (макс. 4 МБ каждый). ИИ расшифрует старые печати ЗАГС, почерк, 5-ю графу «национальность» и номера актов.`,
+      filesLimitError: (maxFiles) =>
+        `В этом пакете можно прикрепить до ${maxFiles} файлов (в пакете €20 — до 5 файлов).`,
+      filesSizeError: "Каждый файл должен быть до 4 МБ (форматы JPG, PNG, WebP, PDF).",
+      filesPrivacyNote:
+        "Приватность: загружайте только исторические справки/свидетельства (без современных паспортов). Файлы анализируются в памяти и не хранятся на сервере.",
       payCta: (eur) => `Запустить Deep Research — €${eur} (Демо — €0)`,
       upgradeCta: (diffEur) => `Улучшить за +€${diffEur} (Демо — €0)`,
       processing: "Запускаем Deep Research...",
@@ -538,25 +599,25 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         deep_archive: {
           name: "Расширенный архивный",
-          tagline: "Perplexity Deep Research + Письма в архивы",
+          tagline: "Perplexity Deep Research + Письма + разбор до 2 справок",
           badge: "ПОПУЛЯРНЫЙ",
           eta: "1–2 мин глубокий поиск",
           features: [
-            "Глубокий поиск архивных фондов по городам и сёлам (Perplexity / OSINT)",
-            "История переименований и судьба метрических книг после WWII",
+            "Прикрепите до 2 фото/PDF справок + опишите семейные догадки — ИИ расшифрует печати и проверит гипотезы",
+            "Глубокий поиск архивных фондов по городам/сёлам и судьба метрических книг после WWII",
             "Готовые персональные письма-запросы в нужные архивы на языке страны (DE / PL / RO / RU)",
-            "Готовые ссылки с транслитерацией в закрытые базы (Память народа, Yad Vashem, Arolsen, JewishGen)",
+            "Все найденные записи + 6 готовых запросов в закрытые базы (Память народа, Yad Vashem, Arolsen, JewishGen)",
           ],
         },
         full_dossier: {
           name: "Полное досье на гражданство",
-          tagline: "Perplexity + Google Gemini Deep Research",
+          tagline: "Perplexity + Gemini Deep Research + аудит до 5 справок",
           badge: "МАКСИМУМ",
           eta: "3–6 мин двойной анализ",
           features: [
+            "Прикрепите до 5 справок/свидетельств + заметки — юридический аудит документов на пригодность для консульства",
             "Всё из Расширенного тарифа + письма + закрытые базы",
-            "Двойное ИИ-расследование (Google Gemini Deep Research + Perplexity)",
-            "Правовой аудит программ гражданства ЕС/Израиля, блокеры и сроки",
+            "Двойное ИИ-расследование (Google Gemini Deep Research + Perplexity) и проверка блокеров",
             "Пошаговая дорожная карта на 6–12 мес. + PDF-версия для печати",
           ],
         },
@@ -610,6 +671,19 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       citationsTitle: "Проверенные источники исследования",
       engineLabel: "Движок исследования",
       actionLabel: "Что сделать",
+      userContextTitle: "Разбор ваших справок и семейных гипотез",
+      documentsReviewedTitle: "Расшифровка приложенных справок (AI Vision)",
+      hypothesesCheckedTitle: "Проверка ваших догадок и неточностей",
+      readinessLabels: {
+        ready: "Подходит для подачи",
+        needs_apostille_or_reissue: "Нужен дубликат / апостиль",
+        needs_verification: "Требует подтверждения",
+      },
+      verdictLabels: {
+        plausible: "Правдоподобно",
+        needs_archive_check: "Нужна архивная проверка",
+        conflict_detected: "Есть несостыковка",
+      },
     },
     unlockModal: {
       badge: "РАЗОВОЕ ОТКРЫТИЕ • ОТ €5",
@@ -753,6 +827,20 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       emailPlaceholder: "you@example.com",
       emailHint:
         "Глибокий пошук виконується у фоні (1–5 хвилин) і назавжди зберігається за постійним посиланням вашого звіту.",
+      contextSectionTitle: "Додайте сімейні здогадки та фото довідок (необов'язково)",
+      notesLabel: "Ваші припущення, сімейні легенди та неточності",
+      notesPlaceholder:
+        "Напр.: не впевнені у році народження (1928–1932); бабуся казала про висилку в 1941 р.; прізвище могли записати інакше; село було під Чернівцями...",
+      filesLabel: (maxFiles) =>
+        `Прикріпити фото/PDF довідок і свідоцтв (до ${maxFiles} файлів)`,
+      filesButton: "Обрати JPG, PNG, WebP або PDF",
+      filesHint: (maxFiles) =>
+        `До ${maxFiles} файлів (макс. 4 МБ кожен). ШІ розшифрує старі печатки РАЦС, почерк, графу «національність» і номери актів.`,
+      filesLimitError: (maxFiles) =>
+        `У цьому пакеті можна прикріпити до ${maxFiles} файлів (у пакеті €20 — до 5 файлів).`,
+      filesSizeError: "Кожен файл має бути до 4 МБ (формати JPG, PNG, WebP, PDF).",
+      filesPrivacyNote:
+        "Приватність: завантажуйте лише історичні довідки/свідоцтва (без сучасних паспортів). Файли аналізуються в пам'яті й не зберігаються на сервері.",
       payCta: (eur) => `Запустити Deep Research — €${eur} (Демо — €0)`,
       upgradeCta: (diffEur) => `Покращити за +€${diffEur} (Демо — €0)`,
       processing: "Запускаємо Deep Research...",
@@ -773,25 +861,25 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         deep_archive: {
           name: "Розширений архівний",
-          tagline: "Perplexity Deep Research + Листи в архіви",
+          tagline: "Perplexity Deep Research + Листи + розбір до 2 довідок",
           badge: "ПОПУЛЯРНИЙ",
           eta: "1–2 хв глибокий пошук",
           features: [
-            "Глибокий пошук архівних фондів по містах і селах (Perplexity / OSINT)",
-            "Історія перейменувань і доля метричних книг після WWII",
+            "Прикріпіть до 2 фото/PDF довідок + опишіть сімейні здогадки — ШІ розшифрує печатки й перевірить гіпотези",
+            "Глибокий пошук архівних фондів по містах/селах і доля метричних книг після WWII",
             "Готові персональні листи-запити в потрібні архіви мовою країни (DE / PL / RO / RU)",
-            "Готові посилання з транслітерацією у закриті бази (Yad Vashem, Arolsen, JewishGen та ін.)",
+            "Усі знайдені записи + 6 готових запитів у закриті бази (Yad Vashem, Arolsen, JewishGen та ін.)",
           ],
         },
         full_dossier: {
           name: "Повне досьє на громадянство",
-          tagline: "Perplexity + Google Gemini Deep Research",
+          tagline: "Perplexity + Gemini Deep Research + аудит до 5 довідок",
           badge: "МАКСИМУМ",
           eta: "3–6 хв подвійний аналіз",
           features: [
+            "Прикріпіть до 5 довідок/свідоцтв + нотатки — юридичний аудит документів на придатність для консульства",
             "Усе з Розширеного тарифу + листи + закриті бази",
-            "Подвійне ШІ-розслідування (Google Gemini Deep Research + Perplexity)",
-            "Правовий аудит програм громадянства ЄС/Ізраїлю, блокери та терміни",
+            "Подвійне ШІ-розслідування (Google Gemini Deep Research + Perplexity) та перевірка блокерів",
             "Покрокова дорожня карта на 6–12 міс. + PDF-версія для друку",
           ],
         },
@@ -845,6 +933,19 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       citationsTitle: "Перевірені джерела дослідження",
       engineLabel: "Рушій дослідження",
       actionLabel: "Що зробити",
+      userContextTitle: "Розбір ваших довідок та сімейних гіпотез",
+      documentsReviewedTitle: "Розшифровка прикріплених довідок (AI Vision)",
+      hypothesesCheckedTitle: "Перевірка ваших здогадок і неточностей",
+      readinessLabels: {
+        ready: "Підходить для подачі",
+        needs_apostille_or_reissue: "Потрібен дублікат / апостиль",
+        needs_verification: "Потребує підтвердження",
+      },
+      verdictLabels: {
+        plausible: "Правдоподібно",
+        needs_archive_check: "Потрібна архівна перевірка",
+        conflict_detected: "Є розбіжність",
+      },
     },
     unlockModal: {
       badge: "РАЗОВЕ ВІДКРИТТЯ • ВІД €5",

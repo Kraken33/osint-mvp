@@ -128,6 +128,60 @@ export const TIER_PRICE_EUR: Record<PaidReportTier, number> = {
   full_dossier: 20,
 };
 
+export const TIER_MAX_FILES: Record<PaidReportTier, number> = {
+  basic: 0,
+  deep_archive: 2,
+  full_dossier: 5,
+};
+
+export interface UserAttachmentPayload {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+  sizeBytes?: number;
+}
+
+export interface UserResearchContextInput {
+  notes?: string;
+  attachments?: UserAttachmentPayload[];
+}
+
+export type DocumentReadiness =
+  | "ready"
+  | "needs_apostille_or_reissue"
+  | "needs_verification";
+
+export interface AnalyzedDocumentItem {
+  fileName: string;
+  documentType: string;
+  extractedFacts: string[];
+  detectedPlace?: string;
+  detectedYear?: string;
+  detectedNationality?: string;
+  archiveOrActRef?: string;
+  legalReadiness: DocumentReadiness;
+  assessment: string;
+}
+
+export type HypothesisVerdict =
+  | "plausible"
+  | "needs_archive_check"
+  | "conflict_detected";
+
+export interface HypothesisCheckItem {
+  hypothesis: string;
+  verdict: HypothesisVerdict;
+  explanation: string;
+}
+
+export interface UserContextAnalysis {
+  userNotesSummary?: string;
+  documents: AnalyzedDocumentItem[];
+  hypothesisChecks: HypothesisCheckItem[];
+  extraSearchTerms: string[];
+  extraPlaces: string[];
+}
+
 export const TIER_RANK: Record<ReportTier, number> = {
   locked: 0,
   basic: 1,
@@ -194,6 +248,7 @@ export interface DeepArchiveAddon {
   engineUsed: string;
   generatedAt: number;
   summary: string;
+  userContextAnalysis?: UserContextAnalysis;
   townHistories: DeepTownHistory[];
   deepFindings: DeepArchiveFinding[];
   personalizedLetters: PersonalizedArchiveLetter[];

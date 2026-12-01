@@ -12,9 +12,11 @@ import {
   Crown,
   ExternalLink,
   FileCheck2,
+  FileSearch2,
   Landmark,
   Loader2,
   MailCheck,
+  MessageSquareText,
   Printer,
   RefreshCw,
   Scale,
@@ -25,11 +27,26 @@ import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type {
   DeepArchiveAddon,
   DeepResearchJobState,
+  DocumentReadiness,
   FullDossierAddon,
+  HypothesisVerdict,
   PaidReportTier,
   ReportTier,
 } from "@/lib/tree/treeTypes";
 import type { ConfidenceLevel, Locale } from "@/lib/types";
+
+const READINESS_STYLES: Record<DocumentReadiness, string> = {
+  ready: "border-[#2A6F4E]/40 bg-[#EEF7F2] text-[#1E4F38]",
+  needs_apostille_or_reissue:
+    "border-[#B8873B]/40 bg-[#FDF8EE] text-[#7A541C]",
+  needs_verification: "border-stone-300 bg-[#F8F7F4] text-slate-700",
+};
+
+const VERDICT_STYLES: Record<HypothesisVerdict, string> = {
+  plausible: "border-[#2A6F4E]/40 bg-[#EEF7F2] text-[#1E4F38]",
+  needs_archive_check: "border-[#B8873B]/40 bg-[#FDF8EE] text-[#7A541C]",
+  conflict_detected: "border-rose-300 bg-rose-50 text-rose-800",
+};
 
 interface DeepReportSectionsProps {
   locale: Locale;
@@ -154,6 +171,144 @@ export function DeepReportSections({
               </strong>
             </span>
           </div>
+
+          {/* User Uploaded Documents & Family Hypotheses Analysis */}
+          {deepArchiveAddon.userContextAnalysis &&
+            (deepArchiveAddon.userContextAnalysis.documents.length > 0 ||
+              deepArchiveAddon.userContextAnalysis.hypothesisChecks.length >
+                0) && (
+              <div className="space-y-4 rounded-2xl border border-[#2A6F4E]/30 bg-[#EEF7F2]/40 p-4 sm:p-5">
+                <h4 className="flex items-center gap-2 text-sm font-bold text-[#172B4D] sm:text-base">
+                  <FileSearch2
+                    className="h-4 w-4 text-[#2A6F4E]"
+                    aria-hidden="true"
+                  />
+                  <span>{dr.userContextTitle}</span>
+                </h4>
+
+                {deepArchiveAddon.userContextAnalysis.documents.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold text-[#172B4D]">
+                      {dr.documentsReviewedTitle}
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {deepArchiveAddon.userContextAnalysis.documents.map(
+                        (doc, idx) => (
+                          <div
+                            key={`${doc.fileName}-${idx}`}
+                            className="rounded-xl border border-stone-200 bg-white p-4 shadow-2xs"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-bold text-[#172B4D]">
+                                  {doc.documentType}
+                                </div>
+                                <div className="truncate font-mono text-[10px] text-slate-400">
+                                  {doc.fileName}
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${READINESS_STYLES[doc.legalReadiness]}`}
+                              >
+                                {dr.readinessLabels[doc.legalReadiness]}
+                              </span>
+                            </div>
+
+                            {(doc.detectedPlace ||
+                              doc.detectedYear ||
+                              doc.detectedNationality ||
+                              doc.archiveOrActRef) && (
+                              <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
+                                {doc.detectedPlace && (
+                                  <span className="rounded bg-[#F8F7F4] px-2 py-0.5 text-slate-700">
+                                    📍 {doc.detectedPlace}
+                                  </span>
+                                )}
+                                {doc.detectedYear && (
+                                  <span className="rounded bg-[#F8F7F4] px-2 py-0.5 font-mono text-slate-700">
+                                    📅 {doc.detectedYear}
+                                  </span>
+                                )}
+                                {doc.detectedNationality && (
+                                  <span className="rounded bg-[#FDF8EE] px-2 py-0.5 font-semibold text-[#7A541C]">
+                                    {doc.detectedNationality}
+                                  </span>
+                                )}
+                                {doc.archiveOrActRef && (
+                                  <span className="rounded bg-[#F8F7F4] px-2 py-0.5 font-mono text-slate-600">
+                                    {doc.archiveOrActRef}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {doc.extractedFacts.length > 0 && (
+                              <ul className="mt-2.5 space-y-1">
+                                {doc.extractedFacts.map((fact) => (
+                                  <li
+                                    key={fact}
+                                    className="flex items-start gap-1.5 text-xs text-slate-700"
+                                  >
+                                    <CheckCircle2
+                                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2A6F4E]"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{fact}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+
+                            {doc.assessment && (
+                              <p className="mt-2.5 border-t border-stone-100 pt-2 text-xs leading-relaxed text-slate-600">
+                                {doc.assessment}
+                              </p>
+                            )}
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {deepArchiveAddon.userContextAnalysis.hypothesisChecks.length >
+                  0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#172B4D]">
+                      <MessageSquareText
+                        className="h-3.5 w-3.5 text-[#2A6F4E]"
+                        aria-hidden="true"
+                      />
+                      <span>{dr.hypothesesCheckedTitle}</span>
+                    </div>
+                    <div className="space-y-2">
+                      {deepArchiveAddon.userContextAnalysis.hypothesisChecks.map(
+                        (hc, idx) => (
+                          <div
+                            key={`${hc.hypothesis}-${idx}`}
+                            className="rounded-xl border border-stone-200 bg-white p-3.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-[#172B4D]">
+                                “{hc.hypothesis}”
+                              </span>
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${VERDICT_STYLES[hc.verdict]}`}
+                              >
+                                {dr.verdictLabels[hc.verdict]}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                              {hc.explanation}
+                            </p>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
           {/* Town Histories & Metric Book Locations */}
           {deepArchiveAddon.townHistories.length > 0 && (

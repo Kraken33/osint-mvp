@@ -9,14 +9,20 @@ import { generateSurnameVariants } from "@/lib/translit/variants";
 import {
   formatPersonDisplayName,
   hasPersonAnyName,
+  type AnalyzedDocumentItem,
   type DeepArchiveAddon,
   type DeepArchiveFinding,
   type DeepTownHistory,
+  type DocumentReadiness,
   type DossierPathwayAudit,
   type DossierRoadmapStep,
   type FullDossierAddon,
+  type HypothesisCheckItem,
+  type HypothesisVerdict,
   type PaidReportTier,
   type PersonalizedArchiveLetter,
+  type UserContextAnalysis,
+  type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 import type { ConfidenceLevel, CountryCode, Locale } from "@/lib/types";
 
@@ -60,6 +66,7 @@ function stageText(
   locale: Locale,
   key:
     | "init"
+    | "docs_vision"
     | "perplexity"
     | "serper_deep"
     | "letters"
@@ -70,6 +77,8 @@ function stageText(
   const dict: Record<Locale, Record<typeof key, string>> = {
     en: {
       init: "Initializing deep archive research pipeline...",
+      docs_vision:
+        "Reading uploaded certificates & verifying your family hypotheses...",
       perplexity: "Running Perplexity Deep Research across regional archives...",
       serper_deep:
         "Scanning oblast archives, parish metric books & deportation catalogs...",
@@ -82,6 +91,8 @@ function stageText(
     },
     ru: {
       init: "Запускаем конвейер глубокого архивного исследования...",
+      docs_vision:
+        "Расшифровываем приложенные справки и проверяем ваши семейные гипотезы...",
       perplexity:
         "Perplexity Deep Research изучает региональные архивы и фонды...",
       serper_deep:
@@ -95,6 +106,8 @@ function stageText(
     },
     uk: {
       init: "Запускаємо конвеєр глибокого архівного дослідження...",
+      docs_vision:
+        "Розшифровуємо прикріплені довідки та перевіряємо ваші сімейні гіпотези...",
       perplexity:
         "Perplexity Deep Research досліджує регіональні архіви та фонди...",
       serper_deep:
@@ -168,7 +181,14 @@ async function runSerperBatch(
   return deduped.slice(0, 32);
 }
 
-async function callGeminiJson<T>(prompt: string, timeoutMs = 26000): Promise<T | null> {
+type GeminiContentPart =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } };
+
+async function callGeminiPartsJson<T>(
+  parts: GeminiContentPart[],
+  timeoutMs = 30000
+): Promise<T | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
 
@@ -183,7 +203,7 @@ async function callGeminiJson<T>(prompt: string, timeoutMs = 26000): Promise<T |
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          contents: [{ role: "user", parts }],
           generationConfig: {
             temperature: 0.2,
             responseMimeType: "application/json",
@@ -217,6 +237,241 @@ async function callGeminiJson<T>(prompt: string, timeoutMs = 26000): Promise<T |
     }
   }
   return null;
+}
+
+async function callGeminiJson<T>(
+  prompt: string,
+  timeoutMs = 26000
+): Promise<T | null> {
+  return callGeminiPartsJson<T>([{ text: prompt }], timeoutMs);
+}
+
+/**
+ * STAGE 0: Multimodal analysis of user-uploaded historical certificates/photos/PDFs
+ * and free-text family hypotheses/uncertainties.
+ * Raw file bytes are never persisted to the database — only structured extracted facts.
+ */
+async function analyzeUserContextAndDocuments(
+  scan: StoredTreeScan,
+  userContext: UserResearchContextInput | undefined,
+  targetTier: PaidReportTier
+): Promise<UserContextAnalysis | undefined> {
+  const notes = userContext?.notes?.trim() ?? "";
+  const attachments = userContext?.attachments ?? [];
+  if (!notes && attachments.length === 0) return undefined;
+
+  const { scanId, tree, locale, fullReport } = scan;
+  await updateTreeScanDeepJob(scanId, {
+    status: "running",
+    progress: 14,
+    stageLabel: stageText(locale, "docs_vision"),
+  });
+
+  const people = Object.values(tree)
+    .filter(hasPersonAnyName)
+    .sort((a, b) => b.generation - a.generation)
+    .map((p) => ({
+      relation: p.relation,
+      name: formatPersonDisplayName(p),
+      birthPlace: p.birthPlace?.trim() || undefined,
+      birthYear: p.birthYear?.trim() || undefined,
+    }));
+
+  const isLegalAuditTier = targetTier === "full_dossier";
+
+  const prompt = `You are a European & post-Soviet archival document specialist and genealogy investigator.
+Analyze the user's free-text family hypotheses/uncertainties AND every attached historical document/image/PDF (in the exact order attached below).
+Write ALL descriptive fields in ${languageName(locale)}.
+
+STRICT RULES:
+1. Extract ONLY what is actually visible/legible in each attached file. If a stamp, year, or handwriting is blurry or unreadable, say so explicitly — NEVER fabricate dates, names, or act numbers.
+2. For each uploaded file, determine:
+   - documentType (e.g. Soviet Birth Certificate, Military ID, ZAGS Extract, Rehabilitation Certificate, Parish Record)
+   - extractedFacts (3–6 concrete facts read from the document: names, dates, places, stamps, 5th-line ethnicity, issuing office)
+   - detectedPlace, detectedYear, detectedNationality, archiveOrActRef (if visible)
+   - legalReadiness:
+     * "ready": clean, legible official document directly useful for archive or consular filing
+     * "needs_apostille_or_reissue": strong evidence (e.g. old Soviet certificate with ethnicity line), but likely needs a fresh duplicate extract and/or apostille
+     * "needs_verification": unclear/secondary/partial document or spelling discrepancy that needs corroboration
+   - assessment: ${
+     isLegalAuditTier
+       ? "2–3 sentences giving a practical legal-readiness audit for EU/Israel citizenship filing (apostille, spelling mismatches, consulate acceptability)."
+       : "2 sentences explaining what this document proves and how it helps archive requests."
+   }
+3. For each hypothesis or uncertainty mentioned in USER_NOTES, evaluate it against the family tree, 1918–1945 borders, and uploaded documents:
+   - verdict: "plausible" | "needs_archive_check" | "conflict_detected"
+   - explanation: 1–2 concise sentences.
+4. Populate extraPlaces (new village/town/district names discovered from documents or notes) and extraSearchTerms (alternate surname spellings, patronymics, or archive hints discovered) so our next search step queries them automatically!
+
+FAMILY_TREE:
+${JSON.stringify(people, null, 2)}
+
+MATCHED_BORDERS:
+${JSON.stringify(fullReport.borderFindings, null, 2)}
+
+ATTACHED_FILES_ORDER:
+${JSON.stringify(
+  attachments.map((a, idx) => ({
+    index: idx + 1,
+    fileName: a.name,
+    mimeType: a.mimeType,
+  })),
+  null,
+  2
+)}
+
+USER_NOTES_AND_HYPOTHESES:
+${notes || "(none provided)"}
+
+Return STRICT JSON matching:
+{
+  "userNotesSummary": "1–2 sentence summary of the user's hypotheses & key uncertainties (omit if no notes)",
+  "documents": [
+    {
+      "fileName": "exact filename from ATTACHED_FILES_ORDER",
+      "documentType": "Document type",
+      "extractedFacts": ["Fact 1", "Fact 2"],
+      "detectedPlace": "Optional town/district",
+      "detectedYear": "Optional year",
+      "detectedNationality": "Optional ethnicity/nationality read from doc",
+      "archiveOrActRef": "Optional act/registry number",
+      "legalReadiness": "ready | needs_apostille_or_reissue | needs_verification",
+      "assessment": "Practical assessment"
+    }
+  ],
+  "hypothesisChecks": [
+    {
+      "hypothesis": "Concise restatement of user's hypothesis/guess",
+      "verdict": "plausible | needs_archive_check | conflict_detected",
+      "explanation": "Honest evaluation & what to check"
+    }
+  ],
+  "extraSearchTerms": ["Optional surname variant or keyword"],
+  "extraPlaces": ["Optional town/village discovered in notes or docs"]
+}`;
+
+  const parts: GeminiContentPart[] = [{ text: prompt }];
+  for (const att of attachments) {
+    parts.push({
+      inlineData: {
+        mimeType: att.mimeType,
+        data: att.dataBase64,
+      },
+    });
+  }
+
+  const parsed = await callGeminiPartsJson<{
+    userNotesSummary?: string;
+    documents?: AnalyzedDocumentItem[];
+    hypothesisChecks?: HypothesisCheckItem[];
+    extraSearchTerms?: string[];
+    extraPlaces?: string[];
+  }>(parts, 35000);
+
+  if (!parsed) {
+    return {
+      userNotesSummary: notes ? notes.slice(0, 320) : undefined,
+      documents: attachments.map((a) => ({
+        fileName: a.name,
+        documentType:
+          locale === "ru"
+            ? "Загруженный документ"
+            : locale === "uk"
+              ? "Завантажений документ"
+              : "Uploaded Document",
+        extractedFacts: [],
+        legalReadiness: "needs_verification",
+        assessment:
+          locale === "ru"
+            ? "Документ получен и учтён в контексте исследования; рекомендуем сверить реквизиты вручную."
+            : locale === "uk"
+              ? "Документ отримано та враховано в контексті дослідження; рекомендуємо звірити реквізити вручну."
+              : "Document received for review; please double-check key dates and stamps manually.",
+      })),
+      hypothesisChecks: notes
+        ? [
+            {
+              hypothesis: notes.slice(0, 180),
+              verdict: "needs_archive_check",
+              explanation:
+                locale === "ru"
+                  ? "Ваши заметки переданы в архивный поиск и учтены при подготовке писем-запросов."
+                  : locale === "uk"
+                    ? "Ваші нотатки передано в архівний пошук і враховано під час підготовки листів-запитів."
+                    : "Your notes were incorporated into the archive search and inquiry letters.",
+            },
+          ]
+        : [],
+      extraSearchTerms: [],
+      extraPlaces: [],
+    };
+  }
+
+  const normalizeReadiness = (v: unknown): DocumentReadiness =>
+    v === "ready" ||
+    v === "needs_apostille_or_reissue" ||
+    v === "needs_verification"
+      ? v
+      : "needs_verification";
+
+  const normalizeVerdict = (v: unknown): HypothesisVerdict =>
+    v === "plausible" ||
+    v === "needs_archive_check" ||
+    v === "conflict_detected"
+      ? v
+      : "needs_archive_check";
+
+  const documents: AnalyzedDocumentItem[] = (parsed.documents ?? [])
+    .slice(0, 5)
+    .map((d, idx) => ({
+      fileName: String(d.fileName || attachments[idx]?.name || `Document ${idx + 1}`).slice(
+        0,
+        120
+      ),
+      documentType: String(d.documentType || "Historical Record").slice(0, 100),
+      extractedFacts: (Array.isArray(d.extractedFacts) ? d.extractedFacts : [])
+        .slice(0, 6)
+        .map((f) => String(f).slice(0, 200)),
+      detectedPlace: d.detectedPlace ? String(d.detectedPlace).slice(0, 120) : undefined,
+      detectedYear: d.detectedYear ? String(d.detectedYear).slice(0, 30) : undefined,
+      detectedNationality: d.detectedNationality
+        ? String(d.detectedNationality).slice(0, 60)
+        : undefined,
+      archiveOrActRef: d.archiveOrActRef
+        ? String(d.archiveOrActRef).slice(0, 120)
+        : undefined,
+      legalReadiness: normalizeReadiness(d.legalReadiness),
+      assessment: String(d.assessment || "").slice(0, 420),
+    }));
+
+  const hypothesisChecks: HypothesisCheckItem[] = (parsed.hypothesisChecks ?? [])
+    .slice(0, 6)
+    .map((h) => ({
+      hypothesis: String(h.hypothesis || "").slice(0, 220),
+      verdict: normalizeVerdict(h.verdict),
+      explanation: String(h.explanation || "").slice(0, 360),
+    }))
+    .filter((h) => h.hypothesis && h.explanation);
+
+  const extraPlaces = (Array.isArray(parsed.extraPlaces) ? parsed.extraPlaces : [])
+    .map((p) => String(p).trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 4);
+
+  const extraSearchTerms = (
+    Array.isArray(parsed.extraSearchTerms) ? parsed.extraSearchTerms : []
+  )
+    .map((t) => String(t).trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 4);
+
+  return {
+    userNotesSummary: parsed.userNotesSummary?.trim()?.slice(0, 360),
+    documents,
+    hypothesisChecks,
+    extraSearchTerms,
+    extraPlaces,
+  };
 }
 
 /**
@@ -537,7 +792,8 @@ Cu stimă,
  * producing historical town archive trajectories, deep archival findings, and personalized archive letters.
  */
 async function executeDeepArchiveStage(
-  scan: StoredTreeScan
+  scan: StoredTreeScan,
+  userContextAnalysis?: UserContextAnalysis
 ): Promise<DeepArchiveAddon> {
   const { scanId, tree, locale, fullReport } = scan;
   const people = Object.values(tree)
@@ -556,15 +812,21 @@ async function executeDeepArchiveStage(
   }));
 
   const places = Array.from(
-    new Set(people.map((p) => p.birthPlace?.trim()).filter(Boolean) as string[])
-  ).slice(0, 4);
+    new Set([
+      ...(people.map((p) => p.birthPlace?.trim()).filter(Boolean) as string[]),
+      ...(userContextAnalysis?.extraPlaces ?? []),
+    ])
+  ).slice(0, 5);
   const surnames = Array.from(
-    new Set(people.map((p) => p.lastName.trim()).filter(Boolean))
-  ).slice(0, 4);
+    new Set([
+      ...people.map((p) => p.lastName.trim()).filter(Boolean),
+      ...(userContextAnalysis?.extraSearchTerms ?? []),
+    ])
+  ).slice(0, 5);
 
   await updateTreeScanDeepJob(scanId, {
     status: "running",
-    progress: 18,
+    progress: 24,
     stageLabel: process.env.PERPLEXITY_API_KEY
       ? stageText(locale, "perplexity")
       : stageText(locale, "serper_deep"),
@@ -583,10 +845,15 @@ ALREADY FOUND LEADS: ${JSON.stringify(
     }))
   )}
 HISTORICAL BORDERS MATCHED: ${JSON.stringify(fullReport.borderFindings)}
+${
+  userContextAnalysis
+    ? `USER_SUPPLIED_DOCUMENTS_AND_HYPOTHESES: ${JSON.stringify(userContextAnalysis)}\n`
+    : ""
+}
 
 Focus specifically on:
-1. For each entered ancestral town/region and decade (1900-1945), determine its historical administrative name(s), which exact archive currently holds the civil registry (ZAGS/USC/Standesamt) and parish/metric books (e.g. DALO, CDIA, GASO, AGAD, ANR, LVVA, LVIA, Bundesarchiv), and whether those books survived WWII or were transferred.
-2. Any deeper historical context on deportation belts, surname concentration, or public archival indexes for these surnames in those exact regions.
+1. For each entered ancestral town/region (including any newly discovered towns from user documents/notes) and decade (1900-1945), determine its historical administrative name(s), which exact archive currently holds the civil registry (ZAGS/USC/Standesamt) and parish/metric books (e.g. DALO, CDIA, GASO, AGAD, ANR, LVVA, LVIA, Bundesarchiv), and whether those books survived WWII or were transferred.
+2. Any deeper historical context on deportation belts, surname concentration, or public archival indexes for these surnames in those exact regions, directly addressing the user's hypotheses.
 Provide exact archive names, fond numbers if verified, and source URLs. Never fabricate people or URLs.`;
 
   const perplexityRes = await callPerplexityDeepResearch(perplexityPrompt);
@@ -645,6 +912,12 @@ ${JSON.stringify(
   null,
   2
 )}
+
+${
+  userContextAnalysis
+    ? `USER_UPLOADED_DOCUMENTS_AND_HYPOTHESES (incorporate exact extracted places, dates, act numbers, and uncertainties directly into townHistories, deepFindings, and personalizedLetters):\n${JSON.stringify(userContextAnalysis, null, 2)}\n`
+    : ""
+}
 
 ${
   perplexityRes
@@ -769,6 +1042,7 @@ Include 1-4 townHistories, 3-5 deepFindings, and 2-3 personalizedLetters.`;
         : locale === "uk"
           ? "Проведено поглиблений аналіз архівних фондів за вашими населеними пунктами та підготовлено персональні листи-запити мовами відповідних архівів."
           : "Completed deep regional archive investigation for your ancestral towns and prepared personalized official inquiry letters."),
+    userContextAnalysis,
     townHistories,
     deepFindings,
     personalizedLetters,
@@ -894,6 +1168,7 @@ DEEP_ARCHIVE_SUMMARY:
 ${JSON.stringify(
   {
     summary: deepArchive.summary,
+    userDocumentsAndHypotheses: deepArchive.userContextAnalysis,
     townHistories: deepArchive.townHistories,
     deepFindings: deepArchive.deepFindings,
   },
@@ -1055,21 +1330,48 @@ Include 1-4 pathwayAudits, 5-6 roadmapSteps covering Month 1 to Month 12, 3-4 ex
   return dossier;
 }
 
+function mergeUserContextAnalysis(
+  existing: UserContextAnalysis | undefined,
+  incoming: UserContextAnalysis | undefined
+): UserContextAnalysis | undefined {
+  if (!existing) return incoming;
+  if (!incoming) return existing;
+  return {
+    userNotesSummary: incoming.userNotesSummary || existing.userNotesSummary,
+    documents: [...existing.documents, ...incoming.documents].slice(0, 7),
+    hypothesisChecks: [
+      ...existing.hypothesisChecks,
+      ...incoming.hypothesisChecks,
+    ].slice(0, 8),
+    extraSearchTerms: Array.from(
+      new Set([...existing.extraSearchTerms, ...incoming.extraSearchTerms])
+    ).slice(0, 6),
+    extraPlaces: Array.from(
+      new Set([...existing.extraPlaces, ...incoming.extraPlaces])
+    ).slice(0, 6),
+  };
+}
+
 /**
  * Starts (or upgrades) the background Deep Research job for 10 € (deep_archive) or 20 € (full_dossier).
- * Persists the initial queued status to Supabase and then runs the heavy stages asynchronously.
+ * Accepts optional user-supplied notes/hypotheses and attached historical certificates (JPG/PNG/WebP/PDF).
  */
 export async function triggerDeepResearchJob(
   scanId: string,
-  targetTier: PaidReportTier
+  targetTier: PaidReportTier,
+  userContext?: UserResearchContextInput
 ): Promise<void> {
   if (targetTier === "basic") return;
 
   const scan = await getTreeScan(scanId);
   if (!scan) return;
 
-  // Already have everything requested
-  if (targetTier === "deep_archive" && scan.deepArchiveAddon) {
+  const hasNewUserInput = Boolean(
+    userContext?.notes?.trim() || (userContext?.attachments?.length ?? 0) > 0
+  );
+
+  // Already have everything requested and no new user documents/notes were uploaded
+  if (targetTier === "deep_archive" && scan.deepArchiveAddon && !hasNewUserInput) {
     await updateTreeScanDeepJob(scanId, {
       status: "completed",
       targetTier,
@@ -1082,7 +1384,8 @@ export async function triggerDeepResearchJob(
   if (
     targetTier === "full_dossier" &&
     scan.deepArchiveAddon &&
-    scan.fullDossierAddon
+    scan.fullDossierAddon &&
+    !hasNewUserInput
   ) {
     await updateTreeScanDeepJob(scanId, {
       status: "completed",
@@ -1094,14 +1397,16 @@ export async function triggerDeepResearchJob(
     return;
   }
 
-  const jobKey = `${scanId}:${targetTier}`;
+  const jobKey = `${scanId}:${targetTier}:${hasNewUserInput ? Date.now() : "base"}`;
   if (activeJobPromises.has(jobKey)) return;
 
   await updateTreeScanDeepJob(scanId, {
     status: "queued",
     targetTier,
     progress: 8,
-    stageLabel: stageText(scan.locale, "init"),
+    stageLabel: hasNewUserInput
+      ? stageText(scan.locale, "docs_vision")
+      : stageText(scan.locale, "init"),
     error: undefined,
     startedAt: Date.now(),
     completedAt: undefined,
@@ -1112,10 +1417,25 @@ export async function triggerDeepResearchJob(
       const latest = await getTreeScan(scanId);
       if (!latest) return;
 
-      // Stage 1: Deep Archive (needed for both 10 € and 20 €)
+      // Stage 0: Analyze uploaded historical documents & user hypotheses via Gemini Vision
+      let analyzedContext: UserContextAnalysis | undefined;
+      if (hasNewUserInput) {
+        analyzedContext = await analyzeUserContextAndDocuments(
+          latest,
+          userContext,
+          targetTier
+        );
+      }
+
+      const mergedContext = mergeUserContextAnalysis(
+        latest.deepArchiveAddon?.userContextAnalysis,
+        analyzedContext
+      );
+
+      // Stage 1: Deep Archive (needed for both 10 € and 20 €; re-run if new user input arrived)
       let deepArchive = latest.deepArchiveAddon;
-      if (!deepArchive) {
-        deepArchive = await executeDeepArchiveStage(latest);
+      if (!deepArchive || hasNewUserInput) {
+        deepArchive = await executeDeepArchiveStage(latest, mergedContext);
       }
 
       if (targetTier === "deep_archive") {
@@ -1131,7 +1451,7 @@ export async function triggerDeepResearchJob(
 
       // Stage 2: Full Citizenship Dossier (20 €)
       const refreshed = (await getTreeScan(scanId)) ?? latest;
-      if (!refreshed.fullDossierAddon) {
+      if (!refreshed.fullDossierAddon || hasNewUserInput) {
         await executeFullDossierStage(refreshed, deepArchive);
       }
 
