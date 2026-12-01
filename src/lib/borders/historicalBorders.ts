@@ -323,13 +323,11 @@ export function matchHistoricalBorders(
       },
     };
     if (booleanPointInPolygon(pt, poly)) {
-      // If user explicitly gave a late birthYear (> 1965), still show interwar border only if plausible for parents/grandparents
-      if (def.meta.id === "PALE_SETTLEMENT" && birthYear && birthYear > 1955) {
-        // Keep Pale as informational context even for later generations, since grandparents/great-grandparents lived there
-        matches.push(def.meta);
-      } else {
-        matches.push(def.meta);
+      // Interwar & pre-1945 borders only apply to ancestors born on or before 1945 (or when birthYear is unknown)
+      if (birthYear && birthYear > 1945) {
+        continue;
       }
+      matches.push(def.meta);
     }
   }
 

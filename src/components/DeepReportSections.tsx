@@ -34,6 +34,8 @@ import type { ConfidenceLevel, Locale } from "@/lib/types";
 interface DeepReportSectionsProps {
   locale: Locale;
   tier: ReportTier;
+  gapAnalysis?: string;
+  recommendedDeepActions?: string[];
   deepJob: DeepResearchJobState;
   deepArchiveAddon: DeepArchiveAddon | null;
   fullDossierAddon: FullDossierAddon | null;
@@ -50,6 +52,8 @@ const CHANCE_STYLES: Record<ConfidenceLevel, string> = {
 export function DeepReportSections({
   locale,
   tier,
+  gapAnalysis,
+  recommendedDeepActions = [],
   deepJob,
   deepArchiveAddon,
   fullDossierAddon,
@@ -556,26 +560,68 @@ export function DeepReportSections({
         </section>
       )}
 
-      {/* 4. POST-PURCHASE UPSELL FUNNEL (Pay Only the Difference!) */}
+      {/* 4. AI WARM-UP GAP ANALYSIS & €10 / €20 DEEP RESEARCH FUNNEL */}
       {tier === "basic" && !isJobActive && (
-        <div className="rounded-2xl border border-[#B8873B]/45 bg-gradient-to-br from-[#FDF8EE] via-white to-[#EEF7F2] p-5 shadow-md shadow-stone-900/5 sm:p-6 print:hidden">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/40 bg-white px-3 py-0.5 text-[11px] font-bold tracking-wider text-[#8A6120]">
-            <Sparkles className="h-3 w-3 text-[#B8873B]" aria-hidden="true" />
-            {dr.upsellAfterBasicBadge}
-          </span>
+        <div className="space-y-4 rounded-2xl border border-[#B8873B]/45 bg-gradient-to-br from-[#FDF8EE] via-white to-[#EEF7F2] p-5 shadow-md shadow-stone-900/5 sm:p-6 print:hidden">
+          {gapAnalysis && (
+            <div className="rounded-xl border border-[#172B4D]/15 bg-white/90 p-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#172B4D]/20 bg-[#172B4D]/5 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#172B4D]">
+                <AlertTriangle
+                  className="h-3 w-3 text-[#B8873B]"
+                  aria-hidden="true"
+                />
+                {dr.gapAnalysisBadge}
+              </span>
+              <h3 className="mt-2 text-sm font-bold text-[#172B4D] sm:text-base">
+                {dr.gapAnalysisTitle}
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-700 sm:text-sm">
+                {gapAnalysis}
+              </p>
 
-          <h3 className="mt-2 text-lg font-extrabold text-[#172B4D] sm:text-xl">
-            {dr.upsellAfterBasicTitle}
-          </h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-            {dr.upsellAfterBasicSub}
-          </p>
+              {recommendedDeepActions.length > 0 && (
+                <div className="mt-3 border-t border-stone-200 pt-3">
+                  <div className="text-[11px] font-bold text-[#172B4D]">
+                    {dr.recommendedNextTitle}
+                  </div>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {recommendedDeepActions.map((act) => (
+                      <li
+                        key={act}
+                        className="flex items-start gap-2 text-xs leading-snug text-slate-700"
+                      >
+                        <CheckCircle2
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2A6F4E]"
+                          aria-hidden="true"
+                        />
+                        <span>{act}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
 
-          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/40 bg-white px-3 py-0.5 text-[11px] font-bold tracking-wider text-[#8A6120]">
+              <Sparkles className="h-3 w-3 text-[#B8873B]" aria-hidden="true" />
+              {dr.upsellAfterBasicBadge}
+            </span>
+
+            <h3 className="mt-2 text-lg font-extrabold text-[#172B4D] sm:text-xl">
+              {dr.upsellAfterBasicTitle}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {dr.upsellAfterBasicSub}
+            </p>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => onOpenUpgrade("deep_archive")}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#B8873B] bg-white px-4 py-3 text-xs font-bold text-[#172B4D] shadow-xs transition hover:bg-[#FDF8EE] sm:text-sm"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#B8873B] bg-white px-4 py-3.5 text-xs font-bold text-[#172B4D] shadow-xs transition hover:bg-[#FDF8EE] sm:text-sm"
             >
               <Sparkles
                 className="h-4 w-4 text-[#B8873B]"
@@ -588,7 +634,7 @@ export function DeepReportSections({
             <button
               type="button"
               onClick={() => onOpenUpgrade("full_dossier")}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-4 py-3 text-xs font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] sm:text-sm"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-4 py-3.5 text-xs font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] sm:text-sm"
             >
               <Crown className="h-4 w-4 text-[#E4B865]" aria-hidden="true" />
               <span>{dr.upsellToDossierBtn}</span>

@@ -73,6 +73,7 @@ export function RootsResultsView({
   onResetTree,
 }: RootsResultsViewProps) {
   const t = TREE_TRANSLATIONS[locale].results;
+  const dr = TREE_TRANSLATIONS[locale].deepReport;
   const pricingTiers = TREE_TRANSLATIONS[locale].pricing.tiers;
   const [linkCopied, setLinkCopied] = useState(false);
 
@@ -351,10 +352,12 @@ export function RootsResultsView({
             </div>
           </div>
 
-          {/* Deep Research Progress / €10 & €20 Reports / Post-€5 Upsell */}
+          {/* Deep Research Progress / €10 & €20 Reports / AI Warm-Up Upsell */}
           <DeepReportSections
             locale={locale}
             tier={tier}
+            gapAnalysis={fullReport.gapAnalysis}
+            recommendedDeepActions={fullReport.recommendedDeepActions}
             deepJob={deepJob}
             deepArchiveAddon={deepArchiveAddon}
             fullDossierAddon={fullDossierAddon}
@@ -499,6 +502,64 @@ export function RootsResultsView({
                   );
                 })}
               </div>
+
+              {/* Remaining locked leads preview on Free tier (beyond the 2 free verified samples) */}
+              {teaser.lockedLeads.length > fullReport.leads.length && (
+                <div className="rounded-2xl border border-dashed border-[#B8873B]/50 bg-[#FDF8EE]/50 p-4 sm:p-5 print:hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#172B4D] sm:text-sm">
+                      <Lock
+                        className="h-4 w-4 text-[#B8873B]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {locale === "ru"
+                          ? `Ещё ${teaser.lockedLeads.length - fullReport.leads.length} найденных архивных записей скрыто в бесплатном превью`
+                          : locale === "uk"
+                            ? `Ще ${teaser.lockedLeads.length - fullReport.leads.length} знайдених архівних записів приховано у безкоштовному прев'ю`
+                            : `${teaser.lockedLeads.length - fullReport.leads.length} more verified archive leads hidden in free preview`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenUnlock("deep_archive")}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#172B4D] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#1E3A68]"
+                    >
+                      <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{dr.upsellToDeepBtn}</span>
+                    </button>
+                  </div>
+
+                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {teaser.lockedLeads
+                      .slice(fullReport.leads.length)
+                      .map((locked) => {
+                        const meta = COUNTRY_META[locked.country];
+                        return (
+                          <div
+                            key={locked.id}
+                            className="rounded-xl border border-stone-200 bg-white/85 p-3 opacity-85"
+                          >
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-[#172B4D]">
+                                {meta.flag} {meta.names[locale]}
+                              </span>
+                              <span className="font-mono text-slate-500">
+                                {locked.era}
+                              </span>
+                            </div>
+                            <div className="mt-1.5 select-none font-mono text-xs font-bold text-[#172B4D] blur-[3px]">
+                              {locked.maskedTitle}
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-500">
+                              {locked.sourceName}
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -541,8 +602,8 @@ export function RootsResultsView({
             </div>
           )}
 
-          {/* 3. Where to Request Official Records (Archive Guides) */}
-          {fullReport.archiveGuides.length > 0 && (
+          {/* 3. Where to Request Official Records (Unlocked in €10/€20, Locked Teaser in Free) */}
+          {fullReport.archiveGuides.length > 0 ? (
             <div className="space-y-3">
               <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D] sm:text-lg">
                 <Building2 className="h-4 w-4 text-[#B8873B]" aria-hidden="true" />
@@ -595,10 +656,45 @@ export function RootsResultsView({
                 })}
               </div>
             </div>
+          ) : (
+            (teaser.archiveGuidesCount ?? 0) > 0 && (
+              <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-dashed border-[#172B4D]/25 bg-[#F8F7F4] p-5 sm:flex-row sm:items-center print:hidden">
+                <div className="space-y-1">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-[#172B4D] sm:text-base">
+                    <Building2
+                      className="h-4 w-4 text-[#B8873B]"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {locale === "ru"
+                        ? `${t.archivesSectionTitle} (найдено ${teaser.archiveGuidesCount} архивов)`
+                        : locale === "uk"
+                          ? `${t.archivesSectionTitle} (знайдено ${teaser.archiveGuidesCount} архівів)`
+                          : `${t.archivesSectionTitle} (${teaser.archiveGuidesCount} archives identified)`}
+                    </span>
+                  </h3>
+                  <p className="text-xs leading-relaxed text-slate-600">
+                    {locale === "ru"
+                      ? "Точные названия областных/зарубежных архивов, номера фондов, ссылки и готовые письма-запросы на языке страны откроются в пакете «Расширенный архивный» (€10)."
+                      : locale === "uk"
+                        ? "Точні назви обласних/закордонних архівів, номери фондів, посилання та готові листи-запити мовою країни відкриються в пакеті «Розширений архівний» (€10)."
+                        : "Exact regional/national archive institutions, fond locations, direct links, and ready-to-send inquiry letters unlock in the €10 Deep Archive package."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenUnlock("deep_archive")}
+                  className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-[#172B4D] bg-white px-4 py-2.5 text-xs font-bold text-[#172B4D] transition hover:bg-[#172B4D] hover:text-white sm:w-auto"
+                >
+                  <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{dr.upsellToDeepBtn}</span>
+                </button>
+              </div>
+            )
           )}
 
-          {/* 4. Pre-Filled Deep-Hunt Links for Gated Portals */}
-          {fullReport.deepLinks.length > 0 && (
+          {/* 4. Pre-Filled Deep-Hunt Links for Gated Portals (Unlocked in €10/€20, Teaser in Free) */}
+          {fullReport.deepLinks.length > 0 ? (
             <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
               <div>
                 <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D]">
@@ -639,6 +735,26 @@ export function RootsResultsView({
                   </a>
                 ))}
               </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-dashed border-[#B8873B]/50 bg-[#FDF8EE]/60 p-5 sm:flex-row sm:items-center print:hidden">
+              <div className="space-y-1">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-[#172B4D] sm:text-base">
+                  <Lock className="h-4 w-4 text-[#B8873B]" aria-hidden="true" />
+                  <span>{dr.lockedDeepLinksTitle}</span>
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  {dr.lockedDeepLinksSub}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenUnlock("deep_archive")}
+                className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#1E3A68] sm:w-auto"
+              >
+                <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{dr.upsellToDeepBtn}</span>
+              </button>
             </div>
           )}
         </div>

@@ -48,6 +48,14 @@ const BLOCKED_DOMAINS = [
   "ebay.",
   "reddit.com",
   "quora.com",
+  "tilda.ws",
+  "blogspot.",
+  "livejournal.com",
+  "dzen.ru",
+  "zen.yandex",
+  "wixsite.com",
+  "wordpress.com",
+  "medium.com",
 ];
 
 function extractDomain(url: string): string {

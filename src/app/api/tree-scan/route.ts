@@ -43,12 +43,9 @@ export async function POST(req: Request) {
 
     const { teaser, fullReport } = await runDiyMiniResearch(tree, locale);
 
-    const hasLockedFindings =
-      fullReport.leads.length > 0 ||
-      fullReport.borderFindings.length > 0 ||
-      fullReport.archiveGuides.length > 0;
-
-    const initialTier: ReportTier = hasLockedFindings ? "locked" : "basic";
+    // Primary scan report is completely FREE ("basic" tier) to maximize trust & warm up to €10 / €20 Deep Research.
+    // Gated portal deepLinks remain part of the €10 / €20 Deep Archive upgrade.
+    const initialTier: ReportTier = "basic";
     const deepJob = createIdleDeepJob();
 
     const scanId = randomUUID();
@@ -57,7 +54,7 @@ export async function POST(req: Request) {
       tree,
       locale,
       tier: initialTier,
-      unlocked: !hasLockedFindings,
+      unlocked: true,
       teaser,
       fullReport,
       deepJob,
@@ -67,10 +64,17 @@ export async function POST(req: Request) {
     const response: TreeScanApiResponse = {
       scanId,
       tier: initialTier,
-      unlocked: !hasLockedFindings,
+      unlocked: true,
       teaser,
       deepJob,
-      ...(hasLockedFindings ? {} : { fullReport }),
+      fullReport: {
+        ...fullReport,
+        // Free preview: show top 2 real verified leads + clean historical borders + AI gap analysis.
+        // Remaining leads, exact archive guides, and gated deepLinks unlock in €10 / €20 tiers.
+        leads: fullReport.leads.slice(0, 2),
+        archiveGuides: [],
+        deepLinks: [],
+      },
     };
 
     return NextResponse.json(response);

@@ -90,6 +90,8 @@ interface UnifiedEvidence {
 
 interface GeminiRawSynthesis {
   executiveSummary?: string;
+  gapAnalysis?: string;
+  recommendedDeepActions?: string[];
   leads?: Array<{
     evidenceId?: string;
     country?: string;
@@ -415,6 +417,7 @@ export async function runDiyMiniResearch(
 
   const borderFindings: RealBorderFinding[] = [];
   const seenBorderKeys = new Set<string>();
+  let paleShownOnce = false;
 
   for (const person of peopleWithPlaces) {
     const place = person.birthPlace!.trim();
@@ -423,8 +426,24 @@ export async function runDiyMiniResearch(
     const birthYear = parseBirthYear(person.birthYear);
     const matched = matchHistoricalBorders(geo.lat, geo.lon, birthYear);
     const ancestorName = formatPersonDisplayName(person) || place;
+    const personSignals = analyzeSurnames(
+      [person.lastName, person.middleName].filter(Boolean)
+    );
+    const hasGermanHint =
+      personSignals.some((s) => s.countries.includes("DE")) ||
+      /энгельс|енгельс|engels|покровск|pokrovsk|марксштадт|marxstadt/i.test(
+        place
+      );
+    const hasJewishHint = personSignals.some((s) => s.countries.includes("IL"));
 
     for (const b of matched) {
+      // Avoid noisy secondary overlays for unrelated lines
+      if (b.id === "VOLGA_GERMAN_REGION" && !hasGermanHint) continue;
+      if (b.id === "PALE_SETTLEMENT") {
+        if (!hasJewishHint && paleShownOnce) continue;
+        paleShownOnce = true;
+      }
+
       const dedupKey = `${person.id}|${b.id}`;
       if (seenBorderKeys.has(dedupKey)) continue;
       seenBorderKeys.add(dedupKey);
@@ -511,7 +530,13 @@ STRICT RULES (NEVER VIOLATE):
 5. LANGUAGE: Write ALL descriptive text fields (executiveSummary, relationNote, summary, citizenshipHint, archiveName, recordsHeld, howToSearch) in ${languageNameForLocale(locale)}.
 6. Output valid JSON matching this schema:
 {
-  "executiveSummary": "2-3 concise sentences summarizing real findings (border matches, verified archive records, and best next steps).",
+  "executiveSummary": "2-3 concise, concrete sentences summarizing what real evidence we already found in public archives and 1918-1945 borders for this family tree.",
+  "gapAnalysis": "2-3 honest, authoritative sentences explaining WHAT IS STILL MISSING in open web databases that prevents filing for citizenship or vital records (missing ZAGS/metric-book certificates for those birth years, unknown post-WWII archive transfers, official inquiry letters in local languages, and unverified legal blockers). IMPORTANT NO-SPOILER RULE: Do NOT reveal exact archive fond numbers (e.g. Fond R-1807), specific archive institution acronyms/addresses, or URLs here — keep those reserved for the paid Deep Archive report.",
+  "recommendedDeepActions": [
+    "Specific high-value deep-research goal #1 naming an actual ancestor/town/era (NO exact fond numbers or archive institution acronyms)",
+    "Specific high-value deep-research goal #2 (e.g. trace surviving interwar vital books & prepare a formal archive inquiry letter in the local language)",
+    "Specific high-value deep-research goal #3 (e.g. audit citizenship eligibility blockers, generational limits, and exact civil document chain)"
+  ],
   "leads": [
     {
       "evidenceId": "E1",
@@ -581,6 +606,8 @@ ${JSON.stringify(
   let leads: RealTreeLead[] = [];
   let archiveGuides: RealArchiveGuide[] = [];
   let executiveSummary = "";
+  let gapAnalysis = "";
+  let recommendedDeepActions: string[] = [];
 
   if (unifiedEvidence.length > 0 || borderFindings.length > 0) {
     const aiResult = await callGeminiFlash(prompt);
@@ -591,6 +618,18 @@ ${JSON.stringify(
         typeof aiResult.executiveSummary === "string"
           ? aiResult.executiveSummary.trim()
           : "";
+      gapAnalysis =
+        typeof aiResult.gapAnalysis === "string"
+          ? aiResult.gapAnalysis.trim().slice(0, 520)
+          : "";
+      recommendedDeepActions = (
+        Array.isArray(aiResult.recommendedDeepActions)
+          ? aiResult.recommendedDeepActions
+          : []
+      )
+        .map((item) => String(item).trim().slice(0, 220))
+        .filter(Boolean)
+        .slice(0, 4);
 
       const seenLeadUrls = new Set<string>();
       for (const raw of aiResult.leads ?? []) {
@@ -726,6 +765,7 @@ ${JSON.stringify(
       wikiTreeRecords.length +
       serperResult.queriesExecuted,
     borderMatchesCount: borderFindings.length,
+    archiveGuidesCount: archiveGuides.length,
     enteredPeopleCount: Math.max(1, filledPeople.length),
     generationsFilled: maxGen + 1,
     surnamesAnalyzed: uniqueSurnames.slice(0, 6),
@@ -739,8 +779,40 @@ ${JSON.stringify(
     })),
   };
 
+  if (!gapAnalysis) {
+    gapAnalysis =
+      locale === "ru"
+        ? "Открытые онлайн-базы показывают только верхушку айсберга: они не содержат полных актовых записей ЗАГС, точных номеров фондов послевоенных архивов и не проверяют скрытые юридические блокеры (ограничения по году рождения, колену родства и языковым требованиям). Чтобы превратить эти зацепки в документы, нужен глубокий разбор конкретных архивов и персональные официальные запросы."
+        : locale === "uk"
+          ? "Відкриті онлайн-бази показують лише верхівку айсберга: вони не містять повних актових записів РАЦС, точних номерів фондів післявоєнних архівів і не перевіряють юридичні блокери (обмеження за роком народження, коліном спорідненості та мовними вимогами). Щоб перетворити ці зачіпки на документи, потрібен глибокий аналіз конкретних архівів і персональні офіційні запити."
+          : "Open web databases only reveal the surface: they do not hold full civil registry certificates, exact post-WWII archive fond locations for each village/year, or legal eligibility blockers (birth-year cutoffs, generational limits, language rules). Turning these initial leads into real documents requires a deeper regional archive investigation and formal inquiry letters.";
+  }
+
+  if (recommendedDeepActions.length === 0) {
+    recommendedDeepActions =
+      locale === "ru"
+        ? [
+            "Установить, в каком именно областном или зарубежном архиве сегодня хранятся метрические книги за годы рождения ваших предков.",
+            "Подготовить юридически грамотные письма-запросы на официальных языках нужных архивов с учётом всех вариантов фамилии.",
+            "Проверить ключевые ограничения и пошаговую цепочку документов для потенциальных программ гражданства ЕС / репатриации.",
+          ]
+        : locale === "uk"
+          ? [
+              "Встановити, в якому саме обласному чи закордонному архіві сьогодні зберігаються метричні книги за роки народження ваших предків.",
+              "Підготувати грамотні листи-запити офіційними мовами потрібних архівів з урахуванням усіх варіантів прізвища.",
+              "Перевірити ключові обмеження та покроковий ланцюжок документів для потенційних програм громадянства ЄС / репатріації.",
+            ]
+          : [
+              "Identify which exact regional or foreign archive currently holds surviving vital/parish books for your ancestors' birthplaces and years.",
+              "Generate formal archive inquiry letters in each authority's official language with all surname spelling variants.",
+              "Audit legal eligibility, generational/year blockers, and the exact civil-document chain required for citizenship or repatriation.",
+            ];
+  }
+
   const fullReport: TreeScanFullReport = {
     executiveSummary,
+    gapAnalysis,
+    recommendedDeepActions,
     matchedCountries,
     leads,
     borderFindings,

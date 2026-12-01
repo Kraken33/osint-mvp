@@ -21,16 +21,25 @@ export async function GET(
     );
   }
 
-  // Strictly preserve paywall: only include fullReport/addons when unlocked
+  const hasPaidDeepTier =
+    entry.tier === "deep_archive" || entry.tier === "full_dossier";
+
   const response: TreeScanApiResponse = {
     scanId: entry.scanId,
-    tier: entry.tier,
-    unlocked: entry.unlocked,
+    tier: entry.tier === "locked" ? "basic" : entry.tier,
+    unlocked: true,
     teaser: entry.teaser,
     deepJob: entry.deepJob,
-    ...(entry.unlocked
+    fullReport: {
+      ...entry.fullReport,
+      leads: hasPaidDeepTier
+        ? entry.fullReport.leads
+        : entry.fullReport.leads.slice(0, 2),
+      archiveGuides: hasPaidDeepTier ? entry.fullReport.archiveGuides : [],
+      deepLinks: hasPaidDeepTier ? entry.fullReport.deepLinks : [],
+    },
+    ...(hasPaidDeepTier
       ? {
-          fullReport: entry.fullReport,
           deepArchiveAddon: entry.deepArchiveAddon,
           fullDossierAddon: entry.fullDossierAddon,
         }

@@ -35,17 +35,13 @@ interface UnlockDialogProps {
   onConfirmUnlock: (targetTier: PaidReportTier, email?: string) => void;
 }
 
-const ORDERED_TIERS: PaidReportTier[] = [
-  "basic",
-  "deep_archive",
-  "full_dossier",
-];
+const PAID_DEEP_TIERS: PaidReportTier[] = ["deep_archive", "full_dossier"];
 
 export function UnlockDialog({
   open,
   locale,
   isUnlocking,
-  currentTier = "locked",
+  currentTier = "basic",
   initialSelectedTier,
   matchedCountries = [],
   onClose,
@@ -56,18 +52,18 @@ export function UnlockDialog({
   const t = TREE_TRANSLATIONS[locale];
   const p = t.pricing;
 
-  const isUpgradeMode = currentTier !== "locked";
+  const isUpgradeMode = currentTier === "deep_archive";
 
   const defaultTier: PaidReportTier = (() => {
     if (
       initialSelectedTier &&
+      initialSelectedTier !== "basic" &&
       TIER_RANK[initialSelectedTier] > TIER_RANK[currentTier]
     ) {
       return initialSelectedTier;
     }
-    if (currentTier === "locked") return "deep_archive";
-    if (currentTier === "basic") return "deep_archive";
-    return "full_dossier";
+    if (currentTier === "deep_archive") return "full_dossier";
+    return "deep_archive";
   })();
 
   const [selectedTier, setSelectedTier] = useState<PaidReportTier>(defaultTier);
@@ -75,19 +71,19 @@ export function UnlockDialog({
 
   // Ensure selectedTier is always strictly higher than currentTier if available
   const effectiveTier: PaidReportTier =
-    TIER_RANK[selectedTier] > TIER_RANK[currentTier]
+    selectedTier !== "basic" && TIER_RANK[selectedTier] > TIER_RANK[currentTier]
       ? selectedTier
       : defaultTier;
 
   const deltaEur = getUpgradeDeltaEur(currentTier, effectiveTier);
-  const needsEmailHint = effectiveTier !== "basic";
+  const needsEmailHint = true;
 
   return (
     <NativeDialog
       open={open}
       onClose={onClose}
       ariaLabelledBy={titleId}
-      maxWidthClass="max-w-4xl"
+      maxWidthClass="max-w-3xl"
     >
       <div className="p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:p-6">
         <div
@@ -144,9 +140,9 @@ export function UnlockDialog({
           </div>
         )}
 
-        {/* 3-Tier Pricing Grid */}
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          {ORDERED_TIERS.map((tierId) => {
+        {/* 2-Tier Deep Research Pricing Grid (€10 / €20) */}
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {PAID_DEEP_TIERS.map((tierId) => {
             const copy = p.tiers[tierId];
             const alreadyOwned = TIER_RANK[currentTier] >= TIER_RANK[tierId];
             const isSelected = !alreadyOwned && effectiveTier === tierId;

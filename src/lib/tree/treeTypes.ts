@@ -86,6 +86,7 @@ export interface TreeScanTeaser {
   totalLeads: number;
   totalSourcesChecked: number;
   borderMatchesCount: number;
+  archiveGuidesCount?: number;
   enteredPeopleCount: number;
   generationsFilled: number;
   surnamesAnalyzed: string[];
@@ -101,6 +102,8 @@ export interface TreeScanTeaser {
 
 export interface TreeScanFullReport {
   executiveSummary: string;
+  gapAnalysis?: string;
+  recommendedDeepActions?: string[];
   matchedCountries: CountryCode[];
   leads: RealTreeLead[];
   borderFindings: RealBorderFinding[];
@@ -120,7 +123,7 @@ export type ReportTier = "locked" | "basic" | "deep_archive" | "full_dossier";
 export type PaidReportTier = Exclude<ReportTier, "locked">;
 
 export const TIER_PRICE_EUR: Record<PaidReportTier, number> = {
-  basic: 5,
+  basic: 0,
   deep_archive: 10,
   full_dossier: 20,
 };
