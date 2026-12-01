@@ -318,7 +318,7 @@ async function callGeminiInteractionsDeepResearch(
     const interactionId = created.id;
     if (!interactionId) return null;
 
-    updateTreeScanDeepJob(scanId, { interactionId });
+    await updateTreeScanDeepJob(scanId, { interactionId });
 
     // Poll up to ~4.5 minutes (34 attempts * 8s)
     for (let attempt = 0; attempt < 34; attempt += 1) {
@@ -337,7 +337,7 @@ async function callGeminiInteractionsDeepResearch(
       };
 
       const pct = Math.min(92, 62 + Math.round((attempt / 34) * 30));
-      updateTreeScanDeepJob(scanId, { progress: pct });
+      await updateTreeScanDeepJob(scanId, { progress: pct });
 
       if (polled.status === "completed") {
         const lastText = polled.outputs
@@ -562,7 +562,7 @@ async function executeDeepArchiveStage(
     new Set(people.map((p) => p.lastName.trim()).filter(Boolean))
   ).slice(0, 4);
 
-  updateTreeScanDeepJob(scanId, {
+  await updateTreeScanDeepJob(scanId, {
     status: "running",
     progress: 18,
     stageLabel: process.env.PERPLEXITY_API_KEY
@@ -610,7 +610,7 @@ Provide exact archive names, fond numbers if verified, and source URLs. Never fa
 
   const serperHits = await runSerperBatch(deepQueries, 4);
 
-  updateTreeScanDeepJob(scanId, {
+  await updateTreeScanDeepJob(scanId, {
     progress: 46,
     stageLabel: stageText(locale, "letters"),
   });
@@ -774,7 +774,7 @@ Include 1-4 townHistories, 3-5 deepFindings, and 2-3 personalizedLetters.`;
     personalizedLetters,
   };
 
-  attachDeepArchiveAddon(scanId, addon);
+  await attachDeepArchiveAddon(scanId, addon);
   return addon;
 }
 
@@ -803,7 +803,7 @@ async function executeFullDossierStage(
     birthYear: p.birthYear?.trim() || undefined,
   }));
 
-  updateTreeScanDeepJob(scanId, {
+  await updateTreeScanDeepJob(scanId, {
     status: "running",
     progress: 60,
     stageLabel: stageText(locale, "gemini_dr"),
@@ -865,7 +865,7 @@ Verify for each matched country:
 
   const legalSerperHits = await runSerperBatch(legalQueries, 3);
 
-  updateTreeScanDeepJob(scanId, {
+  await updateTreeScanDeepJob(scanId, {
     progress: 86,
     stageLabel: stageText(locale, "legal_audit"),
   });
@@ -1051,26 +1051,26 @@ Include 1-4 pathwayAudits, 5-6 roadmapSteps covering Month 1 to Month 12, 3-4 ex
     citations,
   };
 
-  attachFullDossierAddon(scanId, dossier);
+  await attachFullDossierAddon(scanId, dossier);
   return dossier;
 }
 
 /**
  * Starts (or upgrades) the background Deep Research job for 10 € (deep_archive) or 20 € (full_dossier).
- * Returns immediately so the unlock API response stays instant while the job runs asynchronously.
+ * Persists the initial queued status to Supabase and then runs the heavy stages asynchronously.
  */
-export function triggerDeepResearchJob(
+export async function triggerDeepResearchJob(
   scanId: string,
   targetTier: PaidReportTier
-): void {
+): Promise<void> {
   if (targetTier === "basic") return;
 
-  const scan = getTreeScan(scanId);
+  const scan = await getTreeScan(scanId);
   if (!scan) return;
 
   // Already have everything requested
   if (targetTier === "deep_archive" && scan.deepArchiveAddon) {
-    updateTreeScanDeepJob(scanId, {
+    await updateTreeScanDeepJob(scanId, {
       status: "completed",
       targetTier,
       progress: 100,
@@ -1084,7 +1084,7 @@ export function triggerDeepResearchJob(
     scan.deepArchiveAddon &&
     scan.fullDossierAddon
   ) {
-    updateTreeScanDeepJob(scanId, {
+    await updateTreeScanDeepJob(scanId, {
       status: "completed",
       targetTier,
       progress: 100,
@@ -1097,7 +1097,7 @@ export function triggerDeepResearchJob(
   const jobKey = `${scanId}:${targetTier}`;
   if (activeJobPromises.has(jobKey)) return;
 
-  updateTreeScanDeepJob(scanId, {
+  await updateTreeScanDeepJob(scanId, {
     status: "queued",
     targetTier,
     progress: 8,
@@ -1109,7 +1109,7 @@ export function triggerDeepResearchJob(
 
   const promise = (async () => {
     try {
-      const latest = getTreeScan(scanId);
+      const latest = await getTreeScan(scanId);
       if (!latest) return;
 
       // Stage 1: Deep Archive (needed for both 10 € and 20 €)
@@ -1119,7 +1119,7 @@ export function triggerDeepResearchJob(
       }
 
       if (targetTier === "deep_archive") {
-        updateTreeScanDeepJob(scanId, {
+        await updateTreeScanDeepJob(scanId, {
           status: "completed",
           targetTier,
           progress: 100,
@@ -1130,12 +1130,12 @@ export function triggerDeepResearchJob(
       }
 
       // Stage 2: Full Citizenship Dossier (20 €)
-      const refreshed = getTreeScan(scanId) ?? latest;
+      const refreshed = (await getTreeScan(scanId)) ?? latest;
       if (!refreshed.fullDossierAddon) {
         await executeFullDossierStage(refreshed, deepArchive);
       }
 
-      updateTreeScanDeepJob(scanId, {
+      await updateTreeScanDeepJob(scanId, {
         status: "completed",
         targetTier: "full_dossier",
         progress: 100,
@@ -1144,7 +1144,7 @@ export function triggerDeepResearchJob(
       });
     } catch (err) {
       console.error("Deep research job error:", err);
-      updateTreeScanDeepJob(scanId, {
+      await updateTreeScanDeepJob(scanId, {
         status: "failed",
         error: "Deep research encountered an error. You can retry.",
       });

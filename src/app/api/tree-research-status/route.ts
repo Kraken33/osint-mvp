@@ -13,10 +13,10 @@ export async function GET(req: Request) {
     );
   }
 
-  const entry = getTreeScan(scanId);
+  const entry = await getTreeScan(scanId, { fresh: true });
   if (!entry) {
     return NextResponse.json(
-      { error: "Research scan not found or expired." },
+      { error: "Research scan not found." },
       { status: 404 }
     );
   }

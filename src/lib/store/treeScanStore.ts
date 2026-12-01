@@ -1,3 +1,4 @@
+import { callSupabaseRpc } from "@/lib/store/supabaseClient";
 import type {
   DeepArchiveAddon,
   DeepResearchJobState,
@@ -26,7 +27,25 @@ export interface StoredTreeScan {
   createdAt: number;
 }
 
-const TTL_MS = 1000 * 60 * 60 * 4; // 4 hours
+interface DbTreeScanRow {
+  scan_id: string;
+  locale: Locale;
+  tier: ReportTier;
+  unlocked: boolean;
+  email: string | null;
+  tree: FamilyTreeState;
+  teaser: TreeScanTeaser;
+  full_report: TreeScanFullReport;
+  deep_job: DeepResearchJobState;
+  deep_archive_addon: DeepArchiveAddon | null;
+  full_dossier_addon: FullDossierAddon | null;
+  created_at: string;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const CACHE_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours in-process L1 cache
 
 const globalForTreeStore = globalThis as unknown as {
   __rootsRadarTreeScanStore?: Map<string, StoredTreeScan>;
@@ -42,6 +61,23 @@ function getMap(): Map<string, StoredTreeScan> {
   return globalForTreeStore.__rootsRadarTreeScanStore;
 }
 
+function rowToStoredScan(row: DbTreeScanRow): StoredTreeScan {
+  return {
+    scanId: row.scan_id,
+    locale: row.locale === "ru" || row.locale === "uk" ? row.locale : "en",
+    tier: row.tier,
+    unlocked: Boolean(row.unlocked),
+    email: row.email ?? undefined,
+    tree: row.tree,
+    teaser: row.teaser,
+    fullReport: row.full_report,
+    deepJob: row.deep_job ?? createIdleDeepJob(),
+    deepArchiveAddon: row.deep_archive_addon ?? undefined,
+    fullDossierAddon: row.full_dossier_addon ?? undefined,
+    createdAt: Date.parse(row.created_at) || Date.now(),
+  };
+}
+
 export function createIdleDeepJob(): DeepResearchJobState {
   return {
     status: "idle",
@@ -51,35 +87,65 @@ export function createIdleDeepJob(): DeepResearchJobState {
   };
 }
 
-export function saveTreeScan(entry: StoredTreeScan): void {
+export async function saveTreeScan(entry: StoredTreeScan): Promise<void> {
   const store = getMap();
   const now = Date.now();
   for (const [key, val] of store.entries()) {
-    if (now - val.createdAt > TTL_MS) {
+    if (now - val.createdAt > CACHE_TTL_MS) {
       store.delete(key);
     }
   }
   store.set(entry.scanId, entry);
-}
 
-export function getTreeScan(scanId: string): StoredTreeScan | undefined {
-  const store = getMap();
-  const entry = store.get(scanId);
-  if (!entry) return undefined;
-  if (Date.now() - entry.createdAt > TTL_MS) {
-    store.delete(scanId);
-    return undefined;
+  if (UUID_REGEX.test(entry.scanId)) {
+    await callSupabaseRpc<DbTreeScanRow>("rpc_save_tree_scan", {
+      p_scan_id: entry.scanId,
+      p_locale: entry.locale,
+      p_tier: entry.tier,
+      p_unlocked: entry.unlocked,
+      p_tree: entry.tree,
+      p_teaser: entry.teaser,
+      p_full_report: entry.fullReport,
+      p_deep_job: entry.deepJob,
+    });
   }
-  return entry;
 }
 
-export function upgradeTreeScanTier(
+export async function getTreeScan(
+  scanId: string,
+  options?: { fresh?: boolean }
+): Promise<StoredTreeScan | undefined> {
+  const store = getMap();
+  const cached = store.get(scanId);
+
+  if (cached && !options?.fresh) {
+    return cached;
+  }
+
+  if (UUID_REGEX.test(scanId)) {
+    const rows = await callSupabaseRpc<DbTreeScanRow[]>("rpc_get_tree_scan", {
+      p_scan_id: scanId,
+    });
+    const first = Array.isArray(rows) ? rows[0] : undefined;
+    if (first) {
+      const hydrated = rowToStoredScan(first);
+      store.set(scanId, hydrated);
+      return hydrated;
+    }
+  }
+
+  return cached;
+}
+
+export async function upgradeTreeScanTier(
   scanId: string,
   targetTier: PaidReportTier,
+  amountEur: number,
   email?: string
-): StoredTreeScan | undefined {
-  const entry = getTreeScan(scanId);
+): Promise<StoredTreeScan | undefined> {
+  const entry = await getTreeScan(scanId);
   if (!entry) return undefined;
+
   entry.unlocked = true;
   if (TIER_RANK[targetTier] > TIER_RANK[entry.tier]) {
     entry.tier = targetTier;
@@ -87,38 +153,85 @@ export function upgradeTreeScanTier(
   if (email && email.trim()) {
     entry.email = email.trim();
   }
+  getMap().set(scanId, entry);
+
+  if (UUID_REGEX.test(scanId)) {
+    const rows = await callSupabaseRpc<DbTreeScanRow[]>(
+      "rpc_upgrade_tree_scan",
+      {
+        p_scan_id: scanId,
+        p_target_tier: targetTier,
+        p_amount_eur: amountEur,
+        p_email: email?.trim() || null,
+      }
+    );
+    const updatedRow = Array.isArray(rows) ? rows[0] : undefined;
+    if (updatedRow) {
+      const hydrated = rowToStoredScan(updatedRow);
+      getMap().set(scanId, hydrated);
+      return hydrated;
+    }
+  }
+
   return entry;
 }
 
-export function updateTreeScanDeepJob(
+export async function updateTreeScanDeepJob(
   scanId: string,
   patch: Partial<DeepResearchJobState>
-): StoredTreeScan | undefined {
-  const entry = getTreeScan(scanId);
+): Promise<StoredTreeScan | undefined> {
+  const entry = await getTreeScan(scanId);
   if (!entry) return undefined;
   entry.deepJob = {
     ...entry.deepJob,
     ...patch,
   };
+  getMap().set(scanId, entry);
+
+  if (UUID_REGEX.test(scanId)) {
+    await callSupabaseRpc<null>("rpc_update_deep_job", {
+      p_scan_id: scanId,
+      p_deep_job: entry.deepJob,
+    });
+  }
+
   return entry;
 }
 
-export function attachDeepArchiveAddon(
+export async function attachDeepArchiveAddon(
   scanId: string,
   addon: DeepArchiveAddon
-): StoredTreeScan | undefined {
-  const entry = getTreeScan(scanId);
+): Promise<StoredTreeScan | undefined> {
+  const entry = await getTreeScan(scanId);
   if (!entry) return undefined;
   entry.deepArchiveAddon = addon;
+  getMap().set(scanId, entry);
+
+  if (UUID_REGEX.test(scanId)) {
+    await callSupabaseRpc<null>("rpc_attach_deep_archive", {
+      p_scan_id: scanId,
+      p_addon: addon,
+    });
+  }
+
   return entry;
 }
 
-export function attachFullDossierAddon(
+export async function attachFullDossierAddon(
   scanId: string,
   addon: FullDossierAddon
-): StoredTreeScan | undefined {
-  const entry = getTreeScan(scanId);
+): Promise<StoredTreeScan | undefined> {
+  const entry = await getTreeScan(scanId);
   if (!entry) return undefined;
   entry.fullDossierAddon = addon;
+  getMap().set(scanId, entry);
+
+  if (UUID_REGEX.test(scanId)) {
+    await callSupabaseRpc<null>("rpc_attach_full_dossier", {
+      p_scan_id: scanId,
+      p_addon: addon,
+    });
+  }
+
   return entry;
 }

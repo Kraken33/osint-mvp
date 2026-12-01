@@ -1,14 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import {
   Archive,
   Building2,
+  Check,
   CheckCircle2,
   Compass,
   ExternalLink,
   FileText,
   GitBranch,
   Globe2,
+  Link2,
   Lock,
   LockOpen,
   MapPin,
@@ -34,6 +37,7 @@ import type { Locale } from "@/lib/types";
 
 interface RootsResultsViewProps {
   locale: Locale;
+  scanId?: string;
   tier: ReportTier;
   teaser: TreeScanTeaser;
   fullReport: TreeScanFullReport | null;
@@ -55,6 +59,7 @@ const STRENGTH_BADGE_STYLES: Record<LeadMatchStrength, string> = {
 
 export function RootsResultsView({
   locale,
+  scanId,
   tier,
   teaser,
   fullReport,
@@ -69,6 +74,19 @@ export function RootsResultsView({
 }: RootsResultsViewProps) {
   const t = TREE_TRANSLATIONS[locale].results;
   const pricingTiers = TREE_TRANSLATIONS[locale].pricing.tiers;
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const handleCopyReportLink = async () => {
+    if (!scanId) return;
+    try {
+      const shareUrl = `${window.location.origin}/report/${scanId}`;
+      await navigator.clipboard.writeText(shareUrl);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2200);
+    } catch {
+      // Clipboard blocked
+    }
+  };
   const hasFindings =
     teaser.totalLeads > 0 ||
     teaser.borderMatchesCount > 0 ||
@@ -95,12 +113,48 @@ export function RootsResultsView({
               </span>
             )}
           </div>
-          <span className="text-xs text-slate-500">
-            {t.analyzedSummary(
-              teaser.enteredPeopleCount,
-              teaser.generationsFilled
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-slate-500">
+              {t.analyzedSummary(
+                teaser.enteredPeopleCount,
+                teaser.generationsFilled
+              )}
+            </span>
+            {scanId && (
+              <button
+                type="button"
+                onClick={handleCopyReportLink}
+                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-white print:hidden"
+              >
+                {linkCopied ? (
+                  <>
+                    <Check
+                      className="h-3 w-3 text-[#2A6F4E]"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {locale === "ru"
+                        ? "Ссылка скопирована"
+                        : locale === "uk"
+                          ? "Посилання скопійовано"
+                          : "Link copied"}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="h-3 w-3" aria-hidden="true" />
+                    <span>
+                      {locale === "ru"
+                        ? "Ссылка на отчёт"
+                        : locale === "uk"
+                          ? "Посилання на звіт"
+                          : "Saved report link"}
+                    </span>
+                  </>
+                )}
+              </button>
             )}
-          </span>
+          </div>
         </div>
 
         <h2 className="text-xl font-extrabold text-[#172B4D] sm:text-2xl">

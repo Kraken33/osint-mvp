@@ -37,16 +37,21 @@ export async function POST(req: Request) {
       );
     }
 
-    const before = getTreeScan(scanId);
+    const before = await getTreeScan(scanId, { fresh: true });
     if (!before) {
       return NextResponse.json(
-        { error: "Research scan not found or expired. Please run a new scan." },
+        { error: "Research scan not found. Please run a new scan." },
         { status: 404 }
       );
     }
 
     const chargedEur = getUpgradeDeltaEur(before.tier, targetTier);
-    const entry = upgradeTreeScanTier(scanId, targetTier, email);
+    const entry = await upgradeTreeScanTier(
+      scanId,
+      targetTier,
+      chargedEur,
+      email
+    );
     if (!entry) {
       return NextResponse.json(
         { error: "Failed to upgrade report tier." },
@@ -56,10 +61,10 @@ export async function POST(req: Request) {
 
     // Kick off asynchronous Perplexity / Gemini Deep Research for 10 € & 20 € tiers
     if (targetTier === "deep_archive" || targetTier === "full_dossier") {
-      triggerDeepResearchJob(scanId, targetTier);
+      await triggerDeepResearchJob(scanId, targetTier);
     }
 
-    const updated = getTreeScan(scanId) ?? entry;
+    const updated = (await getTreeScan(scanId)) ?? entry;
 
     const response: TreeUnlockApiResponse = {
       scanId: updated.scanId,

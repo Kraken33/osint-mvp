@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     const deepJob = createIdleDeepJob();
 
     const scanId = randomUUID();
-    saveTreeScan({
+    await saveTreeScan({
       scanId,
       tree,
       locale,

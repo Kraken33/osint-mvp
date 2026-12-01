@@ -32,6 +32,8 @@ const IDLE_JOB: DeepResearchJobState = {
   stageLabel: "",
 };
 
+const TREE_STORAGE_KEY = "roots_radar_tree_v1";
+
 export default function TreeToolPage() {
   const { locale, setLocale } = useLocale();
   const [phase, setPhase] = useState<FunnelPhase>("tree");
@@ -53,6 +55,63 @@ export default function TreeToolPage() {
   const [isUnlocking, setIsUnlocking] = useState(false);
 
   const t = TREE_TRANSLATIONS[locale];
+
+  // Hydrate saved tree from localStorage and restore saved scan from ?scanId=... on reload
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const saved = window.localStorage.getItem(TREE_STORAGE_KEY);
+        if (saved && !cancelled) {
+          const parsed = JSON.parse(saved) as FamilyTreeState;
+          if (parsed && typeof parsed === "object" && parsed.self) {
+            setTree(parsed);
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
+      const urlScanId = new URLSearchParams(window.location.search)
+        .get("scanId")
+        ?.trim();
+      if (!urlScanId || cancelled) return;
+
+      try {
+        const res = await fetch(
+          `/api/tree-scan/${encodeURIComponent(urlScanId)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as TreeScanApiResponse;
+        if (cancelled) return;
+        setScanData(data);
+        setTier(data.tier);
+        setUnlocked(data.unlocked);
+        setFullReport(data.fullReport ?? null);
+        setDeepJob(data.deepJob ?? IDLE_JOB);
+        setDeepArchiveAddon(data.deepArchiveAddon ?? null);
+        setFullDossierAddon(data.fullDossierAddon ?? null);
+        setPhase("results");
+      } catch {
+        // Ignore restore errors
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleTreeChange = (next: FamilyTreeState) => {
+    setTree(next);
+    try {
+      window.localStorage.setItem(TREE_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const activeSurnames = useMemo(() => {
     return Array.from(
@@ -135,6 +194,13 @@ export default function TreeToolPage() {
       setFullDossierAddon(data.fullDossierAddon ?? null);
       setIsSearching(false);
 
+      // Persist scanId in URL so F5 restores the saved Supabase report
+      window.history.replaceState(
+        null,
+        "",
+        `/tree?scanId=${encodeURIComponent(data.scanId)}`
+      );
+
       window.setTimeout(() => {
         setPhase("results");
       }, 280);
@@ -210,7 +276,7 @@ export default function TreeToolPage() {
   const handleResetTree = () => {
     setShowUnlockDialog(false);
     setSearchError(null);
-    setTree(createInitialTree());
+    handleTreeChange(createInitialTree());
     setScanData(null);
     setTier("locked");
     setFullReport(null);
@@ -218,6 +284,7 @@ export default function TreeToolPage() {
     setDeepArchiveAddon(null);
     setFullDossierAddon(null);
     setUnlocked(false);
+    window.history.replaceState(null, "", "/tree");
     setPhase("tree");
   };
 
@@ -266,7 +333,7 @@ export default function TreeToolPage() {
           <RootsTreeBuilder
             locale={locale}
             tree={tree}
-            onChange={setTree}
+            onChange={handleTreeChange}
             onSubmitSearch={handleStartSearch}
           />
         )}
@@ -284,6 +351,7 @@ export default function TreeToolPage() {
         {phase === "results" && scanData && (
           <RootsResultsView
             locale={locale}
+            scanId={scanData.scanId}
             tier={tier}
             teaser={scanData.teaser}
             fullReport={fullReport}
