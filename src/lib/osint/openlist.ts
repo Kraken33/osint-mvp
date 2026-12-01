@@ -18,6 +18,27 @@ const openListCandidateCache = new Map<
   { value: CandidateProfile[]; expiresAt: number }
 >();
 
+function detectCountriesFromNationality(nationality?: string): CountryCode[] {
+  if (!nationality) return [];
+  const lower = nationality.toLowerCase();
+  const countries = new Set<CountryCode>();
+
+  if (/нем|deutsch|german|прусс|шваб|меннон/i.test(lower)) countries.add("DE");
+  if (/евр|jew|иуде/i.test(lower)) {
+    countries.add("IL");
+    countries.add("DE");
+  }
+  if (/пол[ья]|polish/i.test(lower)) countries.add("PL");
+  if (/румын|молдав|бессараб|буковин/i.test(lower)) countries.add("RO");
+  if (/венг|мадьяр|hungar/i.test(lower)) countries.add("HU");
+  if (/латыш|латв/i.test(lower)) countries.add("LV");
+  if (/литов|литв/i.test(lower)) countries.add("LT");
+  if (/болгар/i.test(lower)) countries.add("BG");
+  if (/грек|греч/i.test(lower)) countries.add("GR");
+
+  return Array.from(countries);
+}
+
 function detectCountriesFromTitle(title: string): CountryCode[] {
   const lower = title.toLowerCase();
   const countries = new Set<CountryCode>();
@@ -72,6 +93,114 @@ function extractPatronymic(title: string): string | undefined {
   return undefined;
 }
 
+interface ParsedFormulary {
+  birthDate?: string;
+  birthPlace?: string;
+  nationality?: string;
+  residence?: string;
+  sentence?: string;
+  archiveRef?: string;
+}
+
+function cleanWikiValue(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw
+    .replace(/\[\[([^|\]]+\|)?([^\]]+)\]\]/g, "$2")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/'''?/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned.length > 0 ? cleaned.slice(0, 180) : undefined;
+}
+
+function parseOpenListWikitext(wikitext: string): ParsedFormulary {
+  const fields = new Map<string, string>();
+  const lines = wikitext.split(/\r?\n/);
+
+  for (const line of lines) {
+    const m = line.match(/^\|\s*([^=]+?)\s*=\s*(.+)$/);
+    if (m) {
+      const key = m[1].trim().toLowerCase();
+      const val = cleanWikiValue(m[2]);
+      if (val && !fields.has(key)) {
+        fields.set(key, val);
+      }
+    }
+  }
+
+  const birthDate = fields.get("дата рождения");
+  const birthPlace =
+    fields.get("место рождения") ||
+    fields.get("место рождения (населенный пункт)");
+  const nationality = fields.get("национальность");
+  const residence =
+    fields.get("место проживания") || fields.get("место отбывания 1");
+  const charge = fields.get("обвинение 1");
+  const verdict = fields.get("приговор 1");
+  const sentence =
+    verdict && charge
+      ? `${verdict} (${charge})`
+      : verdict || charge || undefined;
+  const archiveRef =
+    fields.get("архивное дело") || fields.get("источники данных");
+
+  return {
+    birthDate,
+    birthPlace,
+    nationality,
+    residence,
+    sentence,
+    archiveRef,
+  };
+}
+
+async function fetchOpenListPageDetails(
+  pageIds: number[]
+): Promise<Map<number, ParsedFormulary>> {
+  const map = new Map<number, ParsedFormulary>();
+  if (pageIds.length === 0) return map;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+
+  try {
+    const ids = pageIds.slice(0, 10).join("|");
+    const url = `https://ru.openlist.wiki/api.php?action=query&pageids=${encodeURIComponent(
+      ids
+    )}&prop=revisions&rvprop=content&format=json`;
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) return map;
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            pageid?: number;
+            revisions?: Array<{ "*"?: string }>;
+          }
+        >;
+      };
+    };
+
+    const pages = data.query?.pages ?? {};
+    for (const page of Object.values(pages)) {
+      const content = page.revisions?.[0]?.["*"];
+      if (page.pageid && content) {
+        map.set(page.pageid, parseOpenListWikitext(content));
+      }
+    }
+  } catch {
+    clearTimeout(timer);
+  }
+
+  return map;
+}
+
 async function queryAllPagesRaw(
   prefix: string,
   limit = 10
@@ -103,14 +232,18 @@ async function queryAllPagesRaw(
 }
 
 async function fetchOpenListPrefix(
-  cyrillicSurname: string
+  cyrillicSurname: string,
+  firstNamePrefix?: string
 ): Promise<OpenListRecord[]> {
   if (!cyrillicSurname) return [];
 
-  // Prefer "<surname> " (individual entries) first; fallback to "<surname>" (also captures hyphenated lines)
-  const pages = await queryAllPagesRaw(`${cyrillicSurname} `, 8);
+  let pages: Array<{ pageid: number; title: string }> = [];
+  if (firstNamePrefix && firstNamePrefix.length >= 2) {
+    pages = await queryAllPagesRaw(`${cyrillicSurname} ${firstNamePrefix}`, 6);
+  }
+
   if (pages.length < 3) {
-    const broad = await queryAllPagesRaw(cyrillicSurname, 10);
+    const broad = await queryAllPagesRaw(`${cyrillicSurname} `, 8);
     const seen = new Set(pages.map((p) => p.pageid));
     for (const p of broad) {
       if (!seen.has(p.pageid)) {
@@ -120,21 +253,49 @@ async function fetchOpenListPrefix(
     }
   }
 
-  const filtered = pages.filter(
-    (p) =>
-      p.title.toLowerCase() !== cyrillicSurname.toLowerCase() &&
-      p.title.trim() !== `${cyrillicSurname} -` &&
-      p.title.length > cyrillicSurname.length + 2
+  if (pages.length < 2) {
+    const widest = await queryAllPagesRaw(cyrillicSurname, 8);
+    const seen = new Set(pages.map((p) => p.pageid));
+    for (const p of widest) {
+      if (!seen.has(p.pageid)) {
+        pages.push(p);
+        seen.add(p.pageid);
+      }
+    }
+  }
+
+  const filtered = pages
+    .filter(
+      (p) =>
+        p.title.toLowerCase() !== cyrillicSurname.toLowerCase() &&
+        p.title.trim() !== `${cyrillicSurname} -` &&
+        p.title.length > cyrillicSurname.length + 2
+    )
+    .slice(0, 6);
+
+  const detailsMap = await fetchOpenListPageDetails(
+    filtered.map((p) => p.pageid)
   );
 
-  return filtered.slice(0, 6).map((p) => {
+  return filtered.map((p) => {
+    const details = detailsMap.get(p.pageid);
     const birthYear = extractBirthYearFromTitle(p.title);
-    const detectedCountries = detectCountriesFromTitle(p.title);
+    const countrySet = new Set<CountryCode>([
+      ...detectCountriesFromTitle(p.title),
+      ...detectCountriesFromNationality(details?.nationality),
+      ...detectCountriesFromNationality(details?.sentence),
+    ]);
+
     return {
       pageId: p.pageid,
       title: p.title,
-      birthDate: birthYear ? String(birthYear) : undefined,
-      detectedCountries,
+      birthDate: details?.birthDate || (birthYear ? String(birthYear) : undefined),
+      birthPlace: details?.birthPlace,
+      nationality: details?.nationality,
+      residence: details?.residence,
+      sentence: details?.sentence,
+      archiveRef: details?.archiveRef,
+      detectedCountries: Array.from(countrySet),
       url: `https://ru.openlist.wiki/${encodeURIComponent(
         p.title.replace(/ /g, "_")
       )}`,
@@ -143,11 +304,12 @@ async function fetchOpenListPrefix(
 }
 
 export async function searchOpenList(
-  variantGroups: SurnameVariantGroup[]
+  variantGroups: SurnameVariantGroup[],
+  maxPrefixes = 3
 ): Promise<OpenListSummary> {
   const prefixes = Array.from(
     new Set(variantGroups.map((g) => g.cyrillic).filter((c) => c.length >= 2))
-  ).slice(0, 2);
+  ).slice(0, maxPrefixes);
 
   if (prefixes.length === 0) {
     return {
@@ -173,7 +335,23 @@ export async function searchOpenList(
   for (const rec of flat) {
     if (!uniqueMap.has(rec.pageId)) uniqueMap.set(rec.pageId, rec);
   }
-  const records = Array.from(uniqueMap.values()).slice(0, 8);
+
+  // Prioritize records that have rich metadata (nationality, birthplace, or archiveRef)
+  const records = Array.from(uniqueMap.values())
+    .sort((a, b) => {
+      const scoreA =
+        (a.nationality ? 3 : 0) +
+        (a.birthPlace ? 2 : 0) +
+        (a.archiveRef ? 2 : 0) +
+        (a.sentence ? 1 : 0);
+      const scoreB =
+        (b.nationality ? 3 : 0) +
+        (b.birthPlace ? 2 : 0) +
+        (b.archiveRef ? 2 : 0) +
+        (b.sentence ? 1 : 0);
+      return scoreB - scoreA;
+    })
+    .slice(0, 10);
 
   const countrySet = new Set<CountryCode>();
   let ethnicityMentions = 0;
@@ -255,24 +433,20 @@ export async function searchOpenListCandidates(
     }
   };
 
-  // 1. Exact first+last name prefix search (e.g. "Шнайдер Абрам" or "Ковальчук И")
   if (firstCyr.length >= 1) {
     const exactPrefix = `${lastCyr} ${firstCyr}`;
     let exactPages = await queryAllPagesRaw(exactPrefix, 8);
     if (exactPages.length === 0 && firstCyr.length >= 2) {
-      // Try first letter initial in case of spelling differences (e.g. Мария vs Марья)
       exactPages = await queryAllPagesRaw(`${lastCyr} ${firstCyr.charAt(0)}`, 8);
     }
     pushPages(exactPages, "exact_name");
   }
 
-  // 2. Broad surname branch hits if < 4 exact hits
   if (candidates.length < 4) {
     const branchPages = await queryAllPagesRaw(`${lastCyr} `, 8);
     pushPages(branchPages, "surname_branch");
   }
 
-  // 3. Optional maiden surname branch hits
   for (const extra of extraSurnames.slice(0, 1)) {
     const extraCyr = generateSurnameVariants(extra).cyrillic;
     if (extraCyr && extraCyr !== lastCyr) {

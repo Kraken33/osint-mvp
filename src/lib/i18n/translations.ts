@@ -7,47 +7,47 @@ export const COUNTRY_META: Record<
   DE: {
     flag: "🇩🇪",
     names: { en: "Germany", ru: "Германия", uk: "Німеччина" },
-    accent: "text-cyan-300 border-cyan-500/40 bg-cyan-500/10",
+    accent: "text-slate-800 border-slate-300 bg-slate-100",
   },
   IL: {
     flag: "🇮🇱",
     names: { en: "Israel", ru: "Израиль", uk: "Ізраїль" },
-    accent: "text-blue-300 border-blue-500/40 bg-blue-500/10",
+    accent: "text-blue-900 border-blue-200 bg-blue-50",
   },
   RO: {
     flag: "🇷🇴",
     names: { en: "Romania", ru: "Румыния", uk: "Румунія" },
-    accent: "text-amber-300 border-amber-500/40 bg-amber-500/10",
+    accent: "text-amber-900 border-amber-200 bg-amber-50",
   },
   PL: {
     flag: "🇵🇱",
     names: { en: "Poland", ru: "Польша", uk: "Польща" },
-    accent: "text-rose-300 border-rose-500/40 bg-rose-500/10",
+    accent: "text-rose-900 border-rose-200 bg-rose-50",
   },
   HU: {
     flag: "🇭🇺",
     names: { en: "Hungary", ru: "Венгрия", uk: "Угорщина" },
-    accent: "text-emerald-300 border-emerald-500/40 bg-emerald-500/10",
+    accent: "text-emerald-900 border-emerald-200 bg-emerald-50",
   },
   BG: {
     flag: "🇧🇬",
     names: { en: "Bulgaria", ru: "Болгария", uk: "Болгарія" },
-    accent: "text-lime-300 border-lime-500/40 bg-lime-500/10",
+    accent: "text-lime-900 border-lime-200 bg-lime-50",
   },
   LT: {
     flag: "🇱🇹",
     names: { en: "Lithuania", ru: "Литва", uk: "Литва" },
-    accent: "text-yellow-300 border-yellow-500/40 bg-yellow-500/10",
+    accent: "text-yellow-900 border-yellow-200 bg-yellow-50",
   },
   LV: {
     flag: "🇱🇻",
     names: { en: "Latvia", ru: "Латвия", uk: "Латвія" },
-    accent: "text-purple-300 border-purple-500/40 bg-purple-500/10",
+    accent: "text-purple-900 border-purple-200 bg-purple-50",
   },
   GR: {
     flag: "🇬🇷",
     names: { en: "Greece", ru: "Греция", uk: "Греція" },
-    accent: "text-sky-300 border-sky-500/40 bg-sky-500/10",
+    accent: "text-sky-900 border-sky-200 bg-sky-50",
   },
 };
 

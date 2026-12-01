@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #060913;
-  --foreground: #f1f5f9;
+  --background: #F8F7F4;
+  --foreground: #172B4D;
   --target-size: 24px;
 }
 
@@ -42,14 +42,14 @@ li {
   text-wrap: pretty;
 }
 
-/* Subtle tactical radar grid background */
-.radar-grid-bg {
+/* Subtle warm archival grid background */
+.archival-bg {
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.12), transparent 55%),
-    radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.08), transparent 45%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+    radial-gradient(circle at 50% 0%, rgba(184, 135, 59, 0.08), transparent 55%),
+    radial-gradient(circle at 85% 18%, rgba(23, 43, 77, 0.05), transparent 45%),
+    linear-gradient(to right, rgba(23, 43, 77, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 43, 77, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
 }
 
 /* Native <dialog> modal scroll-chaining containment (modern-web-guidance) */
@@ -60,8 +60,8 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(2, 6, 23, 0.78);
-  backdrop-filter: blur(6px);
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(5px);
 }
 
 dialog[open] {
@@ -91,22 +91,22 @@ progress.roots-progress {
   appearance: none;
   overflow: hidden;
   border-radius: 9999px;
-  background-color: #1e293b;
+  background-color: #E7E5E4;
 }
 
 progress.roots-progress::-webkit-progress-bar {
-  background-color: #1e293b;
+  background-color: #E7E5E4;
   border-radius: 9999px;
 }
 
 progress.roots-progress::-webkit-progress-value {
-  background: linear-gradient(90deg, #10b981, #06b6d4);
+  background: linear-gradient(90deg, #172B4D, #2A6F4E);
   border-radius: 9999px;
   transition: width 0.3s ease;
 }
 
 progress.roots-progress::-moz-progress-bar {
-  background: linear-gradient(90deg, #10b981, #06b6d4);
+  background: linear-gradient(90deg, #172B4D, #2A6F4E);
   border-radius: 9999px;
 }
 
@@ -122,13 +122,13 @@ progress.roots-progress::-moz-progress-bar {
   }
 }
 
-/* Keep dark background and readable text for browser autofill */
+/* Keep crisp light background and readable text for browser autofill */
 input.roots-input:-webkit-autofill,
 input.roots-input:-webkit-autofill:hover,
 input.roots-input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px #020617 inset;
-  -webkit-text-fill-color: #f8fafc;
-  caret-color: #f8fafc;
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  -webkit-text-fill-color: #172B4D;
+  caret-color: #172B4D;
   transition: background-color 9999s ease-out 0s;
 }
 

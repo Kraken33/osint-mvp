@@ -1,5 +1,5 @@
 import type { Locale } from "@/lib/types";
-import type { PersonRelation } from "@/lib/tree/treeTypes";
+import type { LeadMatchStrength, PersonRelation } from "@/lib/tree/treeTypes";
 
 export interface TreeTranslations {
   header: {
@@ -20,6 +20,10 @@ export interface TreeTranslations {
     lastNamePlaceholder: string;
     middleName: string;
     middleNamePlaceholder: string;
+    birthPlace: string;
+    birthPlacePlaceholder: string;
+    birthYear: string;
+    birthYearPlaceholder: string;
   };
   tree: {
     addParents: string;
@@ -32,6 +36,7 @@ export interface TreeTranslations {
     validationEmpty: string;
     searchButton: string;
     privacyNote: string;
+    errorBanner: string;
   };
   search: {
     title: string;
@@ -41,12 +46,16 @@ export interface TreeTranslations {
   };
   results: {
     foundBadge: string;
+    noLeadsBadge: string;
     foundTitle: string;
+    noLeadsTitle: string;
     foundSubtitle: (countriesList: string) => string;
+    noLeadsSubtitle: string;
     statRelatives: string;
     statRecords: string;
     statCountries: string;
     analyzedSummary: (peopleCount: number, generations: number) => string;
+    aiVerifiedBadge: string;
     lockedBadge: string;
     lockedTitle: string;
     lockedSubtitle: string;
@@ -55,7 +64,16 @@ export interface TreeTranslations {
     unlockedBannerSub: string;
     linkedAncestorLabel: string;
     archiveSourceLabel: string;
+    nationalityLabel: string;
+    archiveRefLabel: string;
     heritageHintLabel: string;
+    openSourceBtn: string;
+    matchStrengthLabels: Record<LeadMatchStrength, string>;
+    bordersSectionTitle: string;
+    leadsSectionTitle: string;
+    archivesSectionTitle: string;
+    deepLinksSectionTitle: string;
+    deepLinksSectionSub: string;
     editTreeBtn: string;
     newTreeBtn: string;
   };
@@ -76,14 +94,14 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
   en: {
     header: {
       subtitle: "Family Roots Explorer",
-      badge: "PROTOTYPE",
-      promisePill: "Free Search • €5 to Unlock",
+      badge: "LIVE OSINT",
+      promisePill: "Free Live Scan • €5 to Unlock",
     },
     hero: {
-      badge: "Simple Roots Tree • Up to 4 Generations",
-      title: "Build your family roots and discover hidden relatives",
+      badge: "Live Archive Research • Up to 4 Generations",
+      title: "Build your family roots and search real historical archives",
       subtitle:
-        "Enter your name, click “Add Parents” to grow your roots as far back as you know, and let us check historical records across Europe.",
+        "Enter your ancestors' names, birthplaces, and approximate birth years — we query live European & post-Soviet archives and 1918–1945 border records.",
     },
     relations: {
       self: "You",
@@ -98,11 +116,15 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     fields: {
       firstName: "First name",
-      firstNamePlaceholder: "e.g. Alex",
+      firstNamePlaceholder: "e.g. Maria",
       lastName: "Last name",
-      lastNamePlaceholder: "e.g. Kowalski",
-      middleName: "Middle name (optional)",
-      middleNamePlaceholder: "Patronymic / middle",
+      lastNamePlaceholder: "e.g. Kowalska",
+      middleName: "Middle / patronymic",
+      middleNamePlaceholder: "Optional",
+      birthPlace: "Birthplace (optional)",
+      birthPlacePlaceholder: "e.g. Lviv, Engels",
+      birthYear: "Year",
+      birthYearPlaceholder: "1932",
     },
     tree: {
       addParents: "+ Add Parents",
@@ -112,79 +134,101 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       scrollHint: "Scroll sideways to view all branches",
       filledSummary: (peopleCount, generations) =>
         `${peopleCount} ${peopleCount === 1 ? "person" : "people"} entered • ${generations} ${generations === 1 ? "generation" : "generations"}`,
-      hintSub: "Fill in as much as you know — partial names are fine.",
+      hintSub:
+        "Adding a birthplace & birth year for grandparents unlocks real historical border and local archive matching.",
       validationEmpty:
-        "Please enter at least one first or last name before searching.",
-      searchButton: "Search My Roots (Free)",
-      privacyNote: "No account required • Takes ~4 seconds",
+        "Please enter at least one ancestor name or birthplace before searching.",
+      searchButton: "Run Live Archive Search (Free)",
+      privacyNote: "Live OpenList, WikiTree & European archive scan • ~10–20 sec",
+      errorBanner:
+        "Something went wrong while querying live archives. Please try again.",
     },
     search: {
-      title: "Searching historical archives & family records...",
+      title: "Running live archival & OSINT research...",
       subtitle:
-        "Checking parish registries, interwar border records, and European family lines.",
-      checkingSurnames: "Matching surnames:",
+        "Querying OpenList, WikiTree, historical 1918–1945 borders, and indexed European archives in real time.",
+      checkingSurnames: "Researching surnames:",
       steps: [
-        "Analyzing family names and spelling variations...",
-        "Scanning Polish, Baltic, and Central European registries...",
-        "Cross-checking 1918–1945 civil and parish records...",
-        "Matching potential relatives and heritage leads...",
+        "Generating Cyrillic/Latin spelling variants & geocoding birthplaces...",
+        "Querying OpenList deportation files & WikiTree genealogy records...",
+        "Searching indexed Polish, German, Baltic & regional archival portals...",
+        "Verifying real citations & matching citizenship pathways...",
       ],
     },
     results: {
-      foundBadge: "INTERESTING MATCHES FOUND",
-      foundTitle: "We found interesting information about your roots!",
+      foundBadge: "LIVE ARCHIVE LEADS FOUND",
+      noLeadsBadge: "LIVE SCAN COMPLETE",
+      foundTitle: "We found real archival & historical leads for your roots",
+      noLeadsTitle: "Live scan finished — refine birthplaces for deeper leads",
       foundSubtitle: (countriesList) =>
-        `Our search uncovered potential relatives and historical family records connected to ${countriesList}.`,
-      statRelatives: "Potential Relatives",
-      statRecords: "Archive Records",
-      statCountries: "Countries Found",
+        `Our live search uncovered verified archival references, border overlaps, or surname leads connected to ${countriesList}.`,
+      noLeadsSubtitle:
+        "No direct indexed hits matched these exact names yet. Try adding maiden surnames, birth towns, or approximate years for grandparents.",
+      statRelatives: "Verified Leads",
+      statRecords: "Sources Checked",
+      statCountries: "Countries Matched",
       analyzedSummary: (peopleCount, generations) =>
         `Based on ${peopleCount} ${peopleCount === 1 ? "person" : "people"} across ${generations} ${generations === 1 ? "generation" : "generations"}`,
-      lockedBadge: "DETAILS LOCKED",
-      lockedTitle: "Unlock your found relatives & archive details for €5",
+      aiVerifiedBadge: "AI-Verified Citations",
+      lockedBadge: "FULL REPORT LOCKED",
+      lockedTitle: "Unlock real archive links & full dossier for €5",
       lockedSubtitle:
-        "See full relative names, cities, exact historical records, and how each branch connects to your family tree.",
-      unlockCta: "Unlock Information — €5",
-      unlockedBannerTitle: "Information Unlocked (Demo Mode — €0 charged)",
+        "Reveal exact record titles, clickable source URLs, nationalities, archive case numbers, local archive guides, and pre-filled deep-hunt links.",
+      unlockCta: "Unlock Real Report — €5",
+      unlockedBannerTitle: "Live Research Report Unlocked (Demo Mode — €0 charged)",
       unlockedBannerSub:
-        "Here is your sample family discovery report based on the roots you entered.",
-      linkedAncestorLabel: "Connected to your tree",
-      archiveSourceLabel: "Archive record",
-      heritageHintLabel: "Heritage & EU clue",
+        "Every record and URL below comes from live public archives checked for your tree. Always verify exact kinship via patronymic and birthplace.",
+      linkedAncestorLabel: "Tree branch",
+      archiveSourceLabel: "Source",
+      nationalityLabel: "Recorded nationality",
+      archiveRefLabel: "Archive case / fond",
+      heritageHintLabel: "Citizenship / heritage clue",
+      openSourceBtn: "Open Original Source",
+      matchStrengthLabels: {
+        exact_lead: "Strong Lead",
+        branch_lead: "Surname Branch",
+        archive_record: "Archive Record",
+      },
+      bordersSectionTitle: "Historical 1918–1945 Border Matches",
+      leadsSectionTitle: "Real Public Archive & Genealogy Leads",
+      archivesSectionTitle: "Where to Request Official Records",
+      deepLinksSectionTitle: "Direct Deep-Hunt Portals (Pre-Filled)",
+      deepLinksSectionSub:
+        "Open these gated archives with your exact surname transliterations & DM Soundex code to check military, evacuation, and Holocaust registries.",
       editTreeBtn: "Edit My Roots Tree",
       newTreeBtn: "Start New Tree",
     },
     unlockModal: {
       badge: "ONE-TIME UNLOCK • €5",
-      title: "Unlock Found Relatives & Archive Details",
+      title: "Unlock Real Archive Leads & Full Dossier",
       subtitle:
-        "We found promising family connections in these countries. Unlock once to reveal every detail.",
+        "Reveal every verified source URL, archival reference, border match, and exact local archive guide we found.",
       includes: [
-        "Full names and cities of potential relatives found in archives",
-        "Exact connection to the parents or grandparents in your tree",
-        "Historical archive sources & approximate time periods",
-        "Possible EU heritage / ancestry clues worth exploring",
+        "Direct clickable URLs to real OpenList, WikiTree & indexed European archive records",
+        "Extracted Soviet nationalities, birthplaces, and archive case references where available",
+        "Historical 1918–1945 border analysis & citizenship pathway clues",
+        "Pre-filled search links for gated portals (Yad Vashem, Pamyat Naroda, Arolsen, JewishGen)",
       ],
-      payButton: "Pay €5 & Unlock (Demo Mode)",
-      processing: "Unlocking details...",
+      payButton: "Unlock Real Report (Demo — €0)",
+      processing: "Unlocking real dossier...",
       cancelButton: "Keep Locked",
       guarantee:
-        "Prototype Demo: clicking unlock reveals sample results immediately without real card billing.",
+        "Demo Checkout: unlocks your real live-researched dossier immediately without billing a card.",
     },
     disclaimer:
-      "Validation prototype with simulated archive discovery. No real payment is processed in demo mode.",
+      "Live OSINT research combines OpenList, WikiTree, historical borders, and indexed public archives. Always verify kinship and legal eligibility with official archives or an immigration lawyer.",
   },
   ru: {
     header: {
       subtitle: "Карта семейных корней",
-      badge: "ПРОТОТИП",
+      badge: "LIVE OSINT",
       promisePill: "Бесплатный поиск • €5 за открытие",
     },
     hero: {
-      badge: "Дерево корней • до 4 поколений",
-      title: "Соберите дерево корней и узнайте, где жили ваши предки",
+      badge: "Живой архивный поиск • до 4 поколений",
+      title: "Соберите дерево корней и проверьте реальные архивы Европы",
       subtitle:
-        "Введите своё имя, нажмите «Добавить родителей» и заполните тех родных, кого помните — мы поищем возможные связи в архивах Европы.",
+        "Укажите имена предков, города и примерные годы рождения — мы проверим открытые архивы (OpenList, WikiTree, европейские фонды) и границы 1918–1945 гг.",
     },
     relations: {
       self: "Вы",
@@ -199,11 +243,15 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     fields: {
       firstName: "Имя",
-      firstNamePlaceholder: "напр. Алексей",
+      firstNamePlaceholder: "напр. Мария",
       lastName: "Фамилия",
-      lastNamePlaceholder: "напр. Ковальский",
-      middleName: "Отчество (необязательно)",
-      middleNamePlaceholder: "Отчество",
+      lastNamePlaceholder: "напр. Ковальская",
+      middleName: "Отчество",
+      middleNamePlaceholder: "Необязательно",
+      birthPlace: "Город / село (необяз.)",
+      birthPlacePlaceholder: "напр. Львов, Энгельс",
+      birthYear: "Год",
+      birthYearPlaceholder: "1932",
     },
     tree: {
       addParents: "+ Добавить родителей",
@@ -213,79 +261,101 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       scrollHint: "Прокрутите вбок, чтобы увидеть все ветки",
       filledSummary: (peopleCount, generations) =>
         `Заполнено: ${peopleCount} чел. • Поколений: ${generations}`,
-      hintSub: "Заполните столько, сколько знаете — даже частичные данные подойдут.",
+      hintSub:
+        "Укажите город и примерный год рождения бабушек/дедушек — это включает проверку исторических границ и местных архивов.",
       validationEmpty:
-        "Пожалуйста, введите хотя бы одно имя или фамилию, чтобы начать поиск.",
-      searchButton: "Найти корни и родных (Бесплатно)",
-      privacyNote: "Без регистрации • Займёт ~4 секунды",
+        "Пожалуйста, введите хотя бы одно имя, фамилию или место рождения.",
+      searchButton: "Запустить живой поиск по архивам (Бесплатно)",
+      privacyNote: "Реальный поиск OpenList, WikiTree и архивов • ~10–20 сек",
+      errorBanner:
+        "Не удалось завершить запрос к архивам. Пожалуйста, попробуйте ещё раз.",
     },
     search: {
-      title: "Ищем упоминания в европейских архивах...",
+      title: "Выполняем реальный OSINT-поиск по архивам...",
       subtitle:
-        "Проверяем метрические книги, архивы 1918–1945 гг. и пересечения фамильных веток.",
-      checkingSurnames: "Проверяем фамилии:",
+        "Проверяем OpenList, WikiTree, исторические границы 1918–1945 гг. и индексированные архивы Европы в реальном времени.",
+      checkingSurnames: "Ищем фамилии:",
       steps: [
-        "Обрабатываем имена и варианты написания фамилий...",
-        "Сканируем архивы Польши, стран Балтии и Центральной Европы...",
-        "Сверяем записи ЗАГС и приходских книг 1918–1945 гг...",
-        "Сопоставляем найденных родственников с вашим деревом...",
+        "Генерируем кириллические/латинские варианты и геокодируем города...",
+        "Запрашиваем карточки OpenList (национальность, дела) и WikiTree...",
+        "Ищем упоминания в польских, немецких, балтийских и региональных архивах...",
+        "Проверяем реальные ссылки и формируем отчёт по корням...",
       ],
     },
     results: {
-      foundBadge: "НАЙДЕНЫ ИНТЕРЕСНЫЕ ДАННЫЕ",
-      foundTitle: "Мы нашли интересную информацию о ваших корнях!",
+      foundBadge: "НАЙДЕНЫ РЕАЛЬНЫЕ ЗАЦЕПКИ",
+      noLeadsBadge: "ПОИСК ЗАВЕРШЁН",
+      foundTitle: "Найдены реальные архивные и исторические данные по вашим корням",
+      noLeadsTitle: "Поиск завершён — добавьте города рождения для точных находок",
       foundSubtitle: (countriesList) =>
-        `Поиск выявил возможных родственников и архивные упоминания вашей семьи в следующих странах: ${countriesList}.`,
-      statRelatives: "Возможных родных",
-      statRecords: "Записей в архивах",
-      statCountries: "Стран найдено",
+        `Живой поиск нашёл реальные архивные упоминания, совпадения по историческим границам или фамильные следы в странах: ${countriesList}.`,
+      noLeadsSubtitle:
+        "По этим данным пока нет прямых открытых карточек. Попробуйте добавить девичьи фамилии, населённые пункты и примерные годы рождения бабушек/дедушек.",
+      statRelatives: "Реальных находок",
+      statRecords: "Источников проверено",
+      statCountries: "Стран совпало",
       analyzedSummary: (peopleCount, generations) =>
         `Проверено по вашим данным: ${peopleCount} чел., поколений: ${generations}`,
-      lockedBadge: "ДЕТАЛИ СКРЫТЫ",
-      lockedTitle: "Откройте найденных родственников и детали за €5",
+      aiVerifiedBadge: "Проверено с цитатами",
+      lockedBadge: "ПОЛНЫЙ ОТЧЁТ СКРЫТ",
+      lockedTitle: "Откройте реальные ссылки на архивы и полный отчёт за €5",
       lockedSubtitle:
-        "Разовая разблокировка покажет имена, города, названия архивов и с кем из вашего дерева связана каждая ветка.",
-      unlockCta: "Открыть информацию — €5",
-      unlockedBannerTitle: "Информация открыта (Демо-режим — списано €0)",
+        "Покажем точные названия записей, прямые ссылки на первоисточники, графу национальности, номера архивных дел и адреса нужных архивов.",
+      unlockCta: "Открыть реальный отчёт — €5",
+      unlockedBannerTitle: "Живой отчёт открыт (Демо-режим — списано €0)",
       unlockedBannerSub:
-        "Ниже показан пример отчёта по корням, сформированный на основе вашего дерева.",
-      linkedAncestorLabel: "Связь с вашим деревом",
-      archiveSourceLabel: "Источник архива",
-      heritageHintLabel: "Зацепка по корням / ЕС",
+        "Все записи и ссылки ниже получены из реальных открытых архивов. Обязательно сверяйте отчество, год и место рождения для подтверждения родства.",
+      linkedAncestorLabel: "Ветка дерева",
+      archiveSourceLabel: "Источник",
+      nationalityLabel: "Национальность в деле",
+      archiveRefLabel: "Архивное дело / фонд",
+      heritageHintLabel: "Зацепка по гражданству / ЕС",
+      openSourceBtn: "Открыть первоисточник",
+      matchStrengthLabels: {
+        exact_lead: "Сильное совпадение",
+        branch_lead: "Фамильная ветка",
+        archive_record: "Архивная запись",
+      },
+      bordersSectionTitle: "Совпадения по историческим границам 1918–1945 гг.",
+      leadsSectionTitle: "Найденные записи в открытых архивах и деревьях",
+      archivesSectionTitle: "Куда направить официальный запрос в архив",
+      deepLinksSectionTitle: "Прямой поиск по закрытым базам (с готовыми запросами)",
+      deepLinksSectionSub:
+        "Откройте эти порталы с уже подставленной транслитерацией фамилии и кодом Daitch-Mokotoff для проверки военных и эвакуационных списков.",
       editTreeBtn: "Редактировать дерево",
       newTreeBtn: "Начать заново",
     },
     unlockModal: {
       badge: "РАЗОВОЕ ОТКРЫТИЕ • €5",
-      title: "Открыть найденных родственников и детали",
+      title: "Открыть реальные архивные находки и ссылки",
       subtitle:
-        "Мы нашли перспективные совпадения в этих странах. Откройте полный список один раз.",
+        "Покажем все проверенные ссылки на первоисточники, номера дел, исторические границы и инструкции по запросам в архивы.",
       includes: [
-        "Полные имена и города возможных родственников из архивных записей",
-        "Точная привязка к родителям или бабушкам/дедушкам в вашем дереве",
-        "Названия архивов и исторический период каждой находки",
-        "Подсказки по возможному происхождению и программам репатриации",
+        "Прямые кликабельные ссылки на реальные записи OpenList, WikiTree и европейских архивов",
+        "Извлечённая национальность, место рождения и реквизиты архивных дел (где доступно)",
+        "Разбор исторических границ 1918–1945 гг. и зацепок по программам репатриации",
+        "Готовые ссылки для ручной проверки в Память народа, Yad Vashem, Arolsen и JewishGen",
       ],
-      payButton: "Оплатить €5 и открыть (Демо)",
-      processing: "Открываем данные...",
+      payButton: "Открыть реальный отчёт (Демо — €0)",
+      processing: "Открываем отчёт...",
       cancelButton: "Оставить закрытым",
       guarantee:
-        "Демо-режим прототипа: отчёт открывается сразу без привязки карты и реальной оплаты.",
+        "Демо-режим оплаты: реальный отчёт открывается сразу без привязки карты.",
     },
     disclaimer:
-      "Прототип для проверки идеи с симуляцией архивного поиска. Реальные списания не производятся.",
+      "Живой OSINT-поиск объединяет OpenList, WikiTree, исторические границы и индексированные открытые архивы. Для подтверждения родства и права на гражданство сверяйте документы с официальными архивами.",
   },
   uk: {
     header: {
       subtitle: "Мапа родинного коріння",
-      badge: "ПРОТОТИП",
+      badge: "LIVE OSINT",
       promisePill: "Безкоштовний пошук • €5 за відкриття",
     },
     hero: {
-      badge: "Дерево коріння • до 4 поколінь",
-      title: "Зберіть дерево коріння та дізнайтеся, де жили ваші предки",
+      badge: "Живий архівний пошук • до 4 поколінь",
+      title: "Зберіть дерево коріння та перевірте реальні архіви Європи",
       subtitle:
-        "Введіть своє ім'я, натисніть «Додати батьків» і заповніть тих рідних, кого знаєте — ми пошукаємо можливі зв'язки в архівах Європи.",
+        "Вкажіть імена предків, міста та приблизні роки народження — ми перевіримо відкриті архіви (OpenList, WikiTree, європейські фонди) та кордони 1918–1945 рр.",
     },
     relations: {
       self: "Ви",
@@ -300,11 +370,15 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     fields: {
       firstName: "Ім'я",
-      firstNamePlaceholder: "напр. Олексій",
+      firstNamePlaceholder: "напр. Марія",
       lastName: "Прізвище",
-      lastNamePlaceholder: "напр. Ковальський",
-      middleName: "По батькові (необов'язково)",
-      middleNamePlaceholder: "По батькові",
+      lastNamePlaceholder: "напр. Ковальська",
+      middleName: "По батькові",
+      middleNamePlaceholder: "Необов'язково",
+      birthPlace: "Місто / село (необ.)",
+      birthPlacePlaceholder: "напр. Львів, Енгельс",
+      birthYear: "Рік",
+      birthYearPlaceholder: "1932",
     },
     tree: {
       addParents: "+ Додати батьків",
@@ -314,66 +388,88 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       scrollHint: "Прокрутіть убік, щоб побачити всі гілки",
       filledSummary: (peopleCount, generations) =>
         `Заповнено: ${peopleCount} ос. • Поколінь: ${generations}`,
-      hintSub: "Заповніть стільки, скільки знаєте — навіть часткові дані підійдуть.",
+      hintSub:
+        "Додайте місто та приблизний рік народження бабусь/дідусів — це вмикає перевірку історичних кордонів і місцевих архівів.",
       validationEmpty:
-        "Будь ласка, введіть хоча б одне ім'я або прізвище, щоб почати пошук.",
-      searchButton: "Знайти коріння та рідних (Безкоштовно)",
-      privacyNote: "Без реєстрації • Займе ~4 секунди",
+        "Будь ласка, введіть хоча б одне ім'я, прізвище або місце народження.",
+      searchButton: "Запустити живий пошук в архівах (Безкоштовно)",
+      privacyNote: "Реальний пошук OpenList, WikiTree та архівів • ~10–20 сек",
+      errorBanner:
+        "Не вдалося завершити запит до архівів. Будь ласка, спробуйте ще раз.",
     },
     search: {
-      title: "Шукаємо згадки в європейських архівах...",
+      title: "Виконуємо реальний OSINT-пошук в архівах...",
       subtitle:
-        "Перевіряємо метричні книги, архіви 1918–1945 рр. та збіги прізвищ.",
-      checkingSurnames: "Перевіряємо прізвища:",
+        "Перевіряємо OpenList, WikiTree, історичні кордони 1918–1945 рр. та індексовані архіви Європи в реальному часі.",
+      checkingSurnames: "Шукаємо прізвища:",
       steps: [
-        "Аналізуємо імена та варіанти написання прізвищ...",
-        "Скануємо архіви Польщі, країн Балтії та Центральної Європи...",
-        "Звіряємо записи РАЦС та парафіяльних книг 1918–1945 рр...",
-        "Зіставляємо знайдених родичів із вашим деревом...",
+        "Генеруємо кириличні/латинські варіанти та геокодуємо міста...",
+        "Запитуємо картки OpenList (національність, справи) та WikiTree...",
+        "Шукаємо згадки в польських, німецьких, балтійських та регіональних архівах...",
+        "Перевіряємо реальні посилання та формуємо звіт про коріння...",
       ],
     },
     results: {
-      foundBadge: "ЗНАЙДЕНО ЦІКАВІ ДАНІ",
-      foundTitle: "Ми знайшли цікаву інформацію про ваше коріння!",
+      foundBadge: "ЗНАЙДЕНО РЕАЛЬНІ ЗАЧІПКИ",
+      noLeadsBadge: "ПОШУК ЗАВЕРШЕНО",
+      foundTitle: "Знайдено реальні архівні та історичні дані про ваше коріння",
+      noLeadsTitle: "Пошук завершено — додайте міста народження для точніших знахідок",
       foundSubtitle: (countriesList) =>
-        `Пошук виявив можливих родичів та архівні згадки вашої родини в таких країнах: ${countriesList}.`,
-      statRelatives: "Можливих рідних",
-      statRecords: "Записів в архівах",
-      statCountries: "Країн знайдено",
+        `Живий пошук знайшов реальні архівні згадки, збіги за історичними кордонами або сліди прізвищ у країнах: ${countriesList}.`,
+      noLeadsSubtitle:
+        "За цими даними поки немає прямих відкритих карток. Спробуйте додати дівочі прізвища, населені пункти та приблизні роки народження бабусь/дідусів.",
+      statRelatives: "Реальних знахідок",
+      statRecords: "Джерел перевірено",
+      statCountries: "Країн збіглося",
       analyzedSummary: (peopleCount, generations) =>
         `Перевірено за вашими даними: ${peopleCount} ос., поколінь: ${generations}`,
-      lockedBadge: "ДЕТАЛІ ПРИХОВАНО",
-      lockedTitle: "Відкрийте знайдених родичів та деталі за €5",
+      aiVerifiedBadge: "Перевірено з посиланнями",
+      lockedBadge: "ПОВНИЙ ЗВІТ ПРИХОВАНО",
+      lockedTitle: "Відкрийте реальні посилання на архіви та повний звіт за €5",
       lockedSubtitle:
-        "Разове розблокування покаже імена, міста, назви архівів і з ким із вашого дерева пов'язана кожна гілка.",
-      unlockCta: "Відкрити інформацію — €5",
-      unlockedBannerTitle: "Інформацію відкрито (Демо-режим — списано €0)",
+        "Покажемо точні назви записів, прямі посилання на першоджерела, національність, номери архівних справ та контакти потрібних архівів.",
+      unlockCta: "Відкрити реальний звіт — €5",
+      unlockedBannerTitle: "Живий звіт відкрито (Демо-режим — списано €0)",
       unlockedBannerSub:
-        "Нижче наведено приклад звіту про коріння, сформований на основі вашого дерева.",
-      linkedAncestorLabel: "Зв'язок із вашим деревом",
-      archiveSourceLabel: "Джерело архіву",
-      heritageHintLabel: "Зачіпка щодо коріння / ЄС",
+        "Усі записи й посилання нижче отримані з реальних відкритих архівів. Обов'язково звіряйте по батькові, рік і місце народження.",
+      linkedAncestorLabel: "Гілка дерева",
+      archiveSourceLabel: "Джерело",
+      nationalityLabel: "Національність у справі",
+      archiveRefLabel: "Архівна справа / фонд",
+      heritageHintLabel: "Зачіпка щодо громадянства / ЄС",
+      openSourceBtn: "Відкрити першоджерело",
+      matchStrengthLabels: {
+        exact_lead: "Сильний збіг",
+        branch_lead: "Гілка прізвища",
+        archive_record: "Архівний запис",
+      },
+      bordersSectionTitle: "Збіги за історичними кордонами 1918–1945 рр.",
+      leadsSectionTitle: "Знайдені записи у відкритих архівах і деревах",
+      archivesSectionTitle: "Куди звернутися по офіційні документи",
+      deepLinksSectionTitle: "Прямий пошук у закритих базах (готові запити)",
+      deepLinksSectionSub:
+        "Відкрийте ці портали з готовою транслітерацією прізвища та кодом Daitch-Mokotoff для перевірки військових та евакуаційних списків.",
       editTreeBtn: "Редагувати дерево",
       newTreeBtn: "Почати знову",
     },
     unlockModal: {
       badge: "РАЗОВЕ ВІДКРИТТЯ • €5",
-      title: "Відкрити знайдених родичів та деталі",
+      title: "Відкрити реальні архівні знахідки та посилання",
       subtitle:
-        "Ми знайшли перспективні збіги в цих країнах. Відкрийте повний список один раз.",
+        "Покажемо всі перевірені посилання на першоджерела, номери справ, історичні кордони та інструкції щодо запитів в архіви.",
       includes: [
-        "Повні імена та міста можливих родичів з архівних записів",
-        "Точний зв'язок із батьками чи бабусями/дідусями у вашому дереві",
-        "Назви архівів та історичний період кожної знахідки",
-        "Підказки щодо можливого походження та програм громадянства",
+        "Прямі клікабельні посилання на реальні записи OpenList, WikiTree та європейських архівів",
+        "Витягнута національність, місце народження та реквізити архівних справ (де доступно)",
+        "Аналіз історичних кордонів 1918–1945 рр. та програм репатріації",
+        "Готові посилання для перевірки в Yad Vashem, Arolsen, JewishGen та інших порталах",
       ],
-      payButton: "Сплатити €5 і відкрити (Демо)",
-      processing: "Відкриваємо дані...",
+      payButton: "Відкрити реальний звіт (Демо — €0)",
+      processing: "Відкриваємо звіт...",
       cancelButton: "Залишити закритим",
       guarantee:
-        "Демо-режим прототипу: звіт відкривається одразу без прив'язки картки та реальної оплати.",
+        "Демо-режим оплати: реальний звіт відкривається одразу без прив'язки картки.",
     },
     disclaimer:
-      "Прототип для перевірки ідеї із симуляцією архівного пошуку. Реальні списання не проводяться.",
+      "Живий OSINT-пошук об'єднує OpenList, WikiTree, історичні кордони та індексовані відкриті архіви. Для підтвердження спорідненості та права на громадянство звіряйте документи з офіційними архівами.",
   },
 };

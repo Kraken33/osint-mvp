@@ -121,6 +121,7 @@ export interface OpenListRecord {
   nationality?: string;
   sentence?: string;
   residence?: string;
+  archiveRef?: string;
   detectedCountries: CountryCode[];
   url: string;
 }

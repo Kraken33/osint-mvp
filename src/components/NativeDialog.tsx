@@ -83,7 +83,7 @@ export function NativeDialog({
       ref={dialogRef}
       aria-labelledby={ariaLabelledBy}
       {...({ closedby: "any" } as Record<string, string>)}
-      className={`mb-0 mt-auto max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl rounded-b-none border border-b-0 border-slate-700/80 bg-slate-950 p-0 text-slate-100 shadow-2xl shadow-emerald-950/40 sm:m-auto sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] ${maxWidthClass} flex-col sm:rounded-2xl sm:border-b`}
+      className={`mb-0 mt-auto max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl rounded-b-none border border-b-0 border-stone-200 bg-white p-0 text-[#172B4D] shadow-2xl shadow-stone-900/15 sm:m-auto sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] ${maxWidthClass} flex-col sm:rounded-2xl sm:border-b`}
     >
       {children}
     </dialog>

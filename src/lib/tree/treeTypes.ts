@@ -1,4 +1,9 @@
-import type { CountryCode, Locale } from "@/lib/types";
+import type {
+  ConfidenceLevel,
+  CountryCode,
+  DeepHuntLink,
+  Locale,
+} from "@/lib/types";
 
 export type PersonRelation =
   | "self"
@@ -20,10 +25,110 @@ export interface TreePerson {
   firstName: string;
   lastName: string;
   middleName: string;
+  birthPlace?: string;
+  birthYear?: string;
 }
 
 export type FamilyTreeState = Record<string, TreePerson>;
 
+export type LeadMatchStrength = "exact_lead" | "branch_lead" | "archive_record";
+
+export interface RealTreeLead {
+  id: string;
+  country: CountryCode;
+  matchStrength: LeadMatchStrength;
+  title: string;
+  maskedTitle: string;
+  era: string;
+  location: string;
+  nationality?: string;
+  archiveRef?: string;
+  relationNote: string;
+  linkedAncestorName: string;
+  sourceName: string;
+  sourceUrl: string;
+  summary: string;
+  citizenshipHint?: string;
+}
+
+export interface RedactedTreeLead {
+  id: string;
+  country: CountryCode;
+  matchStrength: LeadMatchStrength;
+  maskedTitle: string;
+  era: string;
+  sourceName: string;
+}
+
+export interface RealArchiveGuide {
+  id: string;
+  country: CountryCode;
+  archiveName: string;
+  location: string;
+  recordsHeld: string;
+  howToSearch: string;
+  url: string;
+}
+
+export interface RealBorderFinding {
+  id: string;
+  country: CountryCode;
+  ancestorName: string;
+  birthPlace: string;
+  era: string;
+  borderName: string;
+  legalNote: string;
+  isPrimaryCitizenshipBorder: boolean;
+}
+
+export interface TreeScanTeaser {
+  matchedCountries: CountryCode[];
+  totalLeads: number;
+  totalSourcesChecked: number;
+  borderMatchesCount: number;
+  enteredPeopleCount: number;
+  generationsFilled: number;
+  surnamesAnalyzed: string[];
+  usedAiSynthesis: boolean;
+  lockedLeads: RedactedTreeLead[];
+  borderFindingsPreview: Array<{
+    country: CountryCode;
+    era: string;
+    borderName: string;
+    birthPlace: string;
+  }>;
+}
+
+export interface TreeScanFullReport {
+  executiveSummary: string;
+  matchedCountries: CountryCode[];
+  leads: RealTreeLead[];
+  borderFindings: RealBorderFinding[];
+  archiveGuides: RealArchiveGuide[];
+  deepLinks: DeepHuntLink[];
+  surnameSignals: Array<{
+    surname: string;
+    origin: string;
+    countries: CountryCode[];
+    confidence: ConfidenceLevel;
+    reason: string;
+  }>;
+}
+
+export interface TreeScanApiResponse {
+  scanId: string;
+  unlocked: boolean;
+  teaser: TreeScanTeaser;
+  fullReport?: TreeScanFullReport;
+}
+
+export interface TreeUnlockApiResponse {
+  scanId: string;
+  unlocked: true;
+  fullReport: TreeScanFullReport;
+}
+
+/** Legacy mock types kept for backward compatibility if referenced */
 export interface MockRelativeMatch {
   id: string;
   country: CountryCode;
@@ -57,6 +162,8 @@ export function createInitialTree(): FamilyTreeState {
       firstName: "",
       lastName: "",
       middleName: "",
+      birthPlace: "",
+      birthYear: "",
     },
   };
 }
@@ -99,6 +206,8 @@ export function addParentsToTree(
       firstName: "",
       lastName: "",
       middleName: "",
+      birthPlace: "",
+      birthYear: "",
     },
     [fatherId]: tree[fatherId] ?? {
       id: fatherId,
@@ -107,6 +216,8 @@ export function addParentsToTree(
       firstName: "",
       lastName: "",
       middleName: "",
+      birthPlace: "",
+      birthYear: "",
     },
   };
 }
@@ -129,7 +240,8 @@ export function hasPersonAnyName(person: TreePerson): boolean {
   return Boolean(
     person.firstName.trim() ||
       person.lastName.trim() ||
-      person.middleName.trim()
+      person.middleName.trim() ||
+      person.birthPlace?.trim()
   );
 }
 
@@ -149,6 +261,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Алексей",
         lastName: "Соколов",
         middleName: "Сергеевич",
+        birthPlace: "",
+        birthYear: "",
       },
       "self.m": {
         id: "self.m",
@@ -157,6 +271,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Елена",
         lastName: "Ковальская",
         middleName: "Ивановна",
+        birthPlace: "Львов",
+        birthYear: "1962",
       },
       "self.f": {
         id: "self.f",
@@ -165,6 +281,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Сергей",
         lastName: "Соколов",
         middleName: "Петрович",
+        birthPlace: "Саратов",
+        birthYear: "1960",
       },
       "self.m.m": {
         id: "self.m.m",
@@ -173,6 +291,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Мария",
         lastName: "Ковальская",
         middleName: "Яновна",
+        birthPlace: "Львов",
+        birthYear: "1932",
       },
       "self.m.f": {
         id: "self.m.f",
@@ -181,14 +301,18 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Иван",
         lastName: "Мельник",
         middleName: "Степанович",
+        birthPlace: "Черновцы",
+        birthYear: "1930",
       },
       "self.f.m": {
         id: "self.f.m",
         generation: 2,
         relation: "paternal_gm",
         firstName: "Анна",
-        lastName: "Берзиня",
+        lastName: "Шнайдер",
         middleName: "Карловна",
+        birthPlace: "Энгельс",
+        birthYear: "1934",
       },
       "self.f.f": {
         id: "self.f.f",
@@ -197,6 +321,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Пётр",
         lastName: "Соколов",
         middleName: "Николаевич",
+        birthPlace: "Саратов",
+        birthYear: "1931",
       },
     };
   }
@@ -210,6 +336,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Олексій",
         lastName: "Соколов",
         middleName: "Сергійович",
+        birthPlace: "",
+        birthYear: "",
       },
       "self.m": {
         id: "self.m",
@@ -218,6 +346,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Олена",
         lastName: "Ковальська",
         middleName: "Іванівна",
+        birthPlace: "Львів",
+        birthYear: "1962",
       },
       "self.f": {
         id: "self.f",
@@ -226,6 +356,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Сергій",
         lastName: "Соколов",
         middleName: "Петрович",
+        birthPlace: "Саратов",
+        birthYear: "1960",
       },
       "self.m.m": {
         id: "self.m.m",
@@ -234,6 +366,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Марія",
         lastName: "Ковальська",
         middleName: "Янівна",
+        birthPlace: "Львів",
+        birthYear: "1932",
       },
       "self.m.f": {
         id: "self.m.f",
@@ -242,14 +376,18 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Іван",
         lastName: "Мельник",
         middleName: "Степанович",
+        birthPlace: "Чернівці",
+        birthYear: "1930",
       },
       "self.f.m": {
         id: "self.f.m",
         generation: 2,
         relation: "paternal_gm",
         firstName: "Ганна",
-        lastName: "Берзіня",
+        lastName: "Шнайдер",
         middleName: "Карлівна",
+        birthPlace: "Енгельс",
+        birthYear: "1934",
       },
       "self.f.f": {
         id: "self.f.f",
@@ -258,6 +396,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
         firstName: "Петро",
         lastName: "Соколов",
         middleName: "Миколайович",
+        birthPlace: "Саратов",
+        birthYear: "1931",
       },
     };
   }
@@ -270,6 +410,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
       firstName: "Alex",
       lastName: "Sokolov",
       middleName: "Sergeyevich",
+      birthPlace: "",
+      birthYear: "",
     },
     "self.m": {
       id: "self.m",
@@ -278,6 +420,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
       firstName: "Elena",
       lastName: "Kowalska",
       middleName: "Ivanovna",
+      birthPlace: "Lviv",
+      birthYear: "1962",
     },
     "self.f": {
       id: "self.f",
@@ -286,6 +430,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
       firstName: "Sergey",
       lastName: "Sokolov",
       middleName: "Petrovich",
+      birthPlace: "Saratov",
+      birthYear: "1960",
     },
     "self.m.m": {
       id: "self.m.m",
@@ -294,6 +440,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
       firstName: "Maria",
       lastName: "Kowalska",
       middleName: "Janovna",
+      birthPlace: "Lviv",
+      birthYear: "1932",
     },
     "self.m.f": {
       id: "self.m.f",
@@ -302,14 +450,18 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
       firstName: "Ivan",
       lastName: "Melnik",
       middleName: "Stepanovich",
+      birthPlace: "Chernivtsi",
+      birthYear: "1930",
     },
     "self.f.m": {
       id: "self.f.m",
       generation: 2,
       relation: "paternal_gm",
       firstName: "Anna",
-      lastName: "Berzina",
+      lastName: "Schneider",
       middleName: "Karlovna",
+      birthPlace: "Engels",
+      birthYear: "1934",
     },
     "self.f.f": {
       id: "self.f.f",
@@ -318,6 +470,8 @@ export function createExampleTree(locale: Locale): FamilyTreeState {
       firstName: "Pyotr",
       lastName: "Sokolov",
       middleName: "Nikolayevich",
+      birthPlace: "Saratov",
+      birthYear: "1931",
     },
   };
 }

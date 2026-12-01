@@ -16,7 +16,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#060913",
+  themeColor: "#F8F7F4",
 };
 
 export const metadata: Metadata = {
@@ -33,9 +33,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-dvh flex flex-col bg-[#060913] text-slate-100 radar-grid-bg">
+      <body className="min-h-dvh flex flex-col bg-[#F8F7F4] text-[#172B4D] archival-bg">
         {children}
       </body>
     </html>

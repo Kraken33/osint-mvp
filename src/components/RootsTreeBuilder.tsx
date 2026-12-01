@@ -29,6 +29,13 @@ interface RootsTreeBuilderProps {
   onSubmitSearch: () => void;
 }
 
+type TreeEditableField =
+  | "firstName"
+  | "lastName"
+  | "middleName"
+  | "birthPlace"
+  | "birthYear";
+
 interface PersonCardProps {
   node: TreePerson;
   locale: Locale;
@@ -36,7 +43,7 @@ interface PersonCardProps {
   firstInputRef?: React.RefObject<HTMLInputElement | null>;
   onFieldChange: (
     nodeId: string,
-    field: "firstName" | "lastName" | "middleName",
+    field: TreeEditableField,
     value: string
   ) => void;
 }
@@ -54,24 +61,24 @@ function PersonCard({
 
   const generationTone =
     node.generation === 0
-      ? "border-emerald-500/70 bg-slate-900/95 shadow-[0_0_28px_rgba(16,185,129,0.16)]"
+      ? "border-[#172B4D]/45 bg-white shadow-md ring-1 ring-[#172B4D]/10"
       : filled
-        ? "border-emerald-500/45 bg-slate-900/90 shadow-lg shadow-black/30"
-        : "border-slate-700/80 bg-slate-900/75 shadow-md shadow-black/30";
+        ? "border-[#2A6F4E]/45 bg-white shadow-sm"
+        : "border-stone-200 bg-white shadow-xs";
 
   return (
     <fieldset
       className={`w-full rounded-2xl border p-3 transition-colors sm:p-3.5 md:w-56 md:shrink-0 lg:w-60 ${generationTone}`}
     >
-      <legend className="flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-950 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-slate-200">
+      <legend className="flex items-center gap-1.5 rounded-full border border-stone-200 bg-[#F8F7F4] px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-[#172B4D]">
         <span
           className={`inline-block h-2 w-2 rounded-full ${
-            filled ? "bg-emerald-400" : isSelf ? "bg-cyan-400" : "bg-slate-600"
+            filled ? "bg-[#2A6F4E]" : isSelf ? "bg-[#172B4D]" : "bg-stone-300"
           }`}
         />
         <span>{t.relations[node.relation]}</span>
         {filled && (
-          <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+          <Check className="h-3 w-3 text-[#2A6F4E]" aria-hidden="true" />
         )}
       </legend>
 
@@ -79,7 +86,7 @@ function PersonCard({
         <div>
           <label
             htmlFor={`${node.id}-first`}
-            className="mb-1 block text-xs font-medium text-slate-300 md:mb-0.5 md:text-[11px]"
+            className="mb-1 block text-xs font-medium text-slate-700 md:mb-0.5 md:text-[11px]"
           >
             {t.fields.firstName}
           </label>
@@ -95,8 +102,8 @@ function PersonCard({
             aria-describedby={hasError ? "tree-validation-error" : undefined}
             onChange={(e) => onFieldChange(node.id, "firstName", e.target.value)}
             placeholder={t.fields.firstNamePlaceholder}
-            className={`roots-input w-full rounded-lg border bg-slate-950/90 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 md:px-2.5 md:py-1.5 ${
-              hasError ? "border-rose-500" : "border-slate-700/80"
+            className={`roots-input w-full rounded-lg border bg-white px-3 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15 md:px-2.5 md:py-1.5 ${
+              hasError ? "border-rose-500" : "border-stone-300"
             }`}
           />
         </div>
@@ -104,7 +111,7 @@ function PersonCard({
         <div>
           <label
             htmlFor={`${node.id}-last`}
-            className="mb-1 block text-xs font-medium text-slate-300 md:mb-0.5 md:text-[11px]"
+            className="mb-1 block text-xs font-medium text-slate-700 md:mb-0.5 md:text-[11px]"
           >
             {t.fields.lastName}
           </label>
@@ -117,14 +124,14 @@ function PersonCard({
             value={node.lastName}
             onChange={(e) => onFieldChange(node.id, "lastName", e.target.value)}
             placeholder={t.fields.lastNamePlaceholder}
-            className="roots-input w-full rounded-lg border border-slate-700/80 bg-slate-950/90 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 md:px-2.5 md:py-1.5"
+            className="roots-input w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15 md:px-2.5 md:py-1.5"
           />
         </div>
 
         <div>
           <label
             htmlFor={`${node.id}-middle`}
-            className="mb-1 block text-xs font-medium text-slate-400 md:mb-0.5 md:text-[11px]"
+            className="mb-1 block text-xs font-medium text-slate-500 md:mb-0.5 md:text-[11px]"
           >
             {t.fields.middleName}
           </label>
@@ -139,8 +146,60 @@ function PersonCard({
               onFieldChange(node.id, "middleName", e.target.value)
             }
             placeholder={t.fields.middleNamePlaceholder}
-            className="roots-input w-full rounded-lg border border-slate-800 bg-slate-950/75 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 md:px-2.5 md:py-1.5"
+            className="roots-input w-full rounded-lg border border-stone-200 bg-[#FAF9F7] px-3 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15 md:px-2.5 md:py-1.5"
           />
+        </div>
+
+        {/* Optional birthplace & birth year — unlocks historical border & local archive lookup */}
+        <div className="grid grid-cols-[1fr_4.5rem] gap-1.5 pt-0.5">
+          <div>
+            <label
+              htmlFor={`${node.id}-place`}
+              className="mb-1 block text-xs font-medium text-slate-500 md:mb-0.5 md:text-[11px]"
+            >
+              {t.fields.birthPlace}
+            </label>
+            <input
+              id={`${node.id}-place`}
+              name={`${node.id}-place`}
+              type="text"
+              autoComplete="off"
+              enterKeyHint="next"
+              value={node.birthPlace ?? ""}
+              onChange={(e) =>
+                onFieldChange(node.id, "birthPlace", e.target.value)
+              }
+              placeholder={t.fields.birthPlacePlaceholder}
+              className="roots-input w-full rounded-lg border border-stone-200 bg-[#FAF9F7] px-2.5 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15 md:px-2 md:py-1.5"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor={`${node.id}-year`}
+              className="mb-1 block text-xs font-medium text-slate-500 md:mb-0.5 md:text-[11px]"
+            >
+              {t.fields.birthYear}
+            </label>
+            <input
+              id={`${node.id}-year`}
+              name={`${node.id}-year`}
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              autoComplete="off"
+              enterKeyHint="done"
+              value={node.birthYear ?? ""}
+              onChange={(e) =>
+                onFieldChange(
+                  node.id,
+                  "birthYear",
+                  e.target.value.replace(/[^\d]/g, "").slice(0, 4)
+                )
+              }
+              placeholder={t.fields.birthYearPlaceholder}
+              className="roots-input w-full rounded-lg border border-stone-200 bg-[#FAF9F7] px-2 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15 md:py-1.5"
+            />
+          </div>
         </div>
       </div>
     </fieldset>
@@ -155,7 +214,7 @@ interface TreeBranchProps {
   selfFirstInputRef: React.RefObject<HTMLInputElement | null>;
   onFieldChange: (
     nodeId: string,
-    field: "firstName" | "lastName" | "middleName",
+    field: TreeEditableField,
     value: string
   ) => void;
   onAddParents: (nodeId: string) => void;
@@ -195,15 +254,15 @@ function TreeBranch({
         <div className="flex flex-col items-center">
           <div
             aria-hidden="true"
-            className="h-4 w-px bg-gradient-to-b from-emerald-500/60 to-emerald-500/25 md:h-6"
+            className="h-4 w-px bg-stone-300 md:h-6"
           />
           <button
             type="button"
             aria-expanded="false"
             onClick={() => onAddParents(nodeId)}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-300 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-200 md:w-auto md:rounded-full md:px-3.5 md:py-1.5"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#172B4D]/25 bg-white px-4 py-2.5 text-xs font-semibold text-[#172B4D] shadow-2xs transition hover:border-[#172B4D] hover:bg-[#172B4D]/5 md:w-auto md:rounded-full md:px-3.5 md:py-1.5"
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <Plus className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
             <span>{t.tree.addParents}</span>
           </button>
         </div>
@@ -215,14 +274,14 @@ function TreeBranch({
           <div className="relative flex h-6 items-center justify-start pl-2.5 md:h-7 md:w-full md:justify-center md:pl-0">
             <div
               aria-hidden="true"
-              className="h-full w-0.5 bg-emerald-500/50 md:w-px"
+              className="h-full w-0.5 bg-stone-300 md:w-px"
             />
             <button
               type="button"
               onClick={() => onRemoveParents(nodeId)}
               aria-label={`${t.tree.removeParents} (${t.relations[node.relation]})`}
               title={t.tree.removeParents}
-              className="icon-hit-target ml-2 inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-400 transition hover:border-rose-500/60 hover:text-rose-300 md:absolute md:ml-0 md:h-5 md:w-5 md:justify-center md:p-0"
+              className="icon-hit-target ml-2 inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-0.5 text-[11px] text-slate-500 shadow-2xs transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 md:absolute md:ml-0 md:h-5 md:w-5 md:justify-center md:p-0"
             >
               <X className="h-3 w-3" aria-hidden="true" />
               <span className="md:hidden">{t.tree.removeParents}</span>
@@ -230,17 +289,17 @@ function TreeBranch({
           </div>
 
           {/* Mobile: indented vertical roots trunk; Desktop: side-by-side binary fork */}
-          <div className="ml-2.5 flex flex-col gap-3 border-l-2 border-emerald-500/45 pl-3.5 pt-2 md:ml-0 md:flex-row md:items-start md:justify-center md:gap-0 md:border-l-0 md:pl-0 md:pt-0">
+          <div className="ml-2.5 flex flex-col gap-3 border-l-2 border-stone-300 pl-3.5 pt-2 md:ml-0 md:flex-row md:items-start md:justify-center md:gap-0 md:border-l-0 md:pl-0 md:pt-0">
             <div className="relative flex flex-col items-stretch md:flex-1 md:items-center md:px-2 md:pt-6 lg:px-3">
               {/* Mobile horizontal twig */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -left-3.5 top-7 h-0.5 w-3.5 bg-emerald-500/45 md:hidden"
+                className="pointer-events-none absolute -left-3.5 top-7 h-0.5 w-3.5 bg-stone-300 md:hidden"
               />
               {/* Desktop curved top-left fork */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none hidden md:absolute md:top-0 md:left-1/2 md:right-0 md:block md:h-6 md:rounded-tl-xl md:border-t md:border-l md:border-emerald-500/50"
+                className="pointer-events-none hidden md:absolute md:top-0 md:left-1/2 md:right-0 md:block md:h-6 md:rounded-tl-xl md:border-t md:border-l md:border-stone-300"
               />
               <TreeBranch
                 nodeId={motherId}
@@ -258,12 +317,12 @@ function TreeBranch({
               {/* Mobile horizontal twig */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -left-3.5 top-7 h-0.5 w-3.5 bg-emerald-500/45 md:hidden"
+                className="pointer-events-none absolute -left-3.5 top-7 h-0.5 w-3.5 bg-stone-300 md:hidden"
               />
               {/* Desktop curved top-right fork */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none hidden md:absolute md:top-0 md:left-0 md:right-1/2 md:block md:h-6 md:rounded-tr-xl md:border-t md:border-r md:border-emerald-500/50"
+                className="pointer-events-none hidden md:absolute md:top-0 md:left-0 md:right-1/2 md:block md:h-6 md:rounded-tr-xl md:border-t md:border-r md:border-stone-300"
               />
               <TreeBranch
                 nodeId={fatherId}
@@ -308,7 +367,7 @@ export function RootsTreeBuilder({
 
   const handleFieldChange = (
     nodeId: string,
-    field: "firstName" | "lastName" | "middleName",
+    field: TreeEditableField,
     value: string
   ) => {
     if (validationError) {
@@ -368,13 +427,13 @@ export function RootsTreeBuilder({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800/90 bg-slate-950/92 p-3 shadow-2xl shadow-black/50 sm:p-6">
+    <section className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-lg shadow-stone-900/5 sm:p-6">
       <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-5">
         {/* Top helper bar */}
-        <div className="flex flex-col gap-3 border-b border-slate-800/80 pb-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="space-y-0.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300 sm:text-sm">
-              <Trees className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#172B4D] sm:text-sm">
+              <Trees className="h-4 w-4 shrink-0 text-[#2A6F4E]" aria-hidden="true" />
               <span>
                 {t.tree.filledSummary(
                   stats.filledCount,
@@ -382,23 +441,23 @@ export function RootsTreeBuilder({
                 )}
               </span>
             </div>
-            <p className="text-xs text-slate-400">{t.tree.hintSub}</p>
+            <p className="text-xs text-slate-500">{t.tree.hintSub}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleFillExample}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/60 hover:text-white sm:flex-none sm:py-1.5"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-[#172B4D] transition hover:border-[#B8873B] hover:bg-[#FDF8EE] sm:flex-none sm:py-1.5"
             >
-              <Sparkles className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
               <span>{t.tree.fillExample}</span>
             </button>
 
             <button
               type="button"
               onClick={handleClear}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200 sm:flex-none sm:py-1.5"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#F8F7F4] px-3 py-2 text-xs font-medium text-slate-600 transition hover:border-stone-300 hover:text-[#172B4D] sm:flex-none sm:py-1.5"
             >
               <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.tree.clearTree}</span>
@@ -407,9 +466,9 @@ export function RootsTreeBuilder({
         </div>
 
         {/* Downward roots tree canvas (vertical on mobile, wide scrollable tree on md+) */}
-        <div className="relative rounded-xl border border-slate-800/70 bg-slate-950/60 p-3 sm:py-5 md:px-0">
+        <div className="relative rounded-xl border border-stone-200 bg-[#F8F7F4] p-3 sm:py-5 md:px-0">
           {stats.generationsExpanded >= 3 && (
-            <p className="mb-3 hidden text-center text-[11px] font-medium text-slate-400 md:block">
+            <p className="mb-3 hidden text-center text-[11px] font-medium text-slate-500 md:block">
               ← {t.tree.scrollHint} →
             </p>
           )}
@@ -417,7 +476,7 @@ export function RootsTreeBuilder({
             role="region"
             tabIndex={0}
             aria-label={t.hero.title}
-            className="md:overflow-x-auto md:pb-2 focus-visible:outline-2 focus-visible:outline-emerald-400"
+            className="md:overflow-x-auto md:pb-2 focus-visible:outline-2 focus-visible:outline-[#172B4D]"
           >
             <div className="w-full md:mx-auto md:flex md:min-w-max md:justify-center md:px-4">
               <TreeBranch
@@ -441,7 +500,7 @@ export function RootsTreeBuilder({
           aria-live="polite"
           className={
             validationError
-              ? "rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-center text-xs font-medium text-rose-200 sm:text-sm"
+              ? "rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-center text-xs font-medium text-rose-800 sm:text-sm"
               : "sr-only"
           }
         >
@@ -449,16 +508,16 @@ export function RootsTreeBuilder({
         </div>
 
         {/* Sticky bottom Search CTA on mobile; inline centered on desktop */}
-        <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-slate-800/90 bg-[#060913]/95 pt-2.5 backdrop-blur-md md:static md:mx-auto md:max-w-md md:border-0 md:bg-transparent md:p-0 md:pt-1 md:backdrop-blur-none">
+        <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-[#F8F7F4]/95 pt-2.5 backdrop-blur-md md:static md:mx-auto md:max-w-md md:border-0 md:bg-transparent md:p-0 md:pt-1 md:backdrop-blur-none">
           <div className="mx-auto max-w-md space-y-1.5 text-center">
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 sm:text-base"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] sm:text-base"
             >
               <Search className="h-5 w-5" aria-hidden="true" />
               <span>{t.tree.searchButton}</span>
             </button>
-            <p className="hidden text-[11px] text-slate-400 md:block">
+            <p className="hidden text-[11px] text-slate-500 md:block">
               {t.tree.privacyNote}
             </p>
           </div>
