@@ -285,7 +285,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       deepLinksSectionTitle: "Direct Deep-Hunt Portals (Pre-Filled)",
       deepLinksSectionSub:
         "Open these gated archives with your exact surname transliterations & DM Soundex code to check military, evacuation, and Holocaust registries.",
-      editTreeBtn: "Edit My Roots Tree",
+      editTreeBtn: "Edit My Family Tree",
       newTreeBtn: "Start New Tree",
     },
     pricing: {

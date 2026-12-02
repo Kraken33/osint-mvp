@@ -3,21 +3,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { LANDING_TRANSLATIONS } from "@/lib/i18n/landingTranslations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type { Locale } from "@/lib/types";
 
 interface HeaderProps {
   locale: Locale;
-  onLocaleChange: (loc: Locale) => void;
 }
 
-export function Header({ locale, onLocaleChange }: HeaderProps) {
+export function Header({ locale }: HeaderProps) {
   const pathname = usePathname();
   const isLanding = pathname === "/";
   const t = TREE_TRANSLATIONS[locale].header;
-  const landingCta = LANDING_TRANSLATIONS[locale].headerCta;
+  const landingTagline = LANDING_TRANSLATIONS[locale].headerTagline;
 
   return (
     <header className="safe-top-bar sticky top-0 z-30 border-b border-stone-200/90 bg-[#F8F7F4]/92 backdrop-blur-md">
@@ -28,7 +27,7 @@ export function Header({ locale, onLocaleChange }: HeaderProps) {
         >
           <Image
             src="/logo.png"
-            alt="Roots Tree"
+            alt="Roots Radar"
             width={40}
             height={40}
             priority
@@ -37,7 +36,7 @@ export function Header({ locale, onLocaleChange }: HeaderProps) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="truncate text-sm font-bold tracking-wider text-[#172B4D] sm:text-lg">
-                ROOTS TREE
+                ROOTS RADAR
               </span>
               <span className="hidden rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#8A6120] sm:inline-block">
                 {t.badge}
@@ -58,42 +57,12 @@ export function Header({ locale, onLocaleChange }: HeaderProps) {
           ) : (
             <Link
               href="/tree"
-              className="hidden items-center gap-1.5 rounded-lg bg-[#172B4D] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1E3A68] sm:inline-flex"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2.5 py-1 text-[11px] font-medium text-[#8A6120] transition-colors hover:border-[#B8873B]/60 hover:bg-[#FAF1DD] sm:px-3 sm:text-xs"
             >
-              <span>{landingCta}</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#B8873B]" aria-hidden="true" />
+              <span>{landingTagline}</span>
             </Link>
           )}
-
-          <div
-            className="flex items-center rounded-lg border border-stone-200 bg-white p-0.5 shadow-xs"
-            role="group"
-            aria-label="Language"
-          >
-            {(
-              [
-                { code: "en", label: "EN" },
-                { code: "ru", label: "RU" },
-                { code: "uk", label: "UA" },
-              ] as const
-            ).map((item) => {
-              const active = locale === item.code;
-              return (
-                <button
-                  key={item.code}
-                  type="button"
-                  onClick={() => onLocaleChange(item.code)}
-                  className={`min-w-[36px] rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 sm:py-1 ${
-                    active
-                      ? "bg-[#172B4D] text-white"
-                      : "text-slate-600 hover:text-[#172B4D]"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
     </header>

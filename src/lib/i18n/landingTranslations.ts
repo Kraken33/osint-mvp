@@ -37,7 +37,7 @@ export interface LandingFaqItem {
 }
 
 export interface LandingTranslations {
-  headerCta: string;
+  headerTagline: string;
   hero: {
     badge: string;
     title: string;
@@ -129,13 +129,13 @@ export interface LandingTranslations {
 
 export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
   en: {
-    headerCta: "Check Passport Roots",
+    headerTagline: "EU Passport Check",
     hero: {
       badge: "EU Passport & Residence Permit by Roots • 60-Second Check",
       title:
         "Could your grandparents' roots qualify you for an EU passport or residence permit?",
       subtitle:
-        "Enter just the family names you remember in a simple roots tree. In 60 seconds, discover if your ancestry connects to Poland, Latvia, Germany, Lithuania, Romania, or Israel—and which citizenship or residency paths may apply.",
+        "Enter just the family names you remember in a simple family tree. In 60 seconds, discover if your ancestry connects to Poland, Latvia, Germany, Lithuania, Romania, or Israel—and which citizenship or residency paths may apply.",
       primaryCta: "Check My Eligibility — Free",
       secondaryCta: "See Eligible Countries & Benefits",
       trustItems: [
@@ -288,7 +288,7 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
       eyebrow: "WHAT YOU DISCOVER",
       title: "Inside your family roots report",
       subtitle:
-        "Every discovery links a person in your roots tree to historical regions, potential relatives, archive sources, and residency or citizenship paths.",
+        "Every discovery links a person in your family tree to historical regions, potential relatives, archive sources, and residency or citizenship paths.",
       highlights: [
         "Matched citizenship & residence permit tracks",
         "Potential relatives & historical cities",
@@ -341,7 +341,7 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
         {
           question: "What if I don't have old birth certificates or exact dates yet?",
           answer:
-            "That is normal. You only enter the names you remember in the roots tree—even partial names are enough to run the check and see which countries and pathways may apply.",
+            "That is normal. You only enter the names you remember in the family tree—even partial names are enough to run the check and see which countries and pathways may apply.",
         },
         {
           question: "Is it free to check my roots?",
@@ -358,15 +358,15 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
     finalCta: {
       title: "Find out if your roots open the door to an EU passport or residency",
       subtitle:
-        "Build your simple family roots tree in under 60 seconds and check your matching countries for free.",
+        "Build your simple family tree in under 60 seconds and check your matching countries for free.",
       button: "Check My Eligibility — Free",
       stickyMobileCta: "Check Passport Eligibility — Free",
     },
     disclaimer:
-      "Informational discovery prototype with simulated archive leads — not formal legal advice. No real payment is processed in demo mode.",
+      "Roots Radar — informational OSINT research tool across public archives and historical borders. Not formal legal advice.",
   },
   ru: {
-    headerCta: "Проверить корни",
+    headerTagline: "Проверка паспорта ЕС",
     hero: {
       badge: "Паспорт ЕС и ВНЖ по корням • Проверка за 60 секунд",
       title:
@@ -600,10 +600,10 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
       stickyMobileCta: "Проверить право на паспорт — Бесплатно",
     },
     disclaimer:
-      "Информационный прототип с симуляцией архивных находок — не является юридической консультацией. Реальные списания в демо-режиме не производятся.",
+      "Roots Radar — информационный OSINT-сервис поиска по открытым архивам и историческим границам. Не является юридической консультацией.",
   },
   uk: {
-    headerCta: "Перевірити коріння",
+    headerTagline: "Перевірка паспорта ЄС",
     hero: {
       badge: "Паспорт ЄС та ПМП за корінням • Перевірка за 60 секунд",
       title:
@@ -838,6 +838,6 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
       stickyMobileCta: "Перевірити право на паспорт — Безкоштовно",
     },
     disclaimer:
-      "Інформаційний прототип із симуляцією архівних знахідок — не є юридичною консультацією. Реальні списання в демо-режимі не проводяться.",
+      "Roots Radar — інформаційний OSINT-сервіс пошуку за відкритими архівами та історичними кордонами. Не є юридичною консультацією.",
   },
 };

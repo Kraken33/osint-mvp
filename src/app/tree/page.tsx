@@ -39,7 +39,7 @@ const IDLE_JOB: DeepResearchJobState = {
 const TREE_STORAGE_KEY = "roots_radar_tree_v1";
 
 export default function TreeToolPage() {
-  const { locale, setLocale } = useLocale();
+  const { locale } = useLocale();
   const [phase, setPhase] = useState<FunnelPhase>("tree");
   const [tree, setTree] = useState<FamilyTreeState>(() => createInitialTree());
   const [scanData, setScanData] = useState<TreeScanApiResponse | null>(null);
@@ -383,7 +383,7 @@ export default function TreeToolPage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header locale={locale} onLocaleChange={setLocale} />
+      <Header locale={locale} />
 
       <main
         className={`mx-auto w-full max-w-6xl flex-1 space-y-5 px-3 py-5 sm:space-y-8 sm:px-6 sm:py-10 ${

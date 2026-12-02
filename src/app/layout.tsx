@@ -21,9 +21,18 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Roots Tree — Check If Your Family Roots Qualify for an EU Passport or Residency",
+  title:
+    "Roots Radar — Check If Your Family Roots Qualify for an EU Passport or Residency",
   description:
-    "Enter the family names you remember in a simple roots tree and check citizenship or residence permit leads across Poland, Latvia, Germany, Lithuania, Romania, and Israel.",
+    "Enter the family names you remember in a simple family tree and check citizenship or residence permit leads across Poland, Latvia, Germany, Lithuania, Romania, and Israel.",
+  openGraph: {
+    siteName: "Roots Radar",
+    title:
+      "Roots Radar — Check If Your Family Roots Qualify for an EU Passport or Residency",
+    description:
+      "Scan historical borders and public archives in 60 seconds to discover EU or Israeli citizenship-by-descent leads.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({

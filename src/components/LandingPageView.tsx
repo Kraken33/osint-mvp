@@ -29,7 +29,7 @@ const PAIN_ICONS = [Globe2, Banknote, FileQuestion, Clock] as const;
 
 export function LandingPageView() {
   const router = useRouter();
-  const { locale, setLocale } = useLocale();
+  const { locale } = useLocale();
   const t = LANDING_TRANSLATIONS[locale];
   const qc = t.hero.quickCheck;
 
@@ -72,7 +72,7 @@ export function LandingPageView() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header locale={locale} onLocaleChange={setLocale} />
+      <Header locale={locale} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-14 px-3 py-7 pb-28 sm:space-y-20 sm:px-6 sm:py-12 md:pb-16">
         {/* 1. HERO SECTION */}

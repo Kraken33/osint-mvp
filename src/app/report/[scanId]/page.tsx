@@ -34,7 +34,7 @@ function SavedReportContent() {
   const router = useRouter();
   const params = useParams<{ scanId: string }>();
   const scanId = typeof params?.scanId === "string" ? params.scanId : "";
-  const { locale, setLocale } = useLocale();
+  const { locale } = useLocale();
   const t = TREE_TRANSLATIONS[locale];
 
   const [loading, setLoading] = useState(true);
@@ -184,7 +184,7 @@ function SavedReportContent() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header locale={locale} onLocaleChange={setLocale} />
+      <Header locale={locale} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-3 py-5 sm:space-y-8 sm:px-6 sm:py-10">
         {loading && (
@@ -230,10 +230,10 @@ function SavedReportContent() {
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>
                 {locale === "ru"
-                  ? "Перейти к дереву корней"
+                  ? "Перейти в Roots Radar"
                   : locale === "uk"
-                    ? "Перейти до дерева коріння"
-                    : "Go to Roots Tree"}
+                    ? "Перейти до Roots Radar"
+                    : "Go to Roots Radar"}
               </span>
             </Link>
           </div>
