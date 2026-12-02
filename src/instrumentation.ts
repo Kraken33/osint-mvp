@@ -16,6 +16,15 @@ export const onRequestError: Instrumentation.onRequestError = async (
 ) => {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  // Ignore automated bot probes sending bogus Next-Action headers
+  const rawMsg = err instanceof Error ? err.message : String(err ?? "");
+  if (
+    rawMsg.includes("Server Reference ID did not match") ||
+    rawMsg.includes("Failed to find Server Action")
+  ) {
+    return;
+  }
+
   const { reportServerException } = await import(
     "@/lib/monitoring/errorTracker"
   );
