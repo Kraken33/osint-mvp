@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   ChevronDown,
@@ -616,6 +617,94 @@ export function UnlockDialog({
 
         <p className="mt-3 text-center text-[11px] text-slate-500">
           {p.guarantee}
+        </p>
+
+        <p className="mt-2 text-center text-[11px] text-slate-400">
+          {locale === "ru" ? (
+            <>
+              Нажимая оплатить, вы соглашаетесь с{" "}
+              <Link
+                href="/terms"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Условиями использования
+              </Link>
+              ,{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Политикой конфиденциальности
+              </Link>{" "}
+              и{" "}
+              <Link
+                href="/refund"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Политикой возвратов
+              </Link>
+              .
+            </>
+          ) : locale === "uk" ? (
+            <>
+              Продовжуючи, ви погоджуєтесь з{" "}
+              <Link
+                href="/terms"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Умовами використання
+              </Link>
+              ,{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Політикою конфіденційності
+              </Link>{" "}
+              та{" "}
+              <Link
+                href="/refund"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Політикою повернення
+              </Link>
+              .
+            </>
+          ) : (
+            <>
+              By continuing, you agree to our{" "}
+              <Link
+                href="/terms"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Terms of Service
+              </Link>
+              ,{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Privacy Policy
+              </Link>
+              , and{" "}
+              <Link
+                href="/refund"
+                target="_blank"
+                className="underline hover:text-[#172B4D]"
+              >
+                Refund Policy
+              </Link>
+              .
+            </>
+          )}
         </p>
       </div>
     </NativeDialog>

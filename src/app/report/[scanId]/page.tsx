@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2, SearchX } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
 import { RootsResultsView } from "@/components/RootsResultsView";
+import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
@@ -258,9 +259,7 @@ function SavedReportContent() {
         )}
       </main>
 
-      <footer className="border-t border-stone-200 bg-[#F8F7F4] py-5 text-center text-xs text-slate-500 print:hidden">
-        <div className="mx-auto max-w-4xl px-4">{t.disclaimer}</div>
-      </footer>
+      <SiteFooter locale={locale} disclaimer={t.disclaimer} />
 
       {scanData && (
         <UnlockDialog

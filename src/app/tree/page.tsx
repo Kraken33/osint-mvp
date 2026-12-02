@@ -7,6 +7,7 @@ import { useLocale } from "@/components/LocaleProvider";
 import { RootsResultsView } from "@/components/RootsResultsView";
 import { RootsTreeBuilder } from "@/components/RootsTreeBuilder";
 import { SimulatedSearchView } from "@/components/SimulatedSearchView";
+import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
@@ -497,13 +498,11 @@ export default function TreeToolPage() {
         )}
       </main>
 
-      <footer
-        className={`border-t border-stone-200 bg-[#F8F7F4] pt-5 text-center text-xs text-slate-500 print:hidden ${
-          hasStickyBottomBar ? "pb-24 md:pb-5" : "pb-5"
-        }`}
-      >
-        <div className="mx-auto max-w-4xl px-4">{t.disclaimer}</div>
-      </footer>
+      <SiteFooter
+        locale={locale}
+        disclaimer={t.disclaimer}
+        extraBottomPadding={hasStickyBottomBar}
+      />
 
       {scanData && (
         <UnlockDialog

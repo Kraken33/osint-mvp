@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
+import { SiteFooter } from "@/components/SiteFooter";
 import { trackEvent } from "@/lib/analytics/track";
 import { LANDING_TRANSLATIONS } from "@/lib/i18n/landingTranslations";
 import { COUNTRY_META } from "@/lib/i18n/translations";
@@ -630,9 +631,11 @@ export function LandingPageView() {
         </section>
       </main>
 
-      <footer className="border-t border-stone-200 bg-[#F8F7F4] pb-24 pt-5 text-center text-xs text-slate-500 md:pb-5">
-        <div className="mx-auto max-w-4xl px-4">{t.disclaimer}</div>
-      </footer>
+      <SiteFooter
+        locale={locale}
+        disclaimer={t.disclaimer}
+        extraBottomPadding
+      />
 
       {/* Sticky mobile bottom CTA */}
       <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-[#F8F7F4]/95 pt-2.5 backdrop-blur-md md:hidden">
