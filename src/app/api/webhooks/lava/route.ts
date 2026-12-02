@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { fulfillPaidLavaOrder } from "@/lib/payments/fulfillOrder";
 import {
   isLavaStatusPaid,
@@ -8,7 +8,7 @@ import { markPaymentSessionStatus } from "@/lib/payments/lavaOrders";
 import { readJsonBodyWithLimit } from "@/lib/security/requestValidation";
 import { isValidContractId } from "@/lib/security/urlSafety";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
@@ -80,6 +80,9 @@ export async function POST(req: Request) {
       (!eventType && isLavaStatusPaid(rawStatus))
     ) {
       const result = await fulfillPaidLavaOrder(contractId);
+      if (result.backgroundJob) {
+        after(() => result.backgroundJob!);
+      }
       console.log("Lava webhook payment.success processed:", {
         contractId,
         fulfilled: result.fulfilled,

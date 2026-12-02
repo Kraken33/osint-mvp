@@ -13,6 +13,7 @@ export interface FulfillOrderResult {
   fulfilled: boolean;
   alreadyPaid?: boolean;
   scan?: StoredTreeScan;
+  backgroundJob?: Promise<void>;
   reason?: string;
 }
 
@@ -67,14 +68,14 @@ async function runFulfillment(contractId: string): Promise<FulfillOrderResult> {
     return { fulfilled: false, reason: "tree_scan_not_found" };
   }
 
-  await triggerDeepResearchJob(
+  const { backgroundJob } = await triggerDeepResearchJob(
     session.scanId,
     session.targetTier,
     transientUserContext
   );
 
   const fresh = (await getTreeScan(session.scanId, { fresh: true })) ?? upgraded;
-  return { fulfilled: true, alreadyPaid: false, scan: fresh };
+  return { fulfilled: true, alreadyPaid: false, scan: fresh, backgroundJob };
 }
 
 /**

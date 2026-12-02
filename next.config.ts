@@ -2,13 +2,16 @@ import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
 
+const posthogHosts =
+  "https://eu-assets.i.posthog.com https://eu.i.posthog.com https://us-assets.i.posthog.com https://us.i.posthog.com";
+
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} https://eu-assets.i.posthog.com https://eu.i.posthog.com`,
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} ${posthogHosts}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://eu.i.posthog.com https://eu-assets.i.posthog.com",
+  `img-src 'self' data: blob: ${posthogHosts}`,
   "font-src 'self' data:",
-  "connect-src 'self' https://eu.i.posthog.com https://eu-assets.i.posthog.com",
+  `connect-src 'self' ${posthogHosts}`,
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",

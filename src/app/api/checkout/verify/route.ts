@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { fulfillPaidLavaOrder } from "@/lib/payments/fulfillOrder";
 import { getLavaInvoiceStatus } from "@/lib/payments/lavaClient";
 import { getPaymentSession } from "@/lib/payments/lavaOrders";
@@ -11,7 +11,7 @@ import {
 } from "@/lib/store/treeScanStore";
 import { TIER_RANK, type PaidReportTier } from "@/lib/tree/treeTypes";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
@@ -104,6 +104,9 @@ export async function POST(req: Request) {
         const live = await getLavaInvoiceStatus(contractId);
         if (live?.isPaid) {
           const result = await fulfillPaidLavaOrder(contractId);
+          if (result.backgroundJob) {
+            after(() => result.backgroundJob!);
+          }
           const scan =
             result.scan ?? (await getTreeScan(scanId, { fresh: true }));
           if (scan) {

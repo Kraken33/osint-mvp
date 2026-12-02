@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { triggerDeepResearchJob } from "@/lib/osint/deepResearchRunner";
 import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 import { readJsonBodyWithLimit } from "@/lib/security/requestValidation";
@@ -8,7 +8,7 @@ import {
   sanitizeDeepJobForClient,
 } from "@/lib/store/treeScanStore";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 const STALE_JOB_MS = 10 * 60 * 1000; // Allow retry if stuck in queued/running for >10 min
@@ -107,7 +107,10 @@ export async function POST(req: Request) {
       );
     }
 
-    await triggerDeepResearchJob(scanId, scan.tier);
+    const { backgroundJob } = await triggerDeepResearchJob(scanId, scan.tier);
+    if (backgroundJob) {
+      after(() => backgroundJob);
+    }
     const updated = (await getTreeScan(scanId, { fresh: true })) ?? scan;
 
     return NextResponse.json(

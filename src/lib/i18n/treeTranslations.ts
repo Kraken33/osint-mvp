@@ -337,9 +337,9 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         deep_archive: {
           name: "Deep Archive + Letters",
-          tagline: "Perplexity Deep Research + Official Letters + 2 Docs OCR",
+          tagline: "Live AI Archive Web Search + Official Letters + 2 Docs OCR",
           badge: "MOST POPULAR",
-          eta: "1–2 min deep pass",
+          eta: "30–60 sec deep pass",
           features: [
             "Upload up to 2 old certificates (JPG/PDF) + write family guesses — AI reads stamps & verifies hypotheses",
             "Deep archival investigation per town & decade + surviving metric-book fonds",
@@ -349,13 +349,13 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         full_dossier: {
           name: "Full Citizenship Dossier",
-          tagline: "Perplexity + Gemini Deep Research + 5 Docs Legal Audit",
+          tagline: "Deep Legal AI Audit + 6–12 Mo Roadmap + 5 Docs Review",
           badge: "MAXIMUM DEPTH",
-          eta: "3–6 min dual deep pass",
+          eta: "1–2 min deep legal pass",
           features: [
             "Upload up to 5 certificates/military IDs + notes — full consular readiness & spelling-mismatch audit",
             "Everything in Deep Archive + official letters + gated portals",
-            "Dual-engine verification (Google Gemini Deep Research + Perplexity) & legal eligibility blockers",
+            "Deep 2026 legal web verification (statutes, language rules & eligibility blockers)",
             "Step-by-step 6–12 month document roadmap + printable PDF dossier",
           ],
         },
@@ -382,7 +382,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       upsellToDossierBtn: "Full Citizenship Dossier (€15)",
       upsellAfterDeepTitle: "Ready for a full legal citizenship roadmap?",
       upsellAfterDeepSub:
-        "Add Google Gemini Deep Research legal audit, exact document chain, blockers check & printable PDF plan.",
+        "Add a deep 2026 legal eligibility audit, exact document chain, blockers check & printable PDF plan.",
       upsellDeepToDossierBtn: "Upgrade to Full Citizenship Dossier (+€10)",
       deepArchiveTitle: "Deep Archive Investigation (€5 Tier)",
       townHistoriesTitle: "Ancestral Towns & Where Metric Books Are Held Today",
@@ -599,9 +599,9 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         deep_archive: {
           name: "Расширенный архивный",
-          tagline: "Perplexity Deep Research + Письма + разбор до 2 справок",
+          tagline: "Глубокий ИИ-поиск по архивам + Письма + разбор до 2 справок",
           badge: "ПОПУЛЯРНЫЙ",
-          eta: "1–2 мин глубокий поиск",
+          eta: "30–60 сек глубокий поиск",
           features: [
             "Прикрепите до 2 фото/PDF справок + опишите семейные догадки — ИИ расшифрует печати и проверит гипотезы",
             "Глубокий поиск архивных фондов по городам/сёлам и судьба метрических книг после WWII",
@@ -611,13 +611,13 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         full_dossier: {
           name: "Полное досье на гражданство",
-          tagline: "Perplexity + Gemini Deep Research + аудит до 5 справок",
+          tagline: "Глубокий правовой ИИ-аудит + План 6–12 мес. + до 5 справок",
           badge: "МАКСИМУМ",
-          eta: "3–6 мин двойной анализ",
+          eta: "1–2 мин правовой аудит",
           features: [
             "Прикрепите до 5 справок/свидетельств + заметки — юридический аудит документов на пригодность для консульства",
             "Всё из Расширенного тарифа + письма + закрытые базы",
-            "Двойное ИИ-расследование (Google Gemini Deep Research + Perplexity) и проверка блокеров",
+            "Глубокая проверка законов 2026 года, языковых требований и юридических блокеров",
             "Пошаговая дорожная карта на 6–12 мес. + PDF-версия для печати",
           ],
         },
@@ -644,7 +644,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       upsellToDossierBtn: "Полное досье на гражданство (€15)",
       upsellAfterDeepTitle: "Нужен полный правовой план получения гражданства?",
       upsellAfterDeepSub:
-        "Добавьте двойной анализ (Google Gemini Deep Research), проверку блокеров, цепочку документов и пошаговую дорожную карту в PDF.",
+        "Добавьте глубокий правовой аудит по законам 2026 года, проверку блокеров, цепочку документов и пошаговую дорожную карту в PDF.",
       upsellDeepToDossierBtn: "Улучшить до Полного досье (+€10)",
       deepArchiveTitle: "Глубокое архивное исследование (Пакет €5)",
       townHistoriesTitle: "Города предков и где сегодня хранятся метрические книги",
@@ -861,9 +861,9 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         deep_archive: {
           name: "Розширений архівний",
-          tagline: "Perplexity Deep Research + Листи + розбір до 2 довідок",
+          tagline: "Глибокий ШІ-пошук в архівах + Листи + розбір до 2 довідок",
           badge: "ПОПУЛЯРНИЙ",
-          eta: "1–2 хв глибокий пошук",
+          eta: "30–60 сек глибокий пошук",
           features: [
             "Прикріпіть до 2 фото/PDF довідок + опишіть сімейні здогадки — ШІ розшифрує печатки й перевірить гіпотези",
             "Глибокий пошук архівних фондів по містах/селах і доля метричних книг після WWII",
@@ -873,13 +873,13 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         full_dossier: {
           name: "Повне досьє на громадянство",
-          tagline: "Perplexity + Gemini Deep Research + аудит до 5 довідок",
+          tagline: "Глибокий правовий ШІ-аудит + План 6–12 міс. + до 5 довідок",
           badge: "МАКСИМУМ",
-          eta: "3–6 хв подвійний аналіз",
+          eta: "1–2 хв правовий аудит",
           features: [
             "Прикріпіть до 5 довідок/свідоцтв + нотатки — юридичний аудит документів на придатність для консульства",
             "Усе з Розширеного тарифу + листи + закриті бази",
-            "Подвійне ШІ-розслідування (Google Gemini Deep Research + Perplexity) та перевірка блокерів",
+            "Глибока перевірка законів 2026 року, мовних вимог та юридичних блокерів",
             "Покрокова дорожня карта на 6–12 міс. + PDF-версія для друку",
           ],
         },
@@ -906,7 +906,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       upsellToDossierBtn: "Повне досьє на громадянство (€15)",
       upsellAfterDeepTitle: "Потрібен повний правовий план отримання громадянства?",
       upsellAfterDeepSub:
-        "Додайте подвійний аналіз (Google Gemini Deep Research), перевірку блокерів, ланцюжок документів та покрокову дорожню карту у PDF.",
+        "Додайте глибокий правовий аудит за законами 2026 року, перевірку блокерів, ланцюжок документів та покрокову дорожню карту у PDF.",
       upsellDeepToDossierBtn: "Покращити до Повного досьє (+€10)",
       deepArchiveTitle: "Глибоке архівне дослідження (Пакет €5)",
       townHistoriesTitle: "Міста предків і де сьогодні зберігаються метричні книги",
