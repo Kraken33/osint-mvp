@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
@@ -8,9 +8,12 @@ import { RootsResultsView } from "@/components/RootsResultsView";
 import { RootsTreeBuilder } from "@/components/RootsTreeBuilder";
 import { SimulatedSearchView } from "@/components/SimulatedSearchView";
 import { UnlockDialog } from "@/components/UnlockDialog";
+import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import {
+  addParentsToTree,
   createInitialTree,
+  hasPersonAnyName,
   type DeepArchiveAddon,
   type DeepResearchJobState,
   type FamilyTreeState,
@@ -56,12 +59,135 @@ export default function TreeToolPage() {
   const [isUnlocking, setIsUnlocking] = useState(false);
 
   const t = TREE_TRANSLATIONS[locale];
+  const quickTriggeredRef = useRef(false);
 
-  // Hydrate saved tree from localStorage and restore saved scan from ?scanId=... on reload
+  const handleTreeChange = useCallback((next: FamilyTreeState) => {
+    setTree(next);
+    try {
+      window.localStorage.setItem(TREE_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const runLiveScan = useCallback(
+    async (targetTree: FamilyTreeState) => {
+      const filledPeople = Object.values(targetTree).filter(hasPersonAnyName);
+      const maxGen = filledPeople.reduce((m, p) => Math.max(m, p.generation), 0);
+      const hasBirthPlace = filledPeople.some((p) =>
+        Boolean(p.birthPlace?.trim())
+      );
+      const hasBirthYear = filledPeople.some((p) =>
+        Boolean(p.birthYear?.trim())
+      );
+      const startedAt = Date.now();
+
+      trackEvent("scan_started", {
+        locale,
+        peopleCount: filledPeople.length,
+        generations: maxGen + 1,
+        hasBirthPlace,
+        hasBirthYear,
+      });
+
+      setSearchError(null);
+      setScanData(null);
+      setTier("locked");
+      setFullReport(null);
+      setDeepJob(IDLE_JOB);
+      setDeepArchiveAddon(null);
+      setFullDossierAddon(null);
+      setUnlocked(false);
+      setShowUnlockDialog(false);
+      setIsSearching(true);
+      setPhase("searching");
+
+      try {
+        const res = await fetch("/api/tree-scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tree: targetTree, locale }),
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const data = (await res.json()) as TreeScanApiResponse;
+        setScanData(data);
+        setTier(data.tier);
+        setUnlocked(data.unlocked);
+        setFullReport(data.fullReport ?? null);
+        setDeepJob(data.deepJob ?? IDLE_JOB);
+        setDeepArchiveAddon(data.deepArchiveAddon ?? null);
+        setFullDossierAddon(data.fullDossierAddon ?? null);
+        setIsSearching(false);
+
+        trackEvent("scan_completed", {
+          locale,
+          scanId: data.scanId,
+          leadsCount: data.teaser.totalLeads,
+          bordersCount: data.teaser.borderMatchesCount,
+          matchedCountries: data.teaser.matchedCountries,
+          usedAi: data.teaser.usedAiSynthesis,
+          durationMs: Date.now() - startedAt,
+        });
+
+        // Persist scanId in URL so F5 restores the saved Supabase report
+        window.history.replaceState(
+          null,
+          "",
+          `/tree?scanId=${encodeURIComponent(data.scanId)}`
+        );
+
+        window.setTimeout(() => {
+          setPhase("results");
+        }, 280);
+      } catch (err) {
+        console.error("Live tree scan failed:", err);
+        trackEvent("scan_failed", {
+          locale,
+          durationMs: Date.now() - startedAt,
+        });
+        setIsSearching(false);
+        setSearchError(t.tree.errorBanner);
+        setPhase("tree");
+      }
+    },
+    [locale, t.tree.errorBanner]
+  );
+
+  // Hydrate saved tree from localStorage, handle ?quick=1 from landing widget, or restore ?scanId=...
   useEffect(() => {
     let cancelled = false;
 
     void (async () => {
+      const searchParams = new URLSearchParams(window.location.search);
+      const isQuick = searchParams.get("quick") === "1";
+      const quickSurname = searchParams.get("surname")?.trim() ?? "";
+      const quickPlace = searchParams.get("place")?.trim() ?? "";
+      const quickYear = searchParams.get("year")?.trim() ?? "";
+
+      if (isQuick && (quickSurname || quickPlace)) {
+        if (quickTriggeredRef.current) return;
+        quickTriggeredRef.current = true;
+
+        let quickTree = createInitialTree();
+        quickTree = addParentsToTree(quickTree, "self");
+        quickTree = addParentsToTree(quickTree, "self.m");
+        quickTree["self.m.m"] = {
+          ...quickTree["self.m.m"],
+          lastName: quickSurname,
+          birthPlace: quickPlace,
+          birthYear: quickYear,
+        };
+
+        handleTreeChange(quickTree);
+        window.history.replaceState(null, "", "/tree");
+        await runLiveScan(quickTree);
+        return;
+      }
+
       try {
         const saved = window.localStorage.getItem(TREE_STORAGE_KEY);
         if (saved && !cancelled) {
@@ -74,9 +200,7 @@ export default function TreeToolPage() {
         // Ignore storage errors
       }
 
-      const urlScanId = new URLSearchParams(window.location.search)
-        .get("scanId")
-        ?.trim();
+      const urlScanId = searchParams.get("scanId")?.trim();
       if (!urlScanId || cancelled) return;
 
       try {
@@ -103,16 +227,7 @@ export default function TreeToolPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const handleTreeChange = (next: FamilyTreeState) => {
-    setTree(next);
-    try {
-      window.localStorage.setItem(TREE_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
-  };
+  }, [handleTreeChange, runLiveScan]);
 
   const activeSurnames = useMemo(() => {
     return Array.from(
@@ -161,67 +276,28 @@ export default function TreeToolPage() {
     };
   }, [shouldPollDeepJob, scanData?.scanId]);
 
-  const handleStartSearch = async () => {
-    setSearchError(null);
-    setScanData(null);
-    setTier("locked");
-    setFullReport(null);
-    setDeepJob(IDLE_JOB);
-    setDeepArchiveAddon(null);
-    setFullDossierAddon(null);
-    setUnlocked(false);
-    setShowUnlockDialog(false);
-    setIsSearching(true);
-    setPhase("searching");
+  useEffect(() => {
+    trackEvent("tree_viewed", { locale });
+  }, [locale]);
 
-    try {
-      const res = await fetch("/api/tree-scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tree, locale }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const data = (await res.json()) as TreeScanApiResponse;
-      setScanData(data);
-      setTier(data.tier);
-      setUnlocked(data.unlocked);
-      setFullReport(data.fullReport ?? null);
-      setDeepJob(data.deepJob ?? IDLE_JOB);
-      setDeepArchiveAddon(data.deepArchiveAddon ?? null);
-      setFullDossierAddon(data.fullDossierAddon ?? null);
-      setIsSearching(false);
-
-      // Persist scanId in URL so F5 restores the saved Supabase report
-      window.history.replaceState(
-        null,
-        "",
-        `/tree?scanId=${encodeURIComponent(data.scanId)}`
-      );
-
-      window.setTimeout(() => {
-        setPhase("results");
-      }, 280);
-    } catch (err) {
-      console.error("Live tree scan failed:", err);
-      setIsSearching(false);
-      setSearchError(t.tree.errorBanner);
-      setPhase("tree");
-    }
+  const handleStartSearch = () => {
+    void runLiveScan(tree);
   };
 
   const handleOpenUnlock = (pref?: PaidReportTier) => {
-    if (pref) {
-      setPreferredTier(pref);
-    } else if (tier === "locked" || tier === "basic") {
-      setPreferredTier("deep_archive");
-    } else {
-      setPreferredTier("full_dossier");
-    }
+    const resolvedPref: PaidReportTier = pref
+      ? pref
+      : tier === "locked" || tier === "basic"
+        ? "deep_archive"
+        : "full_dossier";
+    setPreferredTier(resolvedPref);
     setShowUnlockDialog(true);
+    trackEvent("upgrade_modal_opened", {
+      locale,
+      scanId: scanData?.scanId,
+      preferredTier: resolvedPref,
+      currentTier: tier,
+    });
   };
 
   const handleConfirmUnlock = async (
@@ -257,6 +333,16 @@ export default function TreeToolPage() {
       if (data.fullDossierAddon) setFullDossierAddon(data.fullDossierAddon);
       setUnlocked(true);
       setShowUnlockDialog(false);
+
+      trackEvent("upgrade_confirmed", {
+        locale,
+        scanId: scanData.scanId,
+        targetTier,
+        chargedEur: data.chargedEur,
+        hasEmail: Boolean(email?.trim()),
+        hasNotes: Boolean(userContext?.notes?.trim()),
+        filesCount: userContext?.attachments?.length ?? 0,
+      });
     } catch (err) {
       console.error("Failed to unlock report:", err);
       setSearchError(t.tree.errorBanner);
@@ -321,6 +407,46 @@ export default function TreeToolPage() {
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:mt-3 sm:text-base">
               {t.hero.subtitle}
             </p>
+
+            {/* Compact 3-step micro-onboarding strip */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-slate-600 sm:text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1 shadow-2xs">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#172B4D] text-[10px] font-bold text-white">
+                  1
+                </span>
+                <span>
+                  {locale === "ru"
+                    ? "Укажите бабушек/дедушек (до 1945 г.)"
+                    : locale === "uk"
+                      ? "Вкажіть бабусь/дідусів (до 1945 р.)"
+                      : "Add grandparents (pre-1945)"}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1 shadow-2xs">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#2A6F4E] text-[10px] font-bold text-white">
+                  2
+                </span>
+                <span>
+                  {locale === "ru"
+                    ? "Бесплатный поиск по архивам"
+                    : locale === "uk"
+                      ? "Безкоштовний пошук в архівах"
+                      : "Free live archive scan"}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1 shadow-2xs">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#B8873B] text-[10px] font-bold text-white">
+                  3
+                </span>
+                <span>
+                  {locale === "ru"
+                    ? "Архивные фонды, письма и план"
+                    : locale === "uk"
+                      ? "Архівні фонди, листи й план"
+                      : "Archive fonds, letters & plan"}
+                </span>
+              </span>
+            </div>
           </section>
         )}
 

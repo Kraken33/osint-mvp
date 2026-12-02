@@ -59,6 +59,21 @@ export interface LandingTranslations {
       ];
       outcomeNote: string;
     };
+    quickCheck: {
+      title: string;
+      badge: string;
+      subtitle: string;
+      surnameLabel: string;
+      surnamePlaceholder: string;
+      placeLabel: string;
+      placePlaceholder: string;
+      yearLabel: string;
+      yearPlaceholder: string;
+      popularCities: [string, string, string, string];
+      submitBtn: string;
+      fullTreeLink: string;
+      validationEmpty: string;
+    };
   };
   countries: {
     eyebrow: string;
@@ -141,6 +156,23 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
           { country: "DE", label: "German Descent Track" },
         ],
         outcomeNote: "Instant country, archive & residency pathway screening",
+      },
+      quickCheck: {
+        title: "Quick Check by 1 Ancestor",
+        badge: "Free • 15 sec",
+        subtitle:
+          "Enter a grandparent or great-grandparent (born before 1945) — maiden surnames work best.",
+        surnameLabel: "Ancestor surname (or maiden name)",
+        surnamePlaceholder: "e.g. Kowalska, Schneider, Melnik",
+        placeLabel: "Birthplace (town / region)",
+        placePlaceholder: "e.g. Lviv, Chernivtsi",
+        yearLabel: "Year",
+        yearPlaceholder: "1932",
+        popularCities: ["Lviv", "Chernivtsi", "Engels", "Chișinău"],
+        submitBtn: "Check My Roots Free",
+        fullTreeLink: "Or build a full 4-generation tree — free →",
+        validationEmpty:
+          "Enter at least a surname or birthplace to run the check.",
       },
     },
     countries: {
@@ -362,6 +394,23 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
         ],
         outcomeNote: "Быстрый скрининг стран, архивов и оснований для ВНЖ",
       },
+      quickCheck: {
+        title: "Быстрая проверка по 1 предку",
+        badge: "Бесплатно • 15 сек",
+        subtitle:
+          "Введите данные бабушки, дедушки или прадеда (до 1945 г.) — девичьи фамилии дают лучшие находки.",
+        surnameLabel: "Фамилия предка (можно девичью)",
+        surnamePlaceholder: "напр. Ковальская, Шнайдер, Мельник",
+        placeLabel: "Город / село рождения",
+        placePlaceholder: "напр. Львов, Черновцы",
+        yearLabel: "Год",
+        yearPlaceholder: "1932",
+        popularCities: ["Львов", "Черновцы", "Энгельс", "Кишинёв"],
+        submitBtn: "Проверить корни бесплатно",
+        fullTreeLink: "Или собрать полное дерево (до 4 поколений) — бесплатно →",
+        validationEmpty:
+          "Введите хотя бы фамилию или город рождения предка.",
+      },
     },
     countries: {
       eyebrow: "ГРАЖДАНСТВО И ВНЖ ПО ПРОИСХОЖДЕНИЮ",
@@ -581,6 +630,23 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
           { country: "DE", label: "Німецька лінія (BVFG / StAG)" },
         ],
         outcomeNote: "Швидкий скринінг країн, архівів і підстав для ПМП",
+      },
+      quickCheck: {
+        title: "Швидка перевірка за 1 предком",
+        badge: "Безкоштовно • 15 сек",
+        subtitle:
+          "Введіть дані бабусі, дідуся або прадіда (до 1945 р.) — дівочі прізвища дають найкращі знахідки.",
+        surnameLabel: "Прізвище предка (можна дівоче)",
+        surnamePlaceholder: "напр. Ковальська, Шнайдер, Мельник",
+        placeLabel: "Місто / село народження",
+        placePlaceholder: "напр. Львів, Чернівці",
+        yearLabel: "Рік",
+        yearPlaceholder: "1932",
+        popularCities: ["Львів", "Чернівці", "Енгельс", "Кишинів"],
+        submitBtn: "Перевірити коріння безкоштовно",
+        fullTreeLink: "Або зібрати повне дерево (до 4 поколінь) — безкоштовно →",
+        validationEmpty:
+          "Введіть хоча б прізвище або місто народження предка.",
       },
     },
     countries: {

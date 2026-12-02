@@ -21,6 +21,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { DeepReportSections } from "@/components/DeepReportSections";
+import { trackEvent } from "@/lib/analytics/track";
 import { COUNTRY_META } from "@/lib/i18n/translations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type {
@@ -83,6 +84,7 @@ export function RootsResultsView({
       const shareUrl = `${window.location.origin}/report/${scanId}`;
       await navigator.clipboard.writeText(shareUrl);
       setLinkCopied(true);
+      trackEvent("report_link_copied", { locale, scanId, tier });
       window.setTimeout(() => setLinkCopied(false), 2200);
     } catch {
       // Clipboard blocked
@@ -492,6 +494,15 @@ export function RootsResultsView({
                           href={lead.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            trackEvent("free_source_clicked", {
+                              locale,
+                              scanId,
+                              tier,
+                              country: lead.country,
+                              sourceName: lead.sourceName,
+                            })
+                          }
                           className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#172B4D]/20 bg-[#F8F7F4] px-3 py-2 text-xs font-semibold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-[#172B4D] hover:text-white"
                         >
                           <span>{t.openSourceBtn}</span>
@@ -713,6 +724,13 @@ export function RootsResultsView({
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() =>
+                      trackEvent("deep_link_clicked", {
+                        locale,
+                        scanId,
+                        portal: link.portal,
+                      })
+                    }
                     className="group flex flex-col justify-between rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5 transition hover:border-[#172B4D] hover:bg-white"
                   >
                     <div>

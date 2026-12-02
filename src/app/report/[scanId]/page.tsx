@@ -8,6 +8,7 @@ import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
 import { RootsResultsView } from "@/components/RootsResultsView";
 import { UnlockDialog } from "@/components/UnlockDialog";
+import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type {
   DeepArchiveAddon,
@@ -79,6 +80,10 @@ function SavedReportContent() {
         setDeepArchiveAddon(data.deepArchiveAddon ?? null);
         setFullDossierAddon(data.fullDossierAddon ?? null);
         setLoading(false);
+        trackEvent("saved_report_viewed", {
+          scanId: data.scanId,
+          tier: data.tier,
+        });
       } catch {
         if (!cancelled) {
           setNotFound(true);

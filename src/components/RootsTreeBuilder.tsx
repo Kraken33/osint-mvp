@@ -10,6 +10,7 @@ import {
   Trees,
   X,
 } from "lucide-react";
+import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import {
   addParentsToTree,
@@ -385,7 +386,12 @@ export function RootsTreeBuilder({
   };
 
   const handleAddParents = (nodeId: string) => {
+    const parentNode = tree[nodeId];
     onChange(addParentsToTree(tree, nodeId));
+    trackEvent("tree_parents_added", {
+      locale,
+      generation: (parentNode?.generation ?? 0) + 1,
+    });
     const motherInputId = `${nodeId}.m-first`;
     window.requestAnimationFrame(() => {
       const el = document.getElementById(motherInputId);
@@ -408,11 +414,13 @@ export function RootsTreeBuilder({
   const handleFillExample = () => {
     setValidationError(null);
     onChange(createExampleTree(locale));
+    trackEvent("tree_example_used", { locale });
   };
 
   const handleClear = () => {
     setValidationError(null);
     onChange(createInitialTree());
+    trackEvent("tree_cleared", { locale });
   };
 
   const handleSubmit = (e: React.FormEvent) => {

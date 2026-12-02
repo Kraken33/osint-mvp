@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { NativeDialog } from "@/components/NativeDialog";
+import { trackEvent } from "@/lib/analytics/track";
 import { COUNTRY_META } from "@/lib/i18n/translations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import {
@@ -130,6 +131,7 @@ export function UnlockDialog({
   const handleSelectTier = (tierId: PaidReportTier) => {
     setSelectedTier(tierId);
     setFileError(null);
+    trackEvent("tier_switched", { locale, tier: tierId });
     const limit = TIER_MAX_FILES[tierId];
     if (attachments.length > limit) {
       setAttachments((prev) => prev.slice(0, limit));
@@ -175,7 +177,16 @@ export function UnlockDialog({
     }
 
     if (nextItems.length > 0) {
-      setAttachments((prev) => [...prev, ...nextItems].slice(0, maxFiles));
+      setAttachments((prev) => {
+        const merged = [...prev, ...nextItems].slice(0, maxFiles);
+        trackEvent("attachment_added", {
+          locale,
+          tier: effectiveTier,
+          count: merged.length,
+          mimeType: nextItems[0].mimeType,
+        });
+        return merged;
+      });
     }
     e.target.value = "";
   };
@@ -400,7 +411,17 @@ export function UnlockDialog({
           <button
             type="button"
             aria-expanded={showExtraContext}
-            onClick={() => setShowExtraContext((prev) => !prev)}
+            onClick={() => {
+              setShowExtraContext((prev) => {
+                if (!prev) {
+                  trackEvent("attachments_section_opened", {
+                    locale,
+                    tier: effectiveTier,
+                  });
+                }
+                return !prev;
+              });
+            }}
             className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#FDF8EE] rounded-2xl"
           >
             <div className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#172B4D]">

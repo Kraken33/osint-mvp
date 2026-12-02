@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Archive,
   ArrowRight,
@@ -13,19 +15,60 @@ import {
   GitBranch,
   Globe2,
   MapPin,
+  Search,
   Sparkles,
   Trees,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
+import { trackEvent } from "@/lib/analytics/track";
 import { LANDING_TRANSLATIONS } from "@/lib/i18n/landingTranslations";
 import { COUNTRY_META } from "@/lib/i18n/translations";
 
 const PAIN_ICONS = [Globe2, Banknote, FileQuestion, Clock] as const;
 
 export function LandingPageView() {
+  const router = useRouter();
   const { locale, setLocale } = useLocale();
   const t = LANDING_TRANSLATIONS[locale];
+  const qc = t.hero.quickCheck;
+
+  const [quickSurname, setQuickSurname] = useState("");
+  const [quickPlace, setQuickPlace] = useState("");
+  const [quickYear, setQuickYear] = useState("");
+  const [quickError, setQuickError] = useState<string | null>(null);
+
+  useEffect(() => {
+    trackEvent("landing_viewed", { locale });
+  }, [locale]);
+
+  const handleQuickSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const surname = quickSurname.trim();
+    const place = quickPlace.trim();
+    const year = quickYear.trim();
+
+    if (!surname && !place) {
+      setQuickError(qc.validationEmpty);
+      return;
+    }
+    setQuickError(null);
+
+    trackEvent("landing_cta_clicked", {
+      placement: "quick_widget",
+      locale,
+      hasSurname: Boolean(surname),
+      hasPlace: Boolean(place),
+      hasYear: Boolean(year),
+    });
+
+    const params = new URLSearchParams({ quick: "1" });
+    if (surname) params.set("surname", surname);
+    if (place) params.set("place", place);
+    if (year) params.set("year", year);
+
+    router.push(`/tree?${params.toString()}`);
+  };
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -51,6 +94,12 @@ export function LandingPageView() {
             <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
               <Link
                 href="/tree"
+                onClick={() =>
+                  trackEvent("landing_cta_clicked", {
+                    placement: "hero",
+                    locale,
+                  })
+                }
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] sm:text-base"
               >
                 <span>{t.hero.primaryCta}</span>
@@ -79,88 +128,158 @@ export function LandingPageView() {
             </ul>
           </div>
 
-          {/* Mini Roots Tree -> Citizenship & Residency Leads Preview Card */}
+          {/* Quick 1-Ancestor Instant Check Widget */}
           <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xl shadow-stone-900/5">
-              <div className="mb-4 flex items-center justify-between gap-2 border-b border-stone-200/80 pb-3">
+            <div className="rounded-2xl border border-[#172B4D]/20 bg-white p-5 shadow-xl shadow-stone-900/5">
+              <div className="mb-3 flex items-center justify-between gap-2 border-b border-stone-200/80 pb-3">
                 <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#172B4D]">
-                  <Trees className="h-4 w-4 shrink-0 text-[#B8873B]" aria-hidden="true" />
-                  {t.hero.preview.treeTitle}
+                  <Trees
+                    className="h-4 w-4 shrink-0 text-[#B8873B]"
+                    aria-hidden="true"
+                  />
+                  {qc.title}
                 </span>
-                <span className="shrink-0 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#8A6120]">
-                  {t.hero.preview.timeBadge}
+                <span className="shrink-0 rounded-full border border-[#2A6F4E]/30 bg-[#EEF7F2] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#1E4F38]">
+                  {qc.badge}
                 </span>
               </div>
 
-              {/* Mini tree diagram */}
-              <div className="flex flex-col items-center">
-                <div className="w-40 rounded-xl border border-[#172B4D]/35 bg-white px-3 py-2 text-center shadow-xs">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#8A6120]">
-                    {t.hero.preview.you}
+              <p className="text-xs leading-relaxed text-slate-600">
+                {qc.subtitle}
+              </p>
+
+              <form onSubmit={handleQuickSubmit} noValidate className="mt-3.5 space-y-3">
+                <div>
+                  <label
+                    htmlFor="quick-surname"
+                    className="mb-1 block text-xs font-semibold text-[#172B4D]"
+                  >
+                    {qc.surnameLabel}
+                  </label>
+                  <input
+                    id="quick-surname"
+                    type="text"
+                    value={quickSurname}
+                    onChange={(e) => {
+                      setQuickSurname(e.target.value);
+                      if (quickError) setQuickError(null);
+                    }}
+                    placeholder={qc.surnamePlaceholder}
+                    className="roots-input w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
+                  />
+                </div>
+
+                <div className="grid grid-cols-[1fr_5.25rem] gap-2">
+                  <div>
+                    <label
+                      htmlFor="quick-place"
+                      className="mb-1 block text-xs font-semibold text-[#172B4D]"
+                    >
+                      {qc.placeLabel}
+                    </label>
+                    <input
+                      id="quick-place"
+                      type="text"
+                      value={quickPlace}
+                      onChange={(e) => {
+                        setQuickPlace(e.target.value);
+                        if (quickError) setQuickError(null);
+                      }}
+                      placeholder={qc.placePlaceholder}
+                      className="roots-input w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
+                    />
                   </div>
-                  <div className="text-xs font-semibold text-[#172B4D]">
-                    Alex Sokolov
+                  <div>
+                    <label
+                      htmlFor="quick-year"
+                      className="mb-1 block text-xs font-semibold text-slate-600"
+                    >
+                      {qc.yearLabel}
+                    </label>
+                    <input
+                      id="quick-year"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={quickYear}
+                      onChange={(e) =>
+                        setQuickYear(
+                          e.target.value.replace(/[^\d]/g, "").slice(0, 4)
+                        )
+                      }
+                      placeholder={qc.yearPlaceholder}
+                      className="roots-input w-full rounded-xl border border-stone-300 bg-white px-2.5 py-2.5 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
+                    />
                   </div>
                 </div>
 
-                <div
-                  aria-hidden="true"
-                  className="h-4 w-px bg-stone-300"
-                />
-
-                <div className="grid w-full grid-cols-2 gap-3 border-t border-stone-300 pt-3">
-                  <div className="rounded-xl border border-stone-200 bg-[#F8F7F4] px-2.5 py-2 text-center">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      {t.hero.preview.mother}
-                    </div>
-                    <div className="truncate text-xs font-semibold text-[#172B4D]">
-                      Maria Kowalska
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-stone-200 bg-[#F8F7F4] px-2.5 py-2 text-center">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      {t.hero.preview.father}
-                    </div>
-                    <div className="truncate text-xs font-semibold text-[#172B4D]">
-                      Anna Berzina
-                    </div>
-                  </div>
+                {/* Quick popular city chips */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {qc.popularCities.map((city) => (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => {
+                        setQuickPlace(city);
+                        if (quickError) setQuickError(null);
+                      }}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                        quickPlace.toLowerCase() === city.toLowerCase()
+                          ? "border-[#172B4D] bg-[#172B4D] text-white"
+                          : "border-stone-200 bg-[#F8F7F4] text-slate-600 hover:border-[#B8873B] hover:text-[#172B4D]"
+                      }`}
+                    >
+                      {city}
+                    </button>
+                  ))}
                 </div>
+
+                {quickError && (
+                  <p role="alert" className="text-xs font-medium text-rose-700">
+                    {quickError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68]"
+                >
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                  <span>{qc.submitBtn}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </form>
+
+              <div className="mt-3 text-center">
+                <Link
+                  href="/tree"
+                  onClick={() =>
+                    trackEvent("landing_cta_clicked", {
+                      placement: "quick_widget_full_tree",
+                      locale,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#8A6120] underline-offset-2 transition hover:text-[#172B4D] hover:underline"
+                >
+                  <span>{qc.fullTreeLink}</span>
+                </Link>
               </div>
 
-              {/* Passport & Residency Benefits Preview */}
-              <div className="mt-4 rounded-xl border border-[#2A6F4E]/25 bg-[#EEF7F2] p-3.5">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#2A6F4E]">
-                    {t.hero.preview.foundBadge}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
+              {/* Compact Passport & Residency Benefits Preview */}
+              <div className="mt-4 rounded-xl border border-[#2A6F4E]/25 bg-[#EEF7F2] p-3">
+                <div className="flex flex-wrap gap-1.5">
                   {t.hero.preview.benefitsList.map((b) => {
                     const meta = COUNTRY_META[b.country];
                     return (
-                      <div
+                      <span
                         key={b.country}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-stone-200/80 bg-white px-2.5 py-1.5 text-xs shadow-2xs"
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-200/80 bg-white px-2 py-1 text-[11px] font-semibold text-[#172B4D]"
                       >
-                        <span className="font-semibold text-[#172B4D]">
-                          {meta.flag} {meta.names[locale]}
-                        </span>
-                        <span className="truncate font-semibold text-[#2A6F4E]">
-                          {b.label}
-                        </span>
-                      </div>
+                        <span>{meta.flag}</span>
+                        <span>{b.label}</span>
+                      </span>
                     );
                   })}
-                </div>
-
-                <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-slate-600">
-                  <CheckCircle2
-                    className="h-3.5 w-3.5 shrink-0 text-[#2A6F4E]"
-                    aria-hidden="true"
-                  />
-                  <span>{t.hero.preview.outcomeNote}</span>
                 </div>
               </div>
             </div>
@@ -224,6 +343,12 @@ export function LandingPageView() {
           <div className="text-center">
             <Link
               href="/tree"
+              onClick={() =>
+                trackEvent("landing_cta_clicked", {
+                  placement: "countries",
+                  locale,
+                })
+              }
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#172B4D]/25 bg-white px-5 py-3 text-sm font-bold text-[#172B4D] shadow-xs transition hover:border-[#172B4D] hover:bg-[#172B4D] hover:text-white"
             >
               <span>{t.countries.cta}</span>
@@ -490,6 +615,12 @@ export function LandingPageView() {
           <div className="mt-6">
             <Link
               href="/tree"
+              onClick={() =>
+                trackEvent("landing_cta_clicked", {
+                  placement: "final",
+                  locale,
+                })
+              }
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#D4A754] px-7 py-4 text-sm font-bold text-[#10203B] shadow-md transition hover:bg-[#DFB76B] sm:text-base"
             >
               <span>{t.finalCta.button}</span>
@@ -507,6 +638,12 @@ export function LandingPageView() {
       <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-[#F8F7F4]/95 pt-2.5 backdrop-blur-md md:hidden">
         <Link
           href="/tree"
+          onClick={() =>
+            trackEvent("landing_cta_clicked", {
+              placement: "sticky_mobile",
+              locale,
+            })
+          }
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#1E3A68]"
         >
           <span>{t.finalCta.stickyMobileCta}</span>
