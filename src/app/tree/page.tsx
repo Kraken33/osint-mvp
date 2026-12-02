@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
@@ -15,7 +16,12 @@ import type {
   LavaCurrency,
   LavaPaymentMethod,
 } from "@/lib/payments/lavaClient";
-import { startLavaCheckout } from "@/lib/payments/startCheckout";
+import {
+  clearPendingCheckout,
+  readPendingCheckout,
+  saveLastReportId,
+  startLavaCheckout,
+} from "@/lib/payments/startCheckout";
 import {
   addParentsToTree,
   createInitialTree,
@@ -44,6 +50,7 @@ const IDLE_JOB: DeepResearchJobState = {
 const TREE_STORAGE_KEY = "roots_radar_tree_v1";
 
 export default function TreeToolPage() {
+  const router = useRouter();
   const { locale } = useLocale();
   const [phase, setPhase] = useState<FunnelPhase>("tree");
   const [tree, setTree] = useState<FamilyTreeState>(() => createInitialTree());
@@ -143,7 +150,8 @@ export default function TreeToolPage() {
           durationMs: Date.now() - startedAt,
         });
 
-        // Persist scanId in URL so F5 restores the saved Supabase report
+        // Persist scanId in URL & localStorage so F5 or returning from payment restores the report
+        saveLastReportId(data.scanId);
         window.history.replaceState(
           null,
           "",
@@ -289,6 +297,66 @@ export default function TreeToolPage() {
       window.clearInterval(intervalId);
     };
   }, [shouldPollDeepJob, scanData?.scanId]);
+
+  // Auto-verify any pending Lava.top payment when returning to /tree via browser Back (Apple Pay / SBP)
+  useEffect(() => {
+    let checking = false;
+
+    const checkPendingPayment = async () => {
+      if (checking) return;
+      const pending = readPendingCheckout(scanData?.scanId);
+      if (!pending) return;
+
+      checking = true;
+      try {
+        const res = await fetch("/api/checkout/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scanId: pending.scanId,
+            contractId: pending.contractId,
+            expectedTier: pending.targetTier,
+          }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          paid?: boolean;
+          tier?: ReportTier;
+        };
+        if (data.paid) {
+          clearPendingCheckout(pending.scanId);
+          setShowUnlockDialog(false);
+          setIsUnlocking(false);
+          trackEvent("upgrade_confirmed", {
+            locale,
+            scanId: pending.scanId,
+            targetTier: data.tier ?? pending.targetTier,
+            chargedEur: pending.amountEur,
+            provider: "lava_back_recovery",
+          });
+          router.push(`/report/${encodeURIComponent(pending.scanId)}`);
+        }
+      } catch {
+        // Ignore transient network errors
+      } finally {
+        checking = false;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void checkPendingPayment();
+      }
+    };
+
+    void checkPendingPayment();
+    window.addEventListener("pageshow", checkPendingPayment);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pageshow", checkPendingPayment);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [scanData?.scanId, locale, router]);
 
   useEffect(() => {
     trackEvent("tree_viewed", { locale });

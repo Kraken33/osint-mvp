@@ -16,7 +16,9 @@ import type {
   LavaPaymentMethod,
 } from "@/lib/payments/lavaClient";
 import {
-  PENDING_CONTRACT_STORAGE_PREFIX,
+  clearPendingCheckout,
+  readPendingCheckout,
+  saveLastReportId,
   startLavaCheckout,
 } from "@/lib/payments/startCheckout";
 import type {
@@ -94,6 +96,7 @@ function SavedReportContent() {
         }
         const data = (await res.json()) as TreeScanApiResponse;
         if (cancelled) return;
+        saveLastReportId(data.scanId);
         setScanData(data);
         setTier(data.tier);
         setUnlocked(data.unlocked);
@@ -120,95 +123,101 @@ function SavedReportContent() {
     };
   }, [scanId]);
 
-  // Actively verify payment when returning from Lava.top (?paid=1)
+  // Actively verify payment when returning from Lava.top (?paid=1) OR via browser Back (Apple Pay / SBP)
   useEffect(() => {
-    if (!scanId || !paidParam) return;
+    if (!scanId) return;
     let cancelled = false;
+    let inFlight = false;
 
-    const verifyPayment = async () => {
-      let contractId: string | undefined;
-      let storedAmountEur: number | undefined;
+    const verifyPayment = async (isExplicitPaidReturn: boolean) => {
+      if (inFlight || cancelled) return;
+      const pending = readPendingCheckout(scanId);
+      if (!isExplicitPaidReturn && !pending) return;
+
+      inFlight = true;
+      const contractId = pending?.contractId;
+      const storedAmountEur = pending?.amountEur;
+      const targetExpectedTier = expectedTierParam ?? pending?.targetTier;
+      const maxAttempts = isExplicitPaidReturn ? 8 : 3;
+
       try {
-        const raw = window.sessionStorage.getItem(
-          `${PENDING_CONTRACT_STORAGE_PREFIX}${scanId}`
-        );
-        if (raw) {
-          const parsed = JSON.parse(raw) as {
-            contractId?: string;
-            amountEur?: number;
-          };
-          contractId = parsed.contractId;
-          storedAmountEur = parsed.amountEur;
-        }
-      } catch {
-        // Ignore sessionStorage errors
-      }
-
-      for (let attempt = 0; attempt < 8 && !cancelled; attempt += 1) {
-        try {
-          const res = await fetch("/api/checkout/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              scanId,
-              contractId,
-              expectedTier: expectedTierParam,
-            }),
-          });
-          if (res.ok) {
-            const data = (await res.json()) as {
-              paid?: boolean;
-              tier?: ReportTier;
-              deepJob?: DeepResearchJobState;
-              fullReport?: TreeScanFullReport;
-              deepArchiveAddon?: DeepArchiveAddon | null;
-              fullDossierAddon?: FullDossierAddon | null;
-            };
-            if (data.paid && !cancelled) {
-              if (data.tier) setTier(data.tier);
-              if (data.fullReport) setFullReport(data.fullReport);
-              if (data.deepJob) setDeepJob(data.deepJob);
-              if (data.deepArchiveAddon) {
-                setDeepArchiveAddon(data.deepArchiveAddon);
-              }
-              if (data.fullDossierAddon) {
-                setFullDossierAddon(data.fullDossierAddon);
-              }
-              setUnlocked(true);
-              setPaymentBanner("confirmed");
-              try {
-                window.sessionStorage.removeItem(
-                  `${PENDING_CONTRACT_STORAGE_PREFIX}${scanId}`
-                );
-              } catch {
-                // Ignore
-              }
-              trackEvent("upgrade_confirmed", {
-                locale,
+        for (let attempt = 0; attempt < maxAttempts && !cancelled; attempt += 1) {
+          try {
+            const res = await fetch("/api/checkout/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
                 scanId,
-                targetTier: data.tier ?? expectedTierParam,
-                chargedEur: storedAmountEur,
-                provider: "lava",
-              });
-              window.history.replaceState(
-                null,
-                "",
-                `/report/${encodeURIComponent(scanId)}`
-              );
-              return;
+                contractId,
+                expectedTier: targetExpectedTier,
+              }),
+            });
+            if (res.ok) {
+              const data = (await res.json()) as {
+                paid?: boolean;
+                tier?: ReportTier;
+                deepJob?: DeepResearchJobState;
+                fullReport?: TreeScanFullReport;
+                deepArchiveAddon?: DeepArchiveAddon | null;
+                fullDossierAddon?: FullDossierAddon | null;
+              };
+              if (data.paid && !cancelled) {
+                if (data.tier) setTier(data.tier);
+                if (data.fullReport) setFullReport(data.fullReport);
+                if (data.deepJob) setDeepJob(data.deepJob);
+                if (data.deepArchiveAddon) {
+                  setDeepArchiveAddon(data.deepArchiveAddon);
+                }
+                if (data.fullDossierAddon) {
+                  setFullDossierAddon(data.fullDossierAddon);
+                }
+                setUnlocked(true);
+                setShowUnlockDialog(false);
+                setIsUnlocking(false);
+                setPaymentBanner("confirmed");
+                clearPendingCheckout(scanId);
+                trackEvent("upgrade_confirmed", {
+                  locale,
+                  scanId,
+                  targetTier: data.tier ?? targetExpectedTier,
+                  chargedEur: storedAmountEur,
+                  provider: isExplicitPaidReturn ? "lava" : "lava_back_recovery",
+                });
+                if (isExplicitPaidReturn) {
+                  window.history.replaceState(
+                    null,
+                    "",
+                    `/report/${encodeURIComponent(scanId)}`
+                  );
+                }
+                return;
+              }
             }
+          } catch {
+            // Retry briefly
           }
-        } catch {
-          // Retry briefly
-        }
 
-        await new Promise((resolve) => window.setTimeout(resolve, 2500));
+          if (attempt + 1 < maxAttempts) {
+            await new Promise((resolve) => window.setTimeout(resolve, 2500));
+          }
+        }
+      } finally {
+        inFlight = false;
       }
     };
 
-    void verifyPayment();
+    const onReturn = () => {
+      if (document.visibilityState === "hidden") return;
+      void verifyPayment(false);
+    };
+
+    void verifyPayment(paidParam);
+    window.addEventListener("pageshow", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
     return () => {
       cancelled = true;
+      window.removeEventListener("pageshow", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
     };
   }, [scanId, paidParam, expectedTierParam, locale]);
 
