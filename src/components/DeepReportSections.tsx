@@ -108,25 +108,59 @@ export function DeepReportSections({
   useEffect(() => {
     if (!nextUpgradeTier) return;
     const targetEl = ctaAnchorRef.current;
-    if (!targetEl || typeof IntersectionObserver === "undefined") return;
+    if (!targetEl) return;
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        const isVisible = entry.isIntersecting;
-        const reachedOrPassed =
-          isVisible || entry.boundingClientRect.top < window.innerHeight;
-        setFloatingState((prev) => ({
+    let rafId: number | null = null;
+
+    const evaluatePosition = () => {
+      const rect = targetEl.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const isVisible = rect.bottom > 0 && rect.top < vh;
+      const reachedOrPassed = rect.top <= vh;
+      setFloatingState((prev) => {
+        const nextReached =
+          (prev.tier === tier && prev.reached) || reachedOrPassed;
+        if (
+          prev.tier === tier &&
+          prev.reached === nextReached &&
+          prev.inlineVisible === isVisible
+        ) {
+          return prev;
+        }
+        return {
           tier,
-          reached: (prev.tier === tier && prev.reached) || reachedOrPassed,
+          reached: nextReached,
           inlineVisible: isVisible,
-        }));
-      },
-      { threshold: 0.1 }
-    );
+        };
+      });
+    };
 
-    observer.observe(targetEl);
-    return () => observer.disconnect();
+    const scheduleEval = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        evaluatePosition();
+      });
+    };
+
+    let observer: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(scheduleEval, { threshold: [0, 0.1] });
+      observer.observe(targetEl);
+    }
+
+    window.addEventListener("scroll", scheduleEval, { passive: true });
+    window.addEventListener("resize", scheduleEval, { passive: true });
+    scheduleEval();
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("scroll", scheduleEval);
+      window.removeEventListener("resize", scheduleEval);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
   }, [nextUpgradeTier, tier]);
 
   const showFloatingUpgrade =
