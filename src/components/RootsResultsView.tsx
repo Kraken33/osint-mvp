@@ -24,6 +24,7 @@ import { DeepReportSections } from "@/components/DeepReportSections";
 import { trackEvent } from "@/lib/analytics/track";
 import { COUNTRY_META } from "@/lib/i18n/translations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
+import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
 import type {
   DeepArchiveAddon,
   DeepResearchJobState,
@@ -490,24 +491,30 @@ export function RootsResultsView({
                           </div>
                         )}
 
-                        <a
-                          href={lead.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() =>
-                            trackEvent("free_source_clicked", {
-                              locale,
-                              scanId,
-                              tier,
-                              country: lead.country,
-                              sourceName: lead.sourceName,
-                            })
-                          }
-                          className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#172B4D]/20 bg-[#F8F7F4] px-3 py-2 text-xs font-semibold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-[#172B4D] hover:text-white"
-                        >
-                          <span>{t.openSourceBtn}</span>
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        </a>
+                        {(() => {
+                          const safeHref = sanitizeExternalUrl(lead.sourceUrl);
+                          if (!safeHref) return null;
+                          return (
+                            <a
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() =>
+                                trackEvent("free_source_clicked", {
+                                  locale,
+                                  scanId,
+                                  tier,
+                                  country: lead.country,
+                                  sourceName: lead.sourceName,
+                                })
+                              }
+                              className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#172B4D]/20 bg-[#F8F7F4] px-3 py-2 text-xs font-semibold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-[#172B4D] hover:text-white"
+                            >
+                              <span>{t.openSourceBtn}</span>
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </a>
+                          );
+                        })()}
                       </div>
                     </article>
                   );
@@ -653,15 +660,21 @@ export function RootsResultsView({
                         )}
                       </div>
 
-                      <a
-                        href={guide.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B4D] underline-offset-2 hover:underline"
-                      >
-                        <span>{t.openSourceBtn}</span>
-                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      </a>
+                      {(() => {
+                        const safeHref = sanitizeExternalUrl(guide.url);
+                        if (!safeHref) return null;
+                        return (
+                          <a
+                            href={safeHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B4D] underline-offset-2 hover:underline"
+                          >
+                            <span>{t.openSourceBtn}</span>
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        );
+                      })()}
                     </div>
                   );
                 })}
@@ -718,40 +731,44 @@ export function RootsResultsView({
               </div>
 
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {fullReport.deepLinks.map((link) => (
-                  <a
-                    key={link.id}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() =>
-                      trackEvent("deep_link_clicked", {
-                        locale,
-                        scanId,
-                        portal: link.portal,
-                      })
-                    }
-                    className="group flex flex-col justify-between rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5 transition hover:border-[#172B4D] hover:bg-white"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#172B4D]">
-                          {link.portal}
-                        </span>
-                        <ExternalLink
-                          className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-[#172B4D]"
-                          aria-hidden="true"
-                        />
+                {fullReport.deepLinks.map((link) => {
+                  const safeHref = sanitizeExternalUrl(link.url);
+                  if (!safeHref) return null;
+                  return (
+                    <a
+                      key={link.id}
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() =>
+                        trackEvent("deep_link_clicked", {
+                          locale,
+                          scanId,
+                          portal: link.portal,
+                        })
+                      }
+                      className="group flex flex-col justify-between rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5 transition hover:border-[#172B4D] hover:bg-white"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#172B4D]">
+                            {link.portal}
+                          </span>
+                          <ExternalLink
+                            className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-[#172B4D]"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+                          {link.description[locale]}
+                        </p>
                       </div>
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
-                        {link.description[locale]}
-                      </p>
-                    </div>
-                    <div className="mt-2.5 truncate rounded bg-white px-2 py-1 font-mono text-[11px] text-[#7A541C]">
-                      {link.queryUsed}
-                    </div>
-                  </a>
-                ))}
+                      <div className="mt-2.5 truncate rounded bg-white px-2 py-1 font-mono text-[11px] text-[#7A541C]">
+                        {link.queryUsed}
+                      </div>
+                    </a>
+                  );
+                })}
               </div>
             </div>
           ) : (

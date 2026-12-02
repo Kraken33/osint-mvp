@@ -1,23 +1,48 @@
 import { NextResponse } from "next/server";
-import { getTreeScan } from "@/lib/store/treeScanStore";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { isValidUuid } from "@/lib/security/urlSafety";
+import {
+  getTreeScan,
+  sanitizeDeepJobForClient,
+} from "@/lib/store/treeScanStore";
 import type { TreeScanApiResponse } from "@/lib/tree/treeTypes";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
+
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ scanId: string }> }
 ) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit("tree_scan_get", ip, 60, 5 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests. Please try again shortly." },
+      {
+        status: 429,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "Retry-After": String(rl.retryAfterSec),
+        },
+      }
+    );
+  }
+
   const { scanId } = await context.params;
   const cleanId = scanId?.trim() ?? "";
 
-  if (!cleanId) {
-    return NextResponse.json({ error: "scanId is required." }, { status: 400 });
+  if (!isValidUuid(cleanId)) {
+    return NextResponse.json(
+      { error: "A valid scanId is required." },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   }
 
   const entry = await getTreeScan(cleanId, { fresh: true });
   if (!entry) {
     return NextResponse.json(
       { error: "Saved report not found." },
-      { status: 404 }
+      { status: 404, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -29,7 +54,7 @@ export async function GET(
     tier: entry.tier === "locked" ? "basic" : entry.tier,
     unlocked: true,
     teaser: entry.teaser,
-    deepJob: entry.deepJob,
+    deepJob: sanitizeDeepJobForClient(entry.deepJob),
     fullReport: {
       ...entry.fullReport,
       leads: hasPaidDeepTier
@@ -46,5 +71,5 @@ export async function GET(
       : {}),
   };
 
-  return NextResponse.json(response);
+  return NextResponse.json(response, { headers: NO_STORE_HEADERS });
 }

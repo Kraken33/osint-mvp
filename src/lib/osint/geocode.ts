@@ -1,3 +1,4 @@
+import { setBoundedMapEntry } from "@/lib/security/requestValidation";
 import type { GeocodeResult } from "@/lib/types";
 
 const LOCAL_CITIES: Record<
@@ -124,7 +125,12 @@ export async function geocodeBirthplace(
     }>;
 
     if (!Array.isArray(data) || data.length === 0) {
-      geoCache.set(key, { value: null, expiresAt: Date.now() + 1000 * 60 * 30 });
+      setBoundedMapEntry(
+        geoCache,
+        key,
+        { value: null, expiresAt: Date.now() + 1000 * 60 * 30 },
+        400
+      );
       return null;
     }
 
@@ -137,7 +143,12 @@ export async function geocodeBirthplace(
       source: "nominatim",
     };
 
-    geoCache.set(key, { value: parsed, expiresAt: Date.now() + 1000 * 60 * 60 });
+    setBoundedMapEntry(
+      geoCache,
+      key,
+      { value: parsed, expiresAt: Date.now() + 1000 * 60 * 60 },
+      400
+    );
     return parsed;
   } catch {
     return null;

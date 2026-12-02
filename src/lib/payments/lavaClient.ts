@@ -1,4 +1,8 @@
 import crypto from "crypto";
+import {
+  isValidContractId,
+  sanitizeExternalUrl,
+} from "@/lib/security/urlSafety";
 import type { Locale } from "@/lib/types";
 import type { PaidReportTier, ReportTier } from "@/lib/tree/treeTypes";
 
@@ -66,7 +70,7 @@ export async function createLavaInvoice(
 ): Promise<LavaCreateInvoiceResult> {
   const apiKey = process.env.LAVA_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error("LAVA_API_KEY is not configured.");
+    throw new Error("Payment provider credentials are not configured.");
   }
 
   const payload = {
@@ -108,16 +112,17 @@ export async function createLavaInvoice(
   }
 
   const contractId =
-    (typeof data.id === "string" && data.id) ||
-    (typeof data.contractId === "string" && data.contractId) ||
+    (typeof data.id === "string" && data.id.trim()) ||
+    (typeof data.contractId === "string" && data.contractId.trim()) ||
     "";
-  const paymentUrl =
+  const rawPaymentUrl =
     (typeof data.paymentUrl === "string" && data.paymentUrl) ||
     (typeof data.url === "string" && data.url) ||
     "";
+  const paymentUrl = sanitizeExternalUrl(rawPaymentUrl, { requireHttps: true });
 
-  if (!contractId || !paymentUrl) {
-    throw new Error("Lava.top did not return a valid contractId/paymentUrl.");
+  if (!isValidContractId(contractId) || !paymentUrl) {
+    throw new Error("Payment provider returned an invalid checkout session.");
   }
 
   return {
@@ -143,7 +148,7 @@ export async function getLavaInvoiceStatus(
   contractId: string
 ): Promise<LavaInvoiceStatusResult | null> {
   const apiKey = process.env.LAVA_API_KEY?.trim();
-  if (!apiKey || !contractId.trim()) return null;
+  if (!apiKey || !isValidContractId(contractId)) return null;
 
   const endpoints = [
     `${LAVA_GATE_BASE}/api/v2/invoices/${encodeURIComponent(contractId)}`,

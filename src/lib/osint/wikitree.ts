@@ -1,4 +1,5 @@
 import { analyzeSurnames } from "@/lib/onomastics/surnameSignals";
+import { setBoundedMapEntry } from "@/lib/security/requestValidation";
 import { generateSurnameVariants } from "@/lib/translit/variants";
 import type {
   CandidateProfile,
@@ -99,10 +100,15 @@ export async function searchWikiTree(
   }
 
   const records = Array.from(uniqueMap.values()).slice(0, 6);
-  wikiTreeCache.set(cacheKey, {
-    value: records,
-    expiresAt: Date.now() + 1000 * 60 * 30,
-  });
+  setBoundedMapEntry(
+    wikiTreeCache,
+    cacheKey,
+    {
+      value: records,
+      expiresAt: Date.now() + 1000 * 60 * 30,
+    },
+    400
+  );
 
   return records;
 }
@@ -172,9 +178,14 @@ export async function searchWikiTreeCandidates(
   }
 
   const trimmed = candidates.slice(0, 6);
-  wikiTreeCandidateCache.set(cacheKey, {
-    value: trimmed,
-    expiresAt: Date.now() + 1000 * 60 * 30,
-  });
+  setBoundedMapEntry(
+    wikiTreeCandidateCache,
+    cacheKey,
+    {
+      value: trimmed,
+      expiresAt: Date.now() + 1000 * 60 * 30,
+    },
+    400
+  );
   return trimmed;
 }

@@ -5,8 +5,12 @@ import {
   verifyLavaWebhookApiKey,
 } from "@/lib/payments/lavaClient";
 import { markPaymentSessionStatus } from "@/lib/payments/lavaOrders";
+import { readJsonBodyWithLimit } from "@/lib/security/requestValidation";
+import { isValidContractId } from "@/lib/security/urlSafety";
 
 export const maxDuration = 60;
+
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 export async function POST(req: Request) {
   try {
@@ -15,13 +19,24 @@ export async function POST(req: Request) {
 
     if (!verifyLavaWebhookApiKey(receivedKey)) {
       console.warn("Lava webhook rejected: invalid X-Api-Key");
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
     }
 
-    const payload = (await req.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
+    const parsedBody = await readJsonBodyWithLimit<Record<string, unknown>>(
+      req,
+      64 * 1024
+    );
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const payload = parsedBody.data;
 
     const eventType = String(
       payload.eventType || payload.event || payload.type || ""
@@ -31,7 +46,6 @@ export async function POST(req: Request) {
 
     const contractId = String(
       payload.contractId ||
-        payload.parentContractId ||
         payload.invoiceId ||
         payload.id ||
         ""
@@ -39,17 +53,31 @@ export async function POST(req: Request) {
 
     const rawStatus = String(payload.status || "").trim().toLowerCase();
 
-    if (!contractId) {
+    if (!isValidContractId(contractId)) {
       return NextResponse.json(
-        { ok: true, ignored: "missing_contract_id" },
-        { status: 200 }
+        { ok: true, ignored: "invalid_contract_id" },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    // Evaluate failure/cancellation events BEFORE success checks so conflicting payloads never unlock
+    if (
+      eventType === "payment.failed" ||
+      rawStatus === "failed" ||
+      rawStatus === "cancelled" ||
+      rawStatus === "canceled" ||
+      rawStatus === "expired"
+    ) {
+      await markPaymentSessionStatus(contractId, "failed");
+      return NextResponse.json(
+        { ok: true, status: "failed" },
+        { status: 200, headers: NO_STORE_HEADERS }
       );
     }
 
     if (
       eventType === "payment.success" ||
-      eventType === "subscription.recurring.payment.success" ||
-      isLavaStatusPaid(rawStatus)
+      (!eventType && isLavaStatusPaid(rawStatus))
     ) {
       const result = await fulfillPaidLavaOrder(contractId);
       console.log("Lava webhook payment.success processed:", {
@@ -60,29 +88,19 @@ export async function POST(req: Request) {
       });
       return NextResponse.json(
         { ok: true, fulfilled: result.fulfilled },
-        { status: 200 }
+        { status: 200, headers: NO_STORE_HEADERS }
       );
     }
 
-    if (
-      eventType === "payment.failed" ||
-      rawStatus === "failed" ||
-      rawStatus === "cancelled" ||
-      rawStatus === "expired"
-    ) {
-      await markPaymentSessionStatus(contractId, "failed");
-      return NextResponse.json({ ok: true, status: "failed" }, { status: 200 });
-    }
-
     return NextResponse.json(
-      { ok: true, ignored: eventType || rawStatus || "unknown_event" },
-      { status: 200 }
+      { ok: true, ignored: "unhandled_event" },
+      { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
     console.error("POST /api/webhooks/lava error:", err);
     return NextResponse.json(
       { error: "Webhook processing error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

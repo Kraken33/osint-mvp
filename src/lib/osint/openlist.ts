@@ -1,4 +1,5 @@
 import { analyzeSurnames } from "@/lib/onomastics/surnameSignals";
+import { setBoundedMapEntry } from "@/lib/security/requestValidation";
 import { generateSurnameVariants } from "@/lib/translit/variants";
 import type {
   CandidateProfile,
@@ -372,10 +373,15 @@ export async function searchOpenList(
     records,
   };
 
-  openListCache.set(cacheKey, {
-    value: summary,
-    expiresAt: Date.now() + 1000 * 60 * 30,
-  });
+  setBoundedMapEntry(
+    openListCache,
+    cacheKey,
+    {
+      value: summary,
+      expiresAt: Date.now() + 1000 * 60 * 30,
+    },
+    400
+  );
 
   return summary;
 }
@@ -456,10 +462,15 @@ export async function searchOpenListCandidates(
   }
 
   const trimmed = candidates.slice(0, 10);
-  openListCandidateCache.set(cacheKey, {
-    value: trimmed,
-    expiresAt: Date.now() + 1000 * 60 * 30,
-  });
+  setBoundedMapEntry(
+    openListCandidateCache,
+    cacheKey,
+    {
+      value: trimmed,
+      expiresAt: Date.now() + 1000 * 60 * 30,
+    },
+    400
+  );
 
   return trimmed;
 }

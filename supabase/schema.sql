@@ -56,13 +56,17 @@ language sql
 security definer
 set search_path = private
 as $$
-  select exists (
-    select 1
-    from private.app_secrets
-    where id = 'server_rpc'
-      and secret = p_secret
-  );
+  select p_secret is not null
+    and length(p_secret) >= 16
+    and exists (
+      select 1
+      from private.app_secrets
+      where id = 'server_rpc'
+        and secret = p_secret
+    );
 $$;
+
+revoke all on function private.verify_rpc_secret(text) from public;
 
 create or replace function public.rpc_save_tree_scan(
   p_secret text,
@@ -179,11 +183,6 @@ begin
     updated_at = now()
   where scan_id = p_scan_id
   returning * into v_updated;
-
-  if v_rank_new > v_rank_cur then
-    insert into public.research_orders (scan_id, from_tier, to_tier, amount_eur, email, mode)
-    values (p_scan_id, v_current.tier, v_final_tier, greatest(0, p_amount_eur), nullif(trim(p_email), ''), 'demo');
-  end if;
 
   return next v_updated;
 end;
@@ -375,6 +374,13 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
 
+  -- Opportunistic PII cleanup: wipe uploaded certificates from abandoned pending checkouts (>24h)
+  update public.payment_sessions
+  set user_context = null
+  where status = 'pending'
+    and user_context is not null
+    and created_at < now() - interval '24 hours';
+
   insert into public.payment_sessions (
     contract_id, scan_id, from_tier, target_tier,
     amount_eur, currency, email, status, user_context
@@ -385,7 +391,7 @@ begin
     trim(p_email), 'pending', p_user_context
   )
   on conflict (contract_id) do update set
-    status = excluded.status
+    status = public.payment_sessions.status
   returning * into v_row;
 
   return v_row;
@@ -428,12 +434,17 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
 
+  if p_status not in ('paid', 'failed') then
+    raise exception 'invalid_status' using errcode = '22023';
+  end if;
+
   update public.payment_sessions
   set
     status = p_status,
     paid_at = case when p_status = 'paid' then coalesce(paid_at, now()) else paid_at end,
-    user_context = case when p_status = 'paid' then null else user_context end
+    user_context = null
   where contract_id = p_contract_id
+    and status = 'pending'
   returning * into v_row;
 
   if not found then
@@ -449,10 +460,24 @@ begin
 end;
 $$;
 
+revoke all on function public.rpc_save_tree_scan(text, uuid, text, text, boolean, jsonb, jsonb, jsonb, jsonb) from public;
+revoke all on function public.rpc_get_tree_scan(text, uuid) from public;
+revoke all on function public.rpc_upgrade_tree_scan(text, uuid, text, integer, text) from public;
+revoke all on function public.rpc_update_deep_job(text, uuid, jsonb) from public;
+revoke all on function public.rpc_attach_deep_archive(text, uuid, jsonb) from public;
+revoke all on function public.rpc_attach_full_dossier(text, uuid, jsonb) from public;
+revoke all on function public.rpc_track_event(text, text, text, text, text, text, text, text, text, uuid, jsonb) from public;
 revoke all on function public.rpc_create_payment_session(text, text, uuid, text, text, integer, text, text, jsonb) from public;
 revoke all on function public.rpc_get_payment_session(text, text) from public;
 revoke all on function public.rpc_mark_payment_session_status(text, text, text) from public;
 
-grant execute on function public.rpc_create_payment_session(text, text, uuid, text, text, integer, text, text, jsonb) to anon, authenticated;
-grant execute on function public.rpc_get_payment_session(text, text) to anon, authenticated;
-grant execute on function public.rpc_mark_payment_session_status(text, text, text) to anon, authenticated;
+grant execute on function public.rpc_save_tree_scan(text, uuid, text, text, boolean, jsonb, jsonb, jsonb, jsonb) to anon, authenticated, service_role;
+grant execute on function public.rpc_get_tree_scan(text, uuid) to anon, authenticated, service_role;
+grant execute on function public.rpc_upgrade_tree_scan(text, uuid, text, integer, text) to anon, authenticated, service_role;
+grant execute on function public.rpc_update_deep_job(text, uuid, jsonb) to anon, authenticated, service_role;
+grant execute on function public.rpc_attach_deep_archive(text, uuid, jsonb) to anon, authenticated, service_role;
+grant execute on function public.rpc_attach_full_dossier(text, uuid, jsonb) to anon, authenticated, service_role;
+grant execute on function public.rpc_track_event(text, text, text, text, text, text, text, text, text, uuid, jsonb) to anon, authenticated, service_role;
+grant execute on function public.rpc_create_payment_session(text, text, uuid, text, text, integer, text, text, jsonb) to anon, authenticated, service_role;
+grant execute on function public.rpc_get_payment_session(text, text) to anon, authenticated, service_role;
+grant execute on function public.rpc_mark_payment_session_status(text, text, text) to anon, authenticated, service_role;

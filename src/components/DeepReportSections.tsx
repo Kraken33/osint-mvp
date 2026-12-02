@@ -25,6 +25,7 @@ import {
 import { trackEvent } from "@/lib/analytics/track";
 import { COUNTRY_META } from "@/lib/i18n/translations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
+import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
 import type {
   DeepArchiveAddon,
   DeepResearchJobState,
@@ -344,17 +345,21 @@ export function DeepReportSections({
                     <p className="mt-1 text-xs leading-relaxed text-slate-600">
                       {th.recordsStatus}
                     </p>
-                    {th.citationUrl && (
-                      <a
-                        href={th.citationUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#172B4D] hover:underline"
-                      >
-                        <span>{openSourceBtn}</span>
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    )}
+                    {(() => {
+                      const safeHref = sanitizeExternalUrl(th.citationUrl);
+                      if (!safeHref) return null;
+                      return (
+                        <a
+                          href={safeHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#172B4D] hover:underline"
+                        >
+                          <span>{openSourceBtn}</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>
@@ -403,20 +408,24 @@ export function DeepReportSections({
                           <strong>{dr.actionLabel}: </strong>
                           {df.actionItem}
                         </p>
-                        {df.sourceUrl && (
-                          <a
-                            href={df.sourceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#172B4D] hover:underline"
-                          >
-                            <span>{openSourceBtn}</span>
-                            <ExternalLink
-                              className="h-3 w-3"
-                              aria-hidden="true"
-                            />
-                          </a>
-                        )}
+                        {(() => {
+                          const safeHref = sanitizeExternalUrl(df.sourceUrl);
+                          if (!safeHref) return null;
+                          return (
+                            <a
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#172B4D] hover:underline"
+                            >
+                              <span>{openSourceBtn}</span>
+                              <ExternalLink
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                            </a>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -708,18 +717,22 @@ export function DeepReportSections({
                 {dr.citationsTitle}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
-                {fullDossierAddon.citations.map((c) => (
-                  <a
-                    key={c.url}
-                    href={c.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-medium text-[#172B4D] transition hover:border-[#172B4D]"
-                  >
-                    <span className="max-w-[220px] truncate">{c.title}</span>
-                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  </a>
-                ))}
+                {fullDossierAddon.citations.map((c) => {
+                  const safeHref = sanitizeExternalUrl(c.url);
+                  if (!safeHref) return null;
+                  return (
+                    <a
+                      key={safeHref}
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-medium text-[#172B4D] transition hover:border-[#172B4D]"
+                    >
+                      <span className="max-w-[220px] truncate">{c.title}</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    </a>
+                  );
+                })}
               </div>
             </div>
           )}

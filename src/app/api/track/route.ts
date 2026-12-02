@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { readJsonBodyWithLimit } from "@/lib/security/requestValidation";
+import { isValidUuid } from "@/lib/security/urlSafety";
 import { callSupabaseRpc } from "@/lib/store/supabaseClient";
 
 const ALLOWED_EVENTS = new Set([
@@ -19,6 +22,7 @@ const ALLOWED_EVENTS = new Set([
   "tier_switched",
   "attachments_section_opened",
   "attachment_added",
+  "checkout_redirected",
   "upgrade_confirmed",
   "archive_letter_copied",
   "dossier_print_clicked",
@@ -36,8 +40,7 @@ const FORBIDDEN_PII_KEYS = new Set([
   "dataBase64",
 ]);
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 function clip(val: unknown, maxLen: number): string | null {
   if (typeof val !== "string") return null;
@@ -84,12 +87,14 @@ function sanitizeProps(raw: unknown): Record<string, unknown> {
 
 export async function POST(req: Request) {
   try {
-    const rawText = await req.text();
-    if (!rawText || rawText.length > 8192) {
-      return NextResponse.json({ ok: true });
+    const ip = getClientIp(req);
+    const rl = checkRateLimit("track", ip, 120, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      // Analytics must stay silent on rate-limit drops without breaking UX
+      return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
     }
 
-    const body = JSON.parse(rawText) as {
+    const parsedBody = await readJsonBodyWithLimit<{
       sessionId?: unknown;
       eventName?: unknown;
       path?: unknown;
@@ -100,18 +105,23 @@ export async function POST(req: Request) {
       utmCampaign?: unknown;
       scanId?: unknown;
       props?: unknown;
-    };
+    }>(req, 8192);
 
+    if (!parsedBody.ok) {
+      return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
+    }
+
+    const body = parsedBody.data;
     const eventName =
       typeof body.eventName === "string" ? body.eventName.trim() : "";
     const sessionId = clip(body.sessionId, 64);
 
     if (!sessionId || !ALLOWED_EVENTS.has(eventName)) {
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
     }
 
     const rawScanId = clip(body.scanId, 64);
-    const scanId = rawScanId && UUID_REGEX.test(rawScanId) ? rawScanId : null;
+    const scanId = rawScanId && isValidUuid(rawScanId) ? rawScanId : null;
 
     await callSupabaseRpc<null>("rpc_track_event", {
       p_session_id: sessionId,
@@ -126,9 +136,9 @@ export async function POST(req: Request) {
       p_props: sanitizeProps(body.props),
     });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   } catch {
     // Analytics must never break client UX
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   }
 }

@@ -1,3 +1,4 @@
+import { setBoundedMapEntry } from "@/lib/security/requestValidation";
 import { callSupabaseRpc } from "@/lib/store/supabaseClient";
 import type {
   DeepArchiveAddon,
@@ -46,6 +47,15 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours in-process L1 cache
+const MAX_CACHED_SCANS = 200;
+
+export function sanitizeDeepJobForClient(
+  deepJob: DeepResearchJobState
+): DeepResearchJobState {
+  const { interactionId: _omit, ...safe } = deepJob;
+  void _omit;
+  return safe;
+}
 
 const globalForTreeStore = globalThis as unknown as {
   __rootsRadarTreeScanStore?: Map<string, StoredTreeScan>;
@@ -95,7 +105,7 @@ export async function saveTreeScan(entry: StoredTreeScan): Promise<void> {
       store.delete(key);
     }
   }
-  store.set(entry.scanId, entry);
+  setBoundedMapEntry(store, entry.scanId, entry, MAX_CACHED_SCANS);
 
   if (UUID_REGEX.test(entry.scanId)) {
     await callSupabaseRpc<DbTreeScanRow>("rpc_save_tree_scan", {
@@ -129,7 +139,7 @@ export async function getTreeScan(
     const first = Array.isArray(rows) ? rows[0] : undefined;
     if (first) {
       const hydrated = rowToStoredScan(first);
-      store.set(scanId, hydrated);
+      setBoundedMapEntry(store, scanId, hydrated, MAX_CACHED_SCANS);
       return hydrated;
     }
   }
@@ -153,7 +163,7 @@ export async function upgradeTreeScanTier(
   if (email && email.trim()) {
     entry.email = email.trim();
   }
-  getMap().set(scanId, entry);
+  setBoundedMapEntry(getMap(), scanId, entry, MAX_CACHED_SCANS);
 
   if (UUID_REGEX.test(scanId)) {
     const rows = await callSupabaseRpc<DbTreeScanRow[]>(
@@ -168,7 +178,7 @@ export async function upgradeTreeScanTier(
     const updatedRow = Array.isArray(rows) ? rows[0] : undefined;
     if (updatedRow) {
       const hydrated = rowToStoredScan(updatedRow);
-      getMap().set(scanId, hydrated);
+      setBoundedMapEntry(getMap(), scanId, hydrated, MAX_CACHED_SCANS);
       return hydrated;
     }
   }
@@ -186,7 +196,7 @@ export async function updateTreeScanDeepJob(
     ...entry.deepJob,
     ...patch,
   };
-  getMap().set(scanId, entry);
+  setBoundedMapEntry(getMap(), scanId, entry, MAX_CACHED_SCANS);
 
   if (UUID_REGEX.test(scanId)) {
     await callSupabaseRpc<null>("rpc_update_deep_job", {
@@ -205,7 +215,7 @@ export async function attachDeepArchiveAddon(
   const entry = await getTreeScan(scanId);
   if (!entry) return undefined;
   entry.deepArchiveAddon = addon;
-  getMap().set(scanId, entry);
+  setBoundedMapEntry(getMap(), scanId, entry, MAX_CACHED_SCANS);
 
   if (UUID_REGEX.test(scanId)) {
     await callSupabaseRpc<null>("rpc_attach_deep_archive", {
@@ -224,7 +234,7 @@ export async function attachFullDossierAddon(
   const entry = await getTreeScan(scanId);
   if (!entry) return undefined;
   entry.fullDossierAddon = addon;
-  getMap().set(scanId, entry);
+  setBoundedMapEntry(getMap(), scanId, entry, MAX_CACHED_SCANS);
 
   if (UUID_REGEX.test(scanId)) {
     await callSupabaseRpc<null>("rpc_attach_full_dossier", {

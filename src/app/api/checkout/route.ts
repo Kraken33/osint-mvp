@@ -6,27 +6,27 @@ import {
   type LavaCurrency,
 } from "@/lib/payments/lavaClient";
 import { savePaymentSession } from "@/lib/payments/lavaOrders";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import {
+  readJsonBodyWithLimit,
+  sanitizeAttachmentsStrict,
+  sanitizePromptText,
+} from "@/lib/security/requestValidation";
+import { isValidUuid } from "@/lib/security/urlSafety";
 import { getTreeScan } from "@/lib/store/treeScanStore";
 import {
   getUpgradeDeltaEur,
   TIER_MAX_FILES,
   type PaidReportTier,
-  type UserAttachmentPayload,
   type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 import type { Locale } from "@/lib/types";
 
 export const maxDuration = 30;
 
-const ALLOWED_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/pdf",
-]);
-
-const MAX_BASE64_LENGTH = 5_600_000; // ~4 MB binary file
+const MAX_CHECKOUT_BODY_BYTES = 18 * 1024 * 1024; // ~12 MB binary files in base64 + JSON overhead
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function parsePaidDeepTier(
   raw: unknown
@@ -45,102 +45,86 @@ function parseLocale(raw: unknown): Locale {
   return "en";
 }
 
-function sanitizeAttachments(
-  raw: unknown,
-  targetTier: PaidReportTier
-): UserAttachmentPayload[] {
-  const maxFiles = TIER_MAX_FILES[targetTier];
-  if (maxFiles <= 0 || !Array.isArray(raw)) return [];
-
-  const clean: UserAttachmentPayload[] = [];
-  for (const item of raw) {
-    if (clean.length >= maxFiles) break;
-    if (!item || typeof item !== "object") continue;
-    const obj = item as Partial<UserAttachmentPayload>;
-    const mimeType =
-      typeof obj.mimeType === "string"
-        ? obj.mimeType.trim().toLowerCase()
-        : "";
-    const dataBase64 =
-      typeof obj.dataBase64 === "string"
-        ? obj.dataBase64.replace(/^data:[^;]+;base64,/, "").trim()
-        : "";
-    const name =
-      typeof obj.name === "string" && obj.name.trim()
-        ? obj.name.trim().slice(0, 120)
-        : `document-${clean.length + 1}`;
-
-    if (!ALLOWED_MIME_TYPES.has(mimeType)) continue;
-    if (!dataBase64 || dataBase64.length > MAX_BASE64_LENGTH) continue;
-
-    clean.push({
-      name,
-      mimeType,
-      dataBase64,
-      sizeBytes: typeof obj.sizeBytes === "number" ? obj.sizeBytes : undefined,
-    });
-  }
-  return clean;
-}
-
-function resolvePublicOrigin(req: Request): string {
+function resolvePublicOrigin(): string {
   const envUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  const reqUrl = new URL(req.url);
-  // Lava.top v3 requires absolute HTTPS return URLs; use NEXT_PUBLIC_SITE_URL if local HTTP
-  if (reqUrl.protocol === "https:") {
-    return reqUrl.origin;
-  }
-  if (envUrl && envUrl.startsWith("https://")) {
-    return envUrl.replace(/\/+$/, "");
+  if (envUrl) {
+    try {
+      const parsed = new URL(envUrl);
+      if (parsed.protocol === "https:") {
+        return parsed.origin;
+      }
+    } catch {
+      // Fall back to canonical production origin
+    }
   }
   return "https://rootsradar.cc";
 }
 
 export async function POST(req: Request) {
   try {
-    if (!isLavaConfigured()) {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit("checkout", ip, 10, 10 * 60 * 1000);
+    if (!rl.allowed) {
       return NextResponse.json(
-        { error: "Payment gateway is not configured on the server." },
-        { status: 503 }
+        { error: "Too many checkout attempts. Please try again in a few minutes." },
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE_HEADERS,
+            "Retry-After": String(rl.retryAfterSec),
+          },
+        }
       );
     }
 
-    const body = (await req.json()) as {
-      scanId?: string;
-      targetTier?: string;
-      email?: string;
-      currency?: string;
-      locale?: string;
-      userNotes?: string;
-      attachments?: unknown;
-    };
+    if (!isLavaConfigured()) {
+      return NextResponse.json(
+        { error: "Payment gateway is temporarily unavailable." },
+        { status: 503, headers: NO_STORE_HEADERS }
+      );
+    }
 
+    const parsedBody = await readJsonBodyWithLimit<{
+      scanId?: unknown;
+      targetTier?: unknown;
+      email?: unknown;
+      currency?: unknown;
+      locale?: unknown;
+      userNotes?: unknown;
+      attachments?: unknown;
+    }>(req, MAX_CHECKOUT_BODY_BYTES);
+
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const body = parsedBody.data;
     const scanId = typeof body.scanId === "string" ? body.scanId.trim() : "";
     const targetTier = parsePaidDeepTier(body.targetTier);
     const email = typeof body.email === "string" ? body.email.trim() : "";
     const currency = parseCurrency(body.currency);
     const locale = parseLocale(body.locale);
-    const notes =
-      typeof body.userNotes === "string"
-        ? body.userNotes.trim().slice(0, 2500)
-        : "";
+    const notes = sanitizePromptText(body.userNotes, 2500, { multiline: true });
 
-    if (!scanId) {
+    if (!isValidUuid(scanId)) {
       return NextResponse.json(
-        { error: "scanId is required." },
-        { status: 400 }
+        { error: "A valid scanId is required." },
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
     if (!targetTier) {
       return NextResponse.json(
         { error: "targetTier must be deep_archive or full_dossier." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
-    if (!email || !EMAIL_REGEX.test(email)) {
+    if (!email || email.length > 254 || !EMAIL_REGEX.test(email)) {
       return NextResponse.json(
         { error: "A valid email address is required for checkout." },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -148,7 +132,7 @@ export async function POST(req: Request) {
     if (!scan) {
       return NextResponse.json(
         { error: "Research scan not found. Please run a new scan." },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -159,23 +143,26 @@ export async function POST(req: Request) {
           alreadyUnlocked: true,
           reportUrl: `/report/${encodeURIComponent(scanId)}`,
         },
-        { status: 200 }
+        { status: 200, headers: NO_STORE_HEADERS }
       );
     }
 
     const offerId = resolveLavaOfferId(scan.tier, targetTier);
     if (!offerId) {
       return NextResponse.json(
-        { error: "Lava.top offer ID is missing for this tier." },
-        { status: 503 }
+        { error: "Selected package is temporarily unavailable." },
+        { status: 503, headers: NO_STORE_HEADERS }
       );
     }
 
-    const attachments = sanitizeAttachments(body.attachments, targetTier);
+    const attachments = sanitizeAttachmentsStrict(
+      body.attachments,
+      TIER_MAX_FILES[targetTier]
+    );
     const userContext: UserResearchContextInput | undefined =
       notes || attachments.length > 0 ? { notes, attachments } : undefined;
 
-    const origin = resolvePublicOrigin(req);
+    const origin = resolvePublicOrigin();
     const reportPath = `${origin}/report/${encodeURIComponent(scanId)}`;
 
     const invoice = await createLavaInvoice({
@@ -199,16 +186,20 @@ export async function POST(req: Request) {
       userContext,
     });
 
-    return NextResponse.json({
-      paymentUrl: invoice.paymentUrl,
-      contractId: invoice.contractId,
-      amountEur: deltaEur,
-      currency,
-    });
+    return NextResponse.json(
+      {
+        paymentUrl: invoice.paymentUrl,
+        contractId: invoice.contractId,
+        amountEur: deltaEur,
+        currency,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err) {
     console.error("POST /api/checkout error:", err);
-    const msg =
-      err instanceof Error ? err.message : "Failed to initialize checkout.";
-    return NextResponse.json({ error: msg }, { status: 502 });
+    return NextResponse.json(
+      { error: "Failed to initialize checkout. Please try again." },
+      { status: 502, headers: NO_STORE_HEADERS }
+    );
   }
 }

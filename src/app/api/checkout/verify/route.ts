@@ -2,19 +2,50 @@ import { NextResponse } from "next/server";
 import { fulfillPaidLavaOrder } from "@/lib/payments/fulfillOrder";
 import { getLavaInvoiceStatus } from "@/lib/payments/lavaClient";
 import { getPaymentSession } from "@/lib/payments/lavaOrders";
-import { getTreeScan } from "@/lib/store/treeScanStore";
+import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { readJsonBodyWithLimit } from "@/lib/security/requestValidation";
+import { isValidContractId, isValidUuid } from "@/lib/security/urlSafety";
+import {
+  getTreeScan,
+  sanitizeDeepJobForClient,
+} from "@/lib/store/treeScanStore";
 import { TIER_RANK, type PaidReportTier } from "@/lib/tree/treeTypes";
 
 export const maxDuration = 60;
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
+
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as {
-      scanId?: string;
-      contractId?: string;
-      expectedTier?: string;
-    };
+    const ip = getClientIp(req);
+    const rl = checkRateLimit("checkout_verify", ip, 40, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many verification requests. Please wait a moment." },
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE_HEADERS,
+            "Retry-After": String(rl.retryAfterSec),
+          },
+        }
+      );
+    }
 
+    const parsedBody = await readJsonBodyWithLimit<{
+      scanId?: unknown;
+      contractId?: unknown;
+      expectedTier?: unknown;
+    }>(req, 4096);
+
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const body = parsedBody.data;
     const scanId = typeof body.scanId === "string" ? body.scanId.trim() : "";
     const contractId =
       typeof body.contractId === "string" ? body.contractId.trim() : "";
@@ -24,10 +55,10 @@ export async function POST(req: Request) {
         ? body.expectedTier
         : undefined;
 
-    if (!scanId) {
+    if (!isValidUuid(scanId)) {
       return NextResponse.json(
-        { error: "scanId is required." },
-        { status: 400 }
+        { error: "A valid scanId is required." },
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -35,7 +66,7 @@ export async function POST(req: Request) {
     if (!currentScan) {
       return NextResponse.json(
         { error: "Research scan not found." },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -46,51 +77,71 @@ export async function POST(req: Request) {
         : TIER_RANK[currentScan.tier] >= TIER_RANK.deep_archive;
 
     if (alreadyUpgraded) {
-      return NextResponse.json({
-        paid: true,
-        tier: currentScan.tier,
-        deepJob: currentScan.deepJob,
-        fullReport: currentScan.fullReport,
-        deepArchiveAddon: currentScan.deepArchiveAddon ?? null,
-        fullDossierAddon: currentScan.fullDossierAddon ?? null,
-      });
+      return NextResponse.json(
+        {
+          paid: true,
+          tier: currentScan.tier,
+          deepJob: sanitizeDeepJobForClient(currentScan.deepJob),
+          fullReport: currentScan.fullReport,
+          deepArchiveAddon: currentScan.deepArchiveAddon ?? null,
+          fullDossierAddon: currentScan.fullDossierAddon ?? null,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     // Otherwise actively verify the contractId directly against Lava.top API
-    if (contractId) {
-      const session = await getPaymentSession(contractId);
+    if (contractId && isValidContractId(contractId)) {
+      const session = await getPaymentSession(contractId, { fresh: true });
       if (session && session.scanId === scanId) {
+        if (session.status === "failed") {
+          return NextResponse.json(
+            { paid: false, status: "failed" },
+            { headers: NO_STORE_HEADERS }
+          );
+        }
+
         const live = await getLavaInvoiceStatus(contractId);
         if (live?.isPaid) {
           const result = await fulfillPaidLavaOrder(contractId);
-          const scan = result.scan ?? (await getTreeScan(scanId, { fresh: true }));
+          const scan =
+            result.scan ?? (await getTreeScan(scanId, { fresh: true }));
           if (scan) {
-            return NextResponse.json({
-              paid: true,
-              tier: scan.tier,
-              deepJob: scan.deepJob,
-              fullReport: scan.fullReport,
-              deepArchiveAddon: scan.deepArchiveAddon ?? null,
-              fullDossierAddon: scan.fullDossierAddon ?? null,
-            });
+            return NextResponse.json(
+              {
+                paid: true,
+                tier: scan.tier,
+                deepJob: sanitizeDeepJobForClient(scan.deepJob),
+                fullReport: scan.fullReport,
+                deepArchiveAddon: scan.deepArchiveAddon ?? null,
+                fullDossierAddon: scan.fullDossierAddon ?? null,
+              },
+              { headers: NO_STORE_HEADERS }
+            );
           }
         }
-        return NextResponse.json({
-          paid: false,
-          status: live?.status || session.status,
-        });
+        return NextResponse.json(
+          {
+            paid: false,
+            status: session.status === "paid" ? "paid" : "pending",
+          },
+          { headers: NO_STORE_HEADERS }
+        );
       }
     }
 
-    return NextResponse.json({
-      paid: false,
-      status: "pending",
-    });
+    return NextResponse.json(
+      {
+        paid: false,
+        status: "pending",
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err) {
     console.error("POST /api/checkout/verify error:", err);
     return NextResponse.json(
       { error: "Failed to verify payment status." },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

@@ -1,3 +1,8 @@
+import {
+  sanitizeSearchTerm,
+  setBoundedMapEntry,
+} from "@/lib/security/requestValidation";
+import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
 import { generateSurnameVariants } from "@/lib/translit/variants";
 import type { TreePerson } from "@/lib/tree/treeTypes";
 import type { CountryCode, SurnameSignal } from "@/lib/types";
@@ -33,30 +38,7 @@ const serperCache = new Map<
   { value: RawSerperOrganic[]; expiresAt: number }
 >();
 
-const BLOCKED_DOMAINS = [
-  "facebook.com",
-  "instagram.com",
-  "tiktok.com",
-  "linkedin.com",
-  "twitter.com",
-  "x.com",
-  "pinterest.com",
-  "youtube.com",
-  "vk.com",
-  "ok.ru",
-  "amazon.",
-  "ebay.",
-  "reddit.com",
-  "quora.com",
-  "tilda.ws",
-  "blogspot.",
-  "livejournal.com",
-  "dzen.ru",
-  "zen.yandex",
-  "wixsite.com",
-  "wordpress.com",
-  "medium.com",
-];
+const MAX_SERPER_CACHE = 400;
 
 function extractDomain(url: string): string {
   try {
@@ -64,10 +46,6 @@ function extractDomain(url: string): string {
   } catch {
     return "";
   }
-}
-
-function isBlockedDomain(domain: string): boolean {
-  return BLOCKED_DOMAINS.some((b) => domain.includes(b));
 }
 
 /**
@@ -164,28 +142,32 @@ export function buildOsintQueries(params: {
 
   // 1. OpenList & Soviet archival deportation/repression searches (up to 3 distinct surnames)
   for (const anchor of surnameAnchors.slice(0, 3)) {
-    const variants = generateSurnameVariants(anchor.surname);
-    const fatherStem = extractFatherNameFromPatronymic(anchor.person.middleName);
-    const place = anchor.person.birthPlace?.trim();
+    const variants = generateSurnameVariants(sanitizeSearchTerm(anchor.surname, 60));
+    const cyrillic = sanitizeSearchTerm(variants.cyrillic, 60);
+    const fatherStem = sanitizeSearchTerm(
+      extractFatherNameFromPatronymic(anchor.person.middleName) ?? "",
+      40
+    );
+    const place = sanitizeSearchTerm(anchor.person.birthPlace, 80);
 
-    if (fatherStem && variants.cyrillic) {
+    if (fatherStem && cyrillic) {
       pushQuery({
         tag: "openlist_patronymic",
-        q: `site:ru.openlist.wiki "${variants.cyrillic}" "${fatherStem}"`,
+        q: `site:ru.openlist.wiki "${cyrillic}" "${fatherStem}"`,
         num: 5,
         linkedAncestorName: anchor.label,
       });
-    } else if (place && variants.cyrillic) {
+    } else if (place && cyrillic) {
       pushQuery({
         tag: "openlist_place",
-        q: `site:ru.openlist.wiki "${variants.cyrillic}" "${place}"`,
+        q: `site:ru.openlist.wiki "${cyrillic}" "${place}"`,
         num: 5,
         linkedAncestorName: anchor.label,
       });
-    } else if (variants.cyrillic) {
+    } else if (cyrillic) {
       pushQuery({
         tag: "openlist_surname",
-        q: `site:ru.openlist.wiki "${variants.cyrillic}"`,
+        q: `site:ru.openlist.wiki "${cyrillic}"`,
         num: 5,
         linkedAncestorName: anchor.label,
       });
@@ -194,15 +176,16 @@ export function buildOsintQueries(params: {
 
   // 2. Public genealogy trees (WikiTree + Geni) for top 2 surnames
   for (const anchor of surnameAnchors.slice(0, 2)) {
-    const variants = generateSurnameVariants(anchor.surname);
+    const variants = generateSurnameVariants(sanitizeSearchTerm(anchor.surname, 60));
     const latTerms = Array.from(
       new Set([variants.latinPrimary, ...variants.variants.slice(0, 2)])
     )
+      .map((t) => sanitizeSearchTerm(t, 60))
       .filter(Boolean)
       .slice(0, 2)
       .map((t) => `"${t}"`)
       .join(" OR ");
-    const place = anchor.person.birthPlace?.trim();
+    const place = sanitizeSearchTerm(anchor.person.birthPlace, 80);
 
     if (latTerms) {
       pushQuery({
@@ -217,14 +200,15 @@ export function buildOsintQueries(params: {
   // 3. Targeted European archival portals (Polish State Archives / Geneteka / Arolsen / Yad Vashem)
   const primaryAnchor = surnameAnchors[0];
   if (primaryAnchor) {
-    const v = generateSurnameVariants(primaryAnchor.surname);
-    const lat = v.latinPrimary;
-    const place = primaryAnchor.person.birthPlace?.trim();
+    const v = generateSurnameVariants(sanitizeSearchTerm(primaryAnchor.surname, 60));
+    const lat = sanitizeSearchTerm(v.latinPrimary, 60);
+    const place = sanitizeSearchTerm(primaryAnchor.person.birthPlace, 80);
 
     if (
-      matchedCountries.includes("PL") ||
-      matchedCountries.includes("LT") ||
-      matchedCountries.includes("LV")
+      lat &&
+      (matchedCountries.includes("PL") ||
+        matchedCountries.includes("LT") ||
+        matchedCountries.includes("LV"))
     ) {
       pushQuery({
         tag: "polish_baltic_archives",
@@ -246,30 +230,32 @@ export function buildOsintQueries(params: {
             a.surname
           )
         ) ?? primaryAnchor;
-      const tv = generateSurnameVariants(targetAnchor.surname);
-      pushQuery({
-        tag: "arolsen_wwii",
-        q: `(site:collections.arolsen-archives.org OR site:yadvashem.org OR site:jewishgen.org) "${tv.latinPrimary}"${
-          targetAnchor.person.birthPlace?.trim()
-            ? ` "${targetAnchor.person.birthPlace.trim()}"`
-            : ""
-        }`,
-        num: 5,
-        linkedAncestorName: targetAnchor.label,
-      });
+      const tv = generateSurnameVariants(sanitizeSearchTerm(targetAnchor.surname, 60));
+      const tvLat = sanitizeSearchTerm(tv.latinPrimary, 60);
+      const targetPlace = sanitizeSearchTerm(targetAnchor.person.birthPlace, 80);
+      if (tvLat) {
+        pushQuery({
+          tag: "arolsen_wwii",
+          q: `(site:collections.arolsen-archives.org OR site:yadvashem.org OR site:jewishgen.org) "${tvLat}"${
+            targetPlace ? ` "${targetPlace}"` : ""
+          }`,
+          num: 5,
+          linkedAncestorName: targetAnchor.label,
+        });
+      }
     }
   }
 
   // 4. Exact Local Archive & Civil/Parish Registry Discovery for entered birthplaces (up to 3 distinct towns)
   const seenPlaces = new Set<string>();
   for (const person of searchTargets) {
-    const place = person.birthPlace?.trim();
+    const place = sanitizeSearchTerm(person.birthPlace, 80);
     if (!place) continue;
     const key = place.toLowerCase();
     if (seenPlaces.has(key)) continue;
     seenPlaces.add(key);
 
-    const yearHint = person.birthYear?.trim();
+    const yearHint = (person.birthYear ?? "").replace(/[^\d]/g, "").slice(0, 4);
     const label =
       [person.firstName, person.middleName, person.lastName]
         .filter(Boolean)
@@ -290,13 +276,17 @@ export function buildOsintQueries(params: {
 
   // 5. Fallback general surname + genealogy/archive query if we still have < 4 queries
   if (queries.length < 4 && primaryAnchor) {
-    const v = generateSurnameVariants(primaryAnchor.surname);
-    pushQuery({
-      tag: "general_archive_mention",
-      q: `("${v.cyrillic}" OR "${v.latinPrimary}") (архив OR метрическая OR genealogy OR "family tree" OR deportation)`,
-      num: 5,
-      linkedAncestorName: primaryAnchor.label,
-    });
+    const v = generateSurnameVariants(sanitizeSearchTerm(primaryAnchor.surname, 60));
+    const cyr = sanitizeSearchTerm(v.cyrillic, 60);
+    const lat = sanitizeSearchTerm(v.latinPrimary, 60);
+    if (cyr || lat) {
+      pushQuery({
+        tag: "general_archive_mention",
+        q: `("${cyr || lat}" OR "${lat || cyr}") (архив OR метрическая OR genealogy OR "family tree" OR deportation)`,
+        num: 5,
+        linkedAncestorName: primaryAnchor.label,
+      });
+    }
   }
 
   return queries;
@@ -331,10 +321,15 @@ async function executeSerperQuery(
     if (!res.ok) return [];
     const data = (await res.json()) as { organic?: RawSerperOrganic[] };
     const organic = Array.isArray(data.organic) ? data.organic : [];
-    serperCache.set(cacheKey, {
-      value: organic,
-      expiresAt: Date.now() + 1000 * 60 * 30,
-    });
+    setBoundedMapEntry(
+      serperCache,
+      cacheKey,
+      {
+        value: organic,
+        expiresAt: Date.now() + 1000 * 60 * 30,
+      },
+      MAX_SERPER_CACHE
+    );
     return organic;
   } catch {
     clearTimeout(timer);
@@ -373,12 +368,12 @@ export async function runSerperOsintSearch(params: {
 
   for (const { item, organic } of results) {
     for (const hit of organic) {
-      const url = hit.link?.trim();
+      const url = sanitizeExternalUrl(hit.link, { blockSocial: true });
       const title = hit.title?.trim();
       if (!url || !title || seenUrls.has(url)) continue;
 
       const domain = extractDomain(url);
-      if (!domain || isBlockedDomain(domain)) continue;
+      if (!domain) continue;
 
       seenUrls.add(url);
       evidence.push({
