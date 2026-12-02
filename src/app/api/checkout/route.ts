@@ -3,6 +3,7 @@ import {
   createLavaInvoice,
   isLavaConfigured,
   resolveLavaOfferId,
+  resolveLavaPaymentMethod,
   type LavaCurrency,
 } from "@/lib/payments/lavaClient";
 import { savePaymentSession } from "@/lib/payments/lavaOrders";
@@ -89,6 +90,7 @@ export async function POST(req: Request) {
       targetTier?: unknown;
       email?: unknown;
       currency?: unknown;
+      paymentMethod?: unknown;
       locale?: unknown;
       userNotes?: unknown;
       attachments?: unknown;
@@ -106,6 +108,7 @@ export async function POST(req: Request) {
     const targetTier = parsePaidDeepTier(body.targetTier);
     const email = typeof body.email === "string" ? body.email.trim() : "";
     const currency = parseCurrency(body.currency);
+    const paymentMethod = resolveLavaPaymentMethod(currency, body.paymentMethod);
     const locale = parseLocale(body.locale);
     const notes = sanitizePromptText(body.userNotes, 2500, { multiline: true });
 
@@ -169,6 +172,7 @@ export async function POST(req: Request) {
       email,
       offerId,
       currency,
+      paymentMethod,
       locale,
       successUrl: `${reportPath}?paid=1&tier=${encodeURIComponent(targetTier)}`,
       failUrl: `${reportPath}?payment_error=1`,

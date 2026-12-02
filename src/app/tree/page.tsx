@@ -11,7 +11,10 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
-import type { LavaCurrency } from "@/lib/payments/lavaClient";
+import type {
+  LavaCurrency,
+  LavaPaymentMethod,
+} from "@/lib/payments/lavaClient";
 import { startLavaCheckout } from "@/lib/payments/startCheckout";
 import {
   addParentsToTree,
@@ -308,6 +311,7 @@ export default function TreeToolPage() {
     targetTier: PaidReportTier,
     email: string,
     currency: LavaCurrency,
+    paymentMethod: LavaPaymentMethod | undefined,
     userContext?: UserResearchContextInput
   ) => {
     if (!scanData) return;
@@ -320,6 +324,7 @@ export default function TreeToolPage() {
         targetTier,
         email,
         currency,
+        paymentMethod,
         locale,
         userContext,
       });

@@ -8,10 +8,31 @@ import type { PaidReportTier, ReportTier } from "@/lib/tree/treeTypes";
 
 export type LavaCurrency = "EUR" | "RUB" | "USD";
 
+export type LavaPaymentMethod = "CARD" | "APPLE_PAY" | "PAYPAL" | "SBP";
+
+export function resolveLavaPaymentMethod(
+  currency: LavaCurrency,
+  raw?: unknown
+): LavaPaymentMethod | undefined {
+  if (currency === "EUR") {
+    if (raw === "APPLE_PAY" || raw === "PAYPAL" || raw === "CARD") return raw;
+    return "CARD";
+  }
+  if (currency === "RUB") {
+    if (raw === "SBP") return "SBP";
+    // Lava.top API v3 returns 500 when explicit paymentMethod="CARD" is sent with RUB;
+    // omitting paymentMethod routes cleanly to default Russian cards.
+    return undefined;
+  }
+  // USD supports CARD only (APPLE_PAY/PAYPAL return 500 in USD on Lava.top v3)
+  return "CARD";
+}
+
 export interface LavaCreateInvoiceInput {
   email: string;
   offerId: string;
   currency: LavaCurrency;
+  paymentMethod?: LavaPaymentMethod;
   locale: Locale;
   successUrl: string;
   failUrl: string;
@@ -73,7 +94,12 @@ export async function createLavaInvoice(
     throw new Error("Payment provider credentials are not configured.");
   }
 
-  const payload = {
+  const resolvedMethod = resolveLavaPaymentMethod(
+    input.currency,
+    input.paymentMethod
+  );
+
+  const payload: Record<string, unknown> = {
     email: input.email.trim(),
     offerId: input.offerId,
     currency: input.currency,
@@ -81,6 +107,7 @@ export async function createLavaInvoice(
     successful_return_url: input.successUrl,
     failure_return_url: input.failUrl,
     cancel_return_url: input.cancelUrl,
+    ...(resolvedMethod ? { paymentMethod: resolvedMethod } : {}),
   };
 
   const res = await fetch(`${LAVA_GATE_BASE}/api/v3/invoice`, {

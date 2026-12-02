@@ -1,5 +1,8 @@
 import { trackEvent } from "@/lib/analytics/track";
-import type { LavaCurrency } from "@/lib/payments/lavaClient";
+import type {
+  LavaCurrency,
+  LavaPaymentMethod,
+} from "@/lib/payments/lavaClient";
 import type {
   PaidReportTier,
   UserResearchContextInput,
@@ -13,6 +16,7 @@ export interface StartCheckoutParams {
   targetTier: PaidReportTier;
   email: string;
   currency: LavaCurrency;
+  paymentMethod?: LavaPaymentMethod;
   locale: Locale;
   userContext?: UserResearchContextInput;
 }
@@ -34,6 +38,7 @@ export async function startLavaCheckout(
       targetTier: params.targetTier,
       email: params.email,
       currency: params.currency,
+      paymentMethod: params.paymentMethod,
       locale: params.locale,
       userNotes: params.userContext?.notes,
       attachments: params.userContext?.attachments,
@@ -87,6 +92,7 @@ export async function startLavaCheckout(
     scanId: params.scanId,
     targetTier: params.targetTier,
     currency: params.currency,
+    paymentMethod: params.paymentMethod ?? "DEFAULT",
     amountEur: data.amountEur,
     hasNotes: Boolean(params.userContext?.notes?.trim()),
     filesCount: params.userContext?.attachments?.length ?? 0,

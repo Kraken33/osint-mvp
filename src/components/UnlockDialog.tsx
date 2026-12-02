@@ -23,7 +23,10 @@ import { NativeDialog } from "@/components/NativeDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { COUNTRY_META } from "@/lib/i18n/translations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
-import type { LavaCurrency } from "@/lib/payments/lavaClient";
+import type {
+  LavaCurrency,
+  LavaPaymentMethod,
+} from "@/lib/payments/lavaClient";
 import {
   getUpgradeDeltaEur,
   TIER_MAX_FILES,
@@ -49,6 +52,7 @@ interface UnlockDialogProps {
     targetTier: PaidReportTier,
     email: string,
     currency: LavaCurrency,
+    paymentMethod: LavaPaymentMethod | undefined,
     userContext?: UserResearchContextInput
   ) => void;
 }
@@ -122,6 +126,7 @@ export function UnlockDialog({
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<LavaCurrency>("EUR");
+  const [paymentMethod, setPaymentMethod] = useState<LavaPaymentMethod>("CARD");
   const [showExtraContext, setShowExtraContext] = useState(false);
   const [notes, setNotes] = useState("");
   const [attachments, setAttachments] = useState<UserAttachmentPayload[]>([]);
@@ -228,7 +233,24 @@ export function UnlockDialog({
               visibleAttachments.length > 0 ? visibleAttachments : undefined,
           }
         : undefined;
-    onConfirmUnlock(effectiveTier, trimmedEmail, currency, userContext);
+    const resolvedPaymentMethod: LavaPaymentMethod | undefined =
+      currency === "EUR"
+        ? paymentMethod === "APPLE_PAY" || paymentMethod === "PAYPAL"
+          ? paymentMethod
+          : "CARD"
+        : currency === "RUB"
+          ? paymentMethod === "SBP"
+            ? "SBP"
+            : undefined
+          : "CARD";
+
+    onConfirmUnlock(
+      effectiveTier,
+      trimmedEmail,
+      currency,
+      resolvedPaymentMethod,
+      userContext
+    );
   };
 
   return (
@@ -632,7 +654,18 @@ export function UnlockDialog({
                 <button
                   key={opt.code}
                   type="button"
-                  onClick={() => setCurrency(opt.code)}
+                  onClick={() => {
+                    setCurrency(opt.code);
+                    if (opt.code === "EUR") {
+                      setPaymentMethod((prev) =>
+                        prev === "APPLE_PAY" || prev === "PAYPAL" ? prev : "CARD"
+                      );
+                    } else if (opt.code === "RUB") {
+                      setPaymentMethod((prev) => (prev === "SBP" ? "SBP" : "CARD"));
+                    } else {
+                      setPaymentMethod("CARD");
+                    }
+                  }}
                   className={`rounded-lg border px-2.5 py-2 text-left transition ${
                     active
                       ? "border-[#172B4D] bg-white shadow-xs ring-1 ring-[#172B4D]/15"
@@ -649,6 +682,130 @@ export function UnlockDialog({
               );
             })}
           </div>
+          {/* Payment Method Selector per Currency (Lava.top API v3) */}
+          {currency === "EUR" && (
+            <div className="mt-2.5 border-t border-stone-200/80 pt-2.5">
+              <div className="text-[11px] font-semibold text-slate-600">
+                {locale === "ru"
+                  ? "Способ оплаты (EUR)"
+                  : locale === "uk"
+                    ? "Спосіб оплати (EUR)"
+                    : "Payment Method (EUR)"}
+              </div>
+              <div className="mt-1.5 grid grid-cols-3 gap-2">
+                {(
+                  [
+                    {
+                      id: "CARD",
+                      label:
+                        locale === "ru"
+                          ? "Карта"
+                          : locale === "uk"
+                            ? "Картка"
+                            : "Card",
+                      sub: "Visa / Mastercard",
+                    },
+                    {
+                      id: "APPLE_PAY",
+                      label: "Apple Pay",
+                      sub: "Safari / iOS / Mac",
+                    },
+                    {
+                      id: "PAYPAL",
+                      label: "PayPal",
+                      sub:
+                        locale === "ru"
+                          ? "Кошелёк / карты"
+                          : locale === "uk"
+                            ? "Гаманець / картки"
+                            : "Wallet / Cards",
+                    },
+                  ] as const
+                ).map((m) => {
+                  const active = paymentMethod === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPaymentMethod(m.id)}
+                      className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                        active
+                          ? "border-[#172B4D] bg-white shadow-xs ring-1 ring-[#172B4D]/15"
+                          : "border-stone-200 bg-white/70 hover:border-stone-300"
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-[#172B4D]">
+                        {m.label}
+                      </div>
+                      <div className="truncate text-[10px] text-slate-500">
+                        {m.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {currency === "RUB" && (
+            <div className="mt-2.5 border-t border-stone-200/80 pt-2.5">
+              <div className="text-[11px] font-semibold text-slate-600">
+                {locale === "ru"
+                  ? "Способ оплаты (RUB)"
+                  : locale === "uk"
+                    ? "Спосіб оплати (RUB)"
+                    : "Payment Method (RUB)"}
+              </div>
+              <div className="mt-1.5 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    {
+                      id: "CARD",
+                      label:
+                        locale === "ru"
+                          ? "Карта РФ"
+                          : locale === "uk"
+                            ? "Картка РФ"
+                            : "RU Bank Card",
+                      sub: "МИР / Visa / MC",
+                    },
+                    {
+                      id: "SBP",
+                      label: locale === "en" ? "SBP (Fast Pay)" : "СБП",
+                      sub:
+                        locale === "en"
+                          ? "QR / Bank App"
+                          : "По QR / приложению банка",
+                    },
+                  ] as const
+                ).map((m) => {
+                  const active = paymentMethod === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPaymentMethod(m.id)}
+                      className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                        active
+                          ? "border-[#172B4D] bg-white shadow-xs ring-1 ring-[#172B4D]/15"
+                          : "border-stone-200 bg-white/70 hover:border-stone-300"
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-[#172B4D]">
+                        {m.label}
+                      </div>
+                      <div className="truncate text-[10px] text-slate-500">
+                        {m.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {currency !== "EUR" && (
             <p className="mt-1.5 text-[11px] text-slate-500">
               {locale === "ru"

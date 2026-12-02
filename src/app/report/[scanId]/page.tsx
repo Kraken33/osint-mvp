@@ -11,7 +11,10 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
-import type { LavaCurrency } from "@/lib/payments/lavaClient";
+import type {
+  LavaCurrency,
+  LavaPaymentMethod,
+} from "@/lib/payments/lavaClient";
 import {
   PENDING_CONTRACT_STORAGE_PREFIX,
   startLavaCheckout,
@@ -257,6 +260,7 @@ function SavedReportContent() {
     targetTier: PaidReportTier,
     email: string,
     currency: LavaCurrency,
+    paymentMethod: LavaPaymentMethod | undefined,
     userContext?: UserResearchContextInput
   ) => {
     if (!scanId) return;
@@ -268,6 +272,7 @@ function SavedReportContent() {
         targetTier,
         email,
         currency,
+        paymentMethod,
         locale,
         userContext,
       });
