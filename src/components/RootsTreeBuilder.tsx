@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
   Check,
+  Download,
   Eraser,
   Plus,
   Search,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
+import { downloadTreeAsGedcom } from "@/lib/tree/gedcomExport";
 import {
   addParentsToTree,
   createExampleTree,
@@ -461,6 +463,24 @@ export function RootsTreeBuilder({
               <Sparkles className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
               <span>{t.tree.fillExample}</span>
             </button>
+
+            {stats.filledCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  downloadTreeAsGedcom(tree);
+                  trackEvent("gedcom_exported", {
+                    locale,
+                    peopleCount: stats.filledCount,
+                    source: "tree_builder",
+                  });
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#2A6F4E]/35 bg-[#EEF7F2] px-3 py-2 text-xs font-semibold text-[#1E4F38] transition hover:bg-[#2A6F4E] hover:text-white sm:flex-none sm:py-1.5"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>GEDCOM (.ged)</span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -86,12 +86,15 @@ const VALID_GENEALOGY_FOCUS = new Set<GenealogyFocus>([
 ]);
 
 function pickFreeDeepLinks(
-  links: StoredTreeScan["fullReport"]["deepLinks"]
+  links: StoredTreeScan["fullReport"]["deepLinks"],
+  intent: UserIntent | undefined
 ): StoredTreeScan["fullReport"]["deepLinks"] {
-  const preferred = links.filter(
-    (l) => l.id === "openlist_browse" || l.id === "pamyat_naroda"
-  );
-  return preferred.length > 0 ? preferred.slice(0, 2) : links.slice(0, 2);
+  const targetIds =
+    intent === "genealogy"
+      ? new Set(["gwar_ww1", "yandex_archive", "openlist_browse"])
+      : new Set(["openlist_browse", "pamyat_naroda", "gwar_ww1"]);
+  const preferred = links.filter((l) => targetIds.has(l.id));
+  return preferred.length > 0 ? preferred.slice(0, 3) : links.slice(0, 3);
 }
 
 function buildClientResponseFromStored(
@@ -114,7 +117,7 @@ function buildClientResponseFromStored(
       archiveGuides: hasPaidDeepTier ? entry.fullReport.archiveGuides : [],
       deepLinks: hasPaidDeepTier
         ? entry.fullReport.deepLinks
-        : pickFreeDeepLinks(entry.fullReport.deepLinks),
+        : pickFreeDeepLinks(entry.fullReport.deepLinks, entry.teaser.intent),
     },
     ...(hasPaidDeepTier
       ? {

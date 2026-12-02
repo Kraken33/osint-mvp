@@ -49,13 +49,17 @@ export async function GET(
   const hasPaidDeepTier =
     entry.tier === "deep_archive" || entry.tier === "full_dossier";
 
-  const preferredFreeLinks = entry.fullReport.deepLinks.filter(
-    (l) => l.id === "openlist_browse" || l.id === "pamyat_naroda"
+  const targetIds =
+    entry.teaser.intent === "genealogy"
+      ? new Set(["gwar_ww1", "yandex_archive", "openlist_browse"])
+      : new Set(["openlist_browse", "pamyat_naroda", "gwar_ww1"]);
+  const preferredFreeLinks = entry.fullReport.deepLinks.filter((l) =>
+    targetIds.has(l.id)
   );
   const freeLinks =
     preferredFreeLinks.length > 0
-      ? preferredFreeLinks.slice(0, 2)
-      : entry.fullReport.deepLinks.slice(0, 2);
+      ? preferredFreeLinks.slice(0, 3)
+      : entry.fullReport.deepLinks.slice(0, 3);
 
   const response: TreeScanApiResponse = {
     scanId: entry.scanId,

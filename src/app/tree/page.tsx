@@ -894,6 +894,7 @@ export default function TreeToolPage() {
           <RootsResultsView
             locale={locale}
             scanId={scanData.scanId}
+            tree={tree}
             tier={tier}
             teaser={scanData.teaser}
             fullReport={fullReport}

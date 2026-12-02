@@ -84,10 +84,16 @@ export type FamilyTreeState = Record<string, TreePerson>;
 
 export type LeadMatchStrength = "exact_lead" | "branch_lead" | "archive_record";
 
+/** Source reliability class inspired by DenisSergeevitch/ex-ussr-kinship-research (MIT):
+ * A = official/institutional archive, B = reputable curated index, C = community/genealogy lead
+ */
+export type SourceTrustClass = "A" | "B" | "C";
+
 export interface RealTreeLead {
   id: string;
   country: CountryCode;
   matchStrength: LeadMatchStrength;
+  sourceClass?: SourceTrustClass;
   title: string;
   maskedTitle: string;
   era: string;

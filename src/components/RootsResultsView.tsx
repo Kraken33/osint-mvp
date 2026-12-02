@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Compass,
+  Download,
   ExternalLink,
   FileSearch2,
   FileText,
@@ -40,13 +41,16 @@ import type {
   LavaPaymentMethod,
 } from "@/lib/payments/lavaClient";
 import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
+import { downloadTreeAsGedcom } from "@/lib/tree/gedcomExport";
 import type {
   DeepArchiveAddon,
   DeepResearchJobState,
+  FamilyTreeState,
   FullDossierAddon,
   LeadMatchStrength,
   PaidReportTier,
   ReportTier,
+  SourceTrustClass,
   TreeScanFullReport,
   TreeScanTeaser,
   UserIntent,
@@ -57,6 +61,7 @@ import type { Locale } from "@/lib/types";
 interface RootsResultsViewProps {
   locale: Locale;
   scanId?: string;
+  tree?: FamilyTreeState;
   tier: ReportTier;
   teaser: TreeScanTeaser;
   fullReport: TreeScanFullReport | null;
@@ -88,9 +93,40 @@ const STRENGTH_BADGE_STYLES: Record<LeadMatchStrength, string> = {
   archive_record: "border-stone-300 bg-[#F8F7F4] text-slate-700",
 };
 
+const SOURCE_CLASS_META: Record<
+  SourceTrustClass,
+  { style: string; label: Record<Locale, string> }
+> = {
+  A: {
+    style: "border-[#2A6F4E]/40 bg-[#EEF7F2] text-[#1E4F38]",
+    label: {
+      ru: "Класс A • Офиц. архив",
+      uk: "Клас A • Офіц. архів",
+      en: "Class A • Official Archive",
+    },
+  },
+  B: {
+    style: "border-[#B8873B]/40 bg-[#FDF8EE] text-[#7A541C]",
+    label: {
+      ru: "Класс B • Архивный индекс",
+      uk: "Клас B • Архівний індекс",
+      en: "Class B • Curated Index",
+    },
+  },
+  C: {
+    style: "border-stone-300 bg-[#F8F7F4] text-slate-600",
+    label: {
+      ru: "Класс C • Наводка",
+      uk: "Клас C • Наводка",
+      en: "Class C • Community Lead",
+    },
+  },
+};
+
 export function RootsResultsView({
   locale,
   scanId,
+  tree,
   tier,
   teaser,
   fullReport,
@@ -427,6 +463,13 @@ export function RootsResultsView({
                             >
                               {t.matchStrengthLabels[lead.matchStrength]}
                             </span>
+                            {lead.sourceClass && (
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${SOURCE_CLASS_META[lead.sourceClass].style}`}
+                              >
+                                {SOURCE_CLASS_META[lead.sourceClass].label[locale]}
+                              </span>
+                            )}
                           </div>
                           <span className="rounded-md border border-stone-200 bg-[#F8F7F4] px-2 py-0.5 font-mono text-xs font-medium text-[#172B4D]">
                             {lead.era}
@@ -971,6 +1014,31 @@ export function RootsResultsView({
 
       {/* Footer Actions */}
       <div className="flex flex-col items-stretch justify-center gap-2.5 pt-2 sm:flex-row sm:items-center sm:gap-3 print:hidden">
+        {tree && (
+          <button
+            type="button"
+            onClick={() => {
+              downloadTreeAsGedcom(tree);
+              trackEvent("gedcom_exported", {
+                locale,
+                scanId,
+                intent,
+                source: "results_footer",
+              });
+            }}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#2A6F4E]/40 bg-[#EEF7F2] px-5 py-2.5 text-xs font-bold text-[#1E4F38] shadow-2xs transition hover:bg-[#2A6F4E] hover:text-white sm:text-sm"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {locale === "ru"
+                ? "Скачать дерево (.ged)"
+                : locale === "uk"
+                  ? "Завантажити дерево (.ged)"
+                  : "Download Tree (.ged)"}
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onEditTree}

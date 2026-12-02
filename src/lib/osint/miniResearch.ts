@@ -3,6 +3,7 @@ import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import { analyzeSurnames } from "@/lib/onomastics/surnameSignals";
 import { buildDeepHuntLinks } from "@/lib/osint/deepLinks";
 import { geocodeBirthplace } from "@/lib/osint/geocode";
+import { searchGwarWwi, type GwarRecord } from "@/lib/osint/gwar";
 import { searchOpenList } from "@/lib/osint/openlist";
 import {
   runSerperOsintSearch,
@@ -25,6 +26,7 @@ import {
   type RealBorderFinding,
   type RealTreeLead,
   type RedactedTreeLead,
+  type SourceTrustClass,
   type SurnameVariantPreview,
   type TownHistoricalContext,
   type TreeScanFullReport,
@@ -262,7 +264,8 @@ function parseBirthYear(raw?: string): number | undefined {
 
 interface UnifiedEvidence {
   evidenceId: string;
-  sourceType: "OpenList" | "WikiTree" | "WebArchive";
+  sourceType: "OpenList" | "WikiTree" | "GWAR" | "WebArchive";
+  sourceClass: SourceTrustClass;
   sourceName: string;
   title: string;
   url: string;
@@ -273,6 +276,31 @@ interface UnifiedEvidence {
   snippet: string;
   detectedCountries: CountryCode[];
   linkedAncestorName: string;
+}
+
+export function classifySourceTrustClass(
+  sourceType: UnifiedEvidence["sourceType"],
+  url: string
+): SourceTrustClass {
+  if (sourceType === "GWAR") return "A";
+  if (sourceType === "OpenList") return "B";
+  if (sourceType === "WikiTree") return "C";
+  const lower = url.toLowerCase();
+  if (
+    /gwar\.mil\.ru|pamyat-naroda\.ru|obd-memorial\.ru|szukajwarchiwach\.gov\.pl|arolsen-archives\.org|yadvashem\.org|bundesarchiv\.de|arhiva\.gov\.md|sodd\.by|\.gov\./i.test(
+      lower
+    )
+  ) {
+    return "A";
+  }
+  if (
+    /openlist\.wiki|jewishgen\.org|geneteka\.genealodzy\.pl|uaroots\.com\.ua|yandex\.ru\/archive|metrics\.tilda\.ws|genealogy\.net|familysearch\.org|europeana\.eu/i.test(
+      lower
+    )
+  ) {
+    return "B";
+  }
+  return "C";
 }
 
 interface GeminiRawSynthesis {
@@ -445,12 +473,43 @@ async function callGeminiFlash(
 function buildUnifiedEvidence(params: {
   openListRecords: OpenListRecord[];
   wikiTreeRecords: WikiTreeRecord[];
+  gwarRecords: GwarRecord[];
   serperEvidence: SerperEvidenceItem[];
   defaultAncestorLabel: string;
 }): UnifiedEvidence[] {
   const items: UnifiedEvidence[] = [];
   const seenUrls = new Set<string>();
   let counter = 1;
+
+  for (const gw of params.gwarRecords) {
+    const safeUrl = sanitizeExternalUrl(gw.url);
+    if (!safeUrl || seenUrls.has(safeUrl)) continue;
+    seenUrls.add(safeUrl);
+    const details = [
+      gw.birthPlace ? `Place (gubernia/uezd/volost): ${gw.birthPlace}` : null,
+      gw.militaryUnit ? `Unit: ${gw.militaryUnit}` : null,
+      gw.eventDate ? `Event date: ${gw.eventDate}` : null,
+      gw.eventType ? `Record: ${gw.eventType}` : null,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    items.push({
+      evidenceId: `E${counter++}`,
+      sourceType: "GWAR",
+      sourceClass: "A",
+      sourceName: "GWAR (Архив Первой мировой 1914–1918)",
+      title: gw.fullName,
+      url: safeUrl,
+      era: gw.eventDate ? gw.eventDate.slice(0, 10) : "1914–1918",
+      location: gw.birthPlace,
+      archiveRef: gw.militaryUnit,
+      snippet:
+        details || `WWI 1914–1918 Russian Imperial Army archive card: ${gw.fullName}`,
+      detectedCountries: gw.detectedCountries,
+      linkedAncestorName: params.defaultAncestorLabel,
+    });
+  }
 
   for (const rec of params.openListRecords) {
     const safeUrl = sanitizeExternalUrl(rec.url);
@@ -469,6 +528,7 @@ function buildUnifiedEvidence(params: {
     items.push({
       evidenceId: `E${counter++}`,
       sourceType: "OpenList",
+      sourceClass: "B",
       sourceName: "OpenList (Открытый список)",
       title: rec.title,
       url: safeUrl,
@@ -491,6 +551,7 @@ function buildUnifiedEvidence(params: {
     items.push({
       evidenceId: `E${counter++}`,
       sourceType: "WikiTree",
+      sourceClass: "C",
       sourceName: "WikiTree",
       title: wt.shortName,
       url: safeUrl,
@@ -513,6 +574,7 @@ function buildUnifiedEvidence(params: {
     items.push({
       evidenceId: `E${counter++}`,
       sourceType: "WebArchive",
+      sourceClass: classifySourceTrustClass("WebArchive", safeUrl),
       sourceName: s.domain,
       title: s.title,
       url: safeUrl,
@@ -523,7 +585,7 @@ function buildUnifiedEvidence(params: {
     });
   }
 
-  return items.slice(0, 36);
+  return items.slice(0, 38);
 }
 
 function guessCountryFromEvidence(
@@ -563,6 +625,7 @@ function buildDeterministicFallback(params: {
 
   const personEvidence = evidence.filter(
     (e) =>
+      e.sourceType === "GWAR" ||
       e.sourceType === "OpenList" ||
       e.sourceType === "WikiTree" ||
       !e.snippet.startsWith("[local_archive_guide]")
@@ -593,6 +656,7 @@ function buildDeterministicFallback(params: {
         ev.nationality || ev.location || ev.archiveRef
           ? "branch_lead"
           : "archive_record",
+      sourceClass: ev.sourceClass,
       title: ev.title,
       maskedTitle: maskDisplayTitle(ev.title),
       era: ev.era || "1900–1945",
@@ -763,18 +827,20 @@ export async function runDiyMiniResearch(
     for (const c of s.countries) initialCountrySet.add(c);
   }
 
-  // 2. Run LIVE OpenList + WikiTree + Serper OSINT queries in parallel
-  const [openListSummary, wikiTreeRecords, serperResult] = await Promise.all([
-    searchOpenList(variantGroups, 3),
-    searchWikiTree(variantGroups),
-    runSerperOsintSearch({
-      people: filledPeople,
-      surnameSignals,
-      matchedCountries: Array.from(initialCountrySet),
-      intent,
-      genealogyFocus,
-    }),
-  ]);
+  // 2. Run LIVE OpenList + WikiTree + GWAR (WWI 1914–1918) + Serper OSINT queries in parallel
+  const [openListSummary, wikiTreeRecords, gwarSummary, serperResult] =
+    await Promise.all([
+      searchOpenList(variantGroups, 3),
+      searchWikiTree(variantGroups),
+      searchGwarWwi(variantGroups, 2),
+      runSerperOsintSearch({
+        people: filledPeople,
+        surnameSignals,
+        matchedCountries: Array.from(initialCountrySet),
+        intent,
+        genealogyFocus,
+      }),
+    ]);
 
   const primaryAncestor =
     filledPeople.find((p) => p.generation >= 1) ?? filledPeople[0];
@@ -785,6 +851,7 @@ export async function runDiyMiniResearch(
   const unifiedEvidence = buildUnifiedEvidence({
     openListRecords: openListSummary.records,
     wikiTreeRecords,
+    gwarRecords: gwarSummary.records,
     serperEvidence: serperResult.evidence,
     defaultAncestorLabel,
   });
@@ -1001,6 +1068,7 @@ ${JSON.stringify(
           id: `lead-${ev.evidenceId}`,
           country,
           matchStrength: strength,
+          sourceClass: ev.sourceClass,
           title,
           maskedTitle: maskDisplayTitle(title),
           era: (raw.era?.trim() || ev.era || "1900–1945").slice(0, 40),
@@ -1268,6 +1336,7 @@ ${JSON.stringify(
     totalSourcesChecked:
       openListSummary.records.length +
       wikiTreeRecords.length +
+      gwarSummary.records.length +
       serperResult.queriesExecuted,
     borderMatchesCount: borderFindings.length,
     archiveGuidesCount: archiveGuides.length,

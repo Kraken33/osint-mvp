@@ -31,7 +31,8 @@ export type FunnelEventName =
   | "checkout_redirected"
   | "upgrade_confirmed"
   | "archive_letter_copied"
-  | "dossier_print_clicked";
+  | "dossier_print_clicked"
+  | "gedcom_exported";
 
 export type AnalyticsProps = Record<
   string,

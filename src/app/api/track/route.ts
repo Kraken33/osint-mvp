@@ -38,6 +38,7 @@ const ALLOWED_EVENTS = new Set([
   "upgrade_confirmed",
   "archive_letter_copied",
   "dossier_print_clicked",
+  "gedcom_exported",
 ]);
 
 const FORBIDDEN_PII_KEYS = new Set([

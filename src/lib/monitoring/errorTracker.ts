@@ -9,6 +9,7 @@ export type ExternalApiProvider =
   | "resend"
   | "openlist"
   | "wikitree"
+  | "gwar"
   | "nominatim"
   | "quota";
 
@@ -207,6 +208,7 @@ function providerErrorName(provider: ExternalApiProvider): string {
     resend: "ResendEmailError",
     openlist: "OpenListApiError",
     wikitree: "WikiTreeApiError",
+    gwar: "GwarApiError",
     nominatim: "NominatimApiError",
     quota: "QuotaGuardEvent",
   };
