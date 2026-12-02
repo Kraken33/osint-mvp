@@ -1,3 +1,4 @@
+import { sendPaidReportEmail } from "@/lib/email/resendClient";
 import { triggerDeepResearchJob } from "@/lib/osint/deepResearchRunner";
 import {
   getPaymentSession,
@@ -68,11 +69,24 @@ async function runFulfillment(contractId: string): Promise<FulfillOrderResult> {
     return { fulfilled: false, reason: "tree_scan_not_found" };
   }
 
-  const { backgroundJob } = await triggerDeepResearchJob(
+  const { backgroundJob: deepResearchJob } = await triggerDeepResearchJob(
     session.scanId,
     session.targetTier,
     transientUserContext
   );
+
+  // Send private report link to buyer email asynchronously alongside Deep Research
+  const emailPromise = sendPaidReportEmail({
+    to: session.email,
+    scanId: session.scanId,
+    contractId,
+    tier: session.targetTier,
+    locale: upgraded.locale,
+  }).then(() => undefined);
+
+  const backgroundJob = deepResearchJob
+    ? Promise.allSettled([emailPromise, deepResearchJob]).then(() => undefined)
+    : emailPromise;
 
   const fresh = (await getTreeScan(session.scanId, { fresh: true })) ?? upgraded;
   return { fulfilled: true, alreadyPaid: false, scan: fresh, backgroundJob };

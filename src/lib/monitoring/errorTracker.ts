@@ -6,6 +6,7 @@ export type ExternalApiProvider =
   | "serper"
   | "lava"
   | "supabase"
+  | "resend"
   | "openlist"
   | "wikitree"
   | "nominatim"
@@ -203,6 +204,7 @@ function providerErrorName(provider: ExternalApiProvider): string {
     serper: "SerperApiError",
     lava: "LavaPaymentError",
     supabase: "SupabaseRpcError",
+    resend: "ResendEmailError",
     openlist: "OpenListApiError",
     wikitree: "WikiTreeApiError",
     nominatim: "NominatimApiError",
@@ -277,7 +279,7 @@ export function reportApiFailure(params: ReportApiFailureParams): void {
   if (!client) return;
 
   const defaultThrottleMs =
-    provider === "lava" || provider === "supabase"
+    provider === "lava" || provider === "supabase" || provider === "resend"
       ? 0
       : severity === "warning"
         ? 60_000
