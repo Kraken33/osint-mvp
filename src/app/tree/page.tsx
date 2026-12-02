@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { ArrowRight, Clock, Sparkles } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
 import { RootsResultsView } from "@/components/RootsResultsView";
@@ -18,6 +19,7 @@ import type {
 } from "@/lib/payments/lavaClient";
 import {
   clearPendingCheckout,
+  readLastReportId,
   readPendingCheckout,
   saveLastReportId,
   startLavaCheckout,
@@ -65,6 +67,12 @@ export default function TreeToolPage() {
   const [unlocked, setUnlocked] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [quotaLimitInfo, setQuotaLimitInfo] = useState<{
+    code: string;
+    message: string;
+    retryAfterSec?: number;
+    lastScanId?: string;
+  } | null>(null);
   const [showUnlockDialog, setShowUnlockDialog] = useState(false);
   const [preferredTier, setPreferredTier] =
     useState<PaidReportTier>("deep_archive");
@@ -104,6 +112,7 @@ export default function TreeToolPage() {
       });
 
       setSearchError(null);
+      setQuotaLimitInfo(null);
       setScanData(null);
       setTier("locked");
       setFullReport(null);
@@ -127,6 +136,29 @@ export default function TreeToolPage() {
         });
 
         if (!res.ok) {
+          if (res.status === 429) {
+            const errBody = (await res.json().catch(() => ({}))) as {
+              error?: string;
+              code?: string;
+              retryAfterSec?: number;
+              lastScanId?: string;
+            };
+            const fallbackScanId =
+              errBody.lastScanId || readLastReportId() || undefined;
+            trackEvent("scan_rate_limited", {
+              locale,
+              code: errBody.code ?? "RATE_LIMITED",
+            });
+            setIsSearching(false);
+            setQuotaLimitInfo({
+              code: errBody.code ?? "DAILY_FREE_LIMIT_REACHED",
+              message: errBody.error || t.tree.errorBanner,
+              retryAfterSec: errBody.retryAfterSec,
+              lastScanId: fallbackScanId,
+            });
+            setPhase("tree");
+            return;
+          }
           throw new Error(`HTTP ${res.status}`);
         }
 
@@ -551,6 +583,58 @@ export default function TreeToolPage() {
               </span>
             </div>
           </section>
+        )}
+
+        {phase === "tree" && quotaLimitInfo && (
+          <div
+            role="status"
+            className="mx-auto max-w-2xl rounded-2xl border border-[#B8873B]/45 bg-gradient-to-br from-[#FDF8EE] via-white to-[#EEF7F2] p-5 shadow-md"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#B8873B]/35 bg-[#FDF8EE] text-[#8A6120]">
+                <Clock className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
+                <h2 className="text-sm font-bold text-[#172B4D] sm:text-base">
+                  {quotaLimitInfo.code === "DAILY_FREE_LIMIT_REACHED"
+                    ? locale === "ru"
+                      ? "Дневной лимит бесплатных сканов исчерпан (3 из 3)"
+                      : locale === "uk"
+                        ? "Денний ліміт безкоштовних сканів вичерпано (3 із 3)"
+                        : "Daily free scan limit reached (3 of 3)"
+                    : locale === "ru"
+                      ? "Временная пауза перед следующим сканом"
+                      : locale === "uk"
+                        ? "Тимчасова пауза перед наступним сканом"
+                        : "Short pause before the next scan"}
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+                  {quotaLimitInfo.message}
+                </p>
+                {quotaLimitInfo.lastScanId && (
+                  <div className="pt-1">
+                    <Link
+                      href={`/report/${encodeURIComponent(quotaLimitInfo.lastScanId)}`}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#172B4D] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1E3A68] sm:text-sm"
+                    >
+                      <Sparkles
+                        className="h-4 w-4 text-[#E4B865]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {locale === "ru"
+                          ? "Открыть мой последний отчёт и разблокировать €5"
+                          : locale === "uk"
+                            ? "Відкрити мій останній звіт і розблокувати €5"
+                            : "Open my saved report & unlock €5 Deep Archive"}
+                      </span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
         {phase === "tree" && searchError && (

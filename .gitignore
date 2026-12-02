@@ -36,6 +36,7 @@ yarn-error.log*
 # local ops & marketing drafts (never commit)
 marketing/
 scripts/
+.roots-runtime/
 
 # vercel
 .vercel

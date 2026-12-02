@@ -1,15 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { runDiyMiniResearch } from "@/lib/osint/miniResearch";
-import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
+import { getClientIp } from "@/lib/security/rateLimit";
 import {
   readJsonBodyWithLimit,
   sanitizeFamilyTreeInput,
 } from "@/lib/security/requestValidation";
 import {
+  buildDeviceCookieHeader,
+  checkFreeScanQuota,
+  computeTreeHash,
+  findRecentScanForOwnerTree,
+  getCachedTreeScanResult,
+  isBuiltInExampleTreeHash,
+  recordFreeScanUsage,
+  resolveDeviceCookie,
+  setCachedTreeScanResult,
+  type FreeScanLimitCode,
+} from "@/lib/security/scanQuota";
+import {
   createIdleDeepJob,
+  getTreeScan,
   sanitizeDeepJobForClient,
   saveTreeScan,
+  type StoredTreeScan,
 } from "@/lib/store/treeScanStore";
 import {
   hasPersonAnyName,
@@ -23,22 +37,84 @@ export const maxDuration = 60;
 const MAX_TREE_SCAN_BODY_BYTES = 32 * 1024; // 32 KB
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
+function buildQuotaErrorMessage(
+  locale: Locale,
+  code: FreeScanLimitCode,
+  limit: number
+): string {
+  if (code === "DAILY_FREE_LIMIT_REACHED") {
+    if (locale === "ru") {
+      return `Вы использовали ${limit} бесплатных скана за последние 24 часа. Откройте ваш сохранённый отчёт, чтобы перейти к глубокому поиску (€5), или вернитесь завтра.`;
+    }
+    if (locale === "uk") {
+      return `Ви використали ${limit} безкоштовних сканів за останні 24 години. Відкрийте ваш збережений звіт, щоб перейти до глибокого пошуку (€5), або поверніться завтра.`;
+    }
+    return `You have used all ${limit} free scans for the last 24 hours. Open your saved report to unlock Deep Archive (€5), or come back tomorrow.`;
+  }
+
+  if (code === "GLOBAL_DAILY_CAP_REACHED") {
+    if (locale === "ru") {
+      return "Сегодня достигнут пиковый лимит бесплатных проверок. Попробуйте чуть позже или откройте ваш сохранённый отчёт.";
+    }
+    if (locale === "uk") {
+      return "Сьогодні досягнуто піковий ліміт безкоштовних перевірок. Спробуйте пізніше або відкрийте ваш збережений звіт.";
+    }
+    return "High demand: today's free live-scan capacity has been reached. Please try again later or open your saved report.";
+  }
+
+  if (locale === "ru") {
+    return "Слишком много проверок подряд. Подождите пару минут перед следующим сканом.";
+  }
+  if (locale === "uk") {
+    return "Занадто багато перевірок поспіль. Зачекайте кілька хвилин перед наступним сканом.";
+  }
+  return "Too many scans in a short time. Please wait a couple of minutes before trying again.";
+}
+
+function buildClientResponseFromStored(
+  entry: StoredTreeScan
+): TreeScanApiResponse {
+  const hasPaidDeepTier =
+    entry.tier === "deep_archive" || entry.tier === "full_dossier";
+
+  return {
+    scanId: entry.scanId,
+    tier: entry.tier === "locked" ? "basic" : entry.tier,
+    unlocked: true,
+    teaser: entry.teaser,
+    deepJob: sanitizeDeepJobForClient(entry.deepJob),
+    fullReport: {
+      ...entry.fullReport,
+      leads: hasPaidDeepTier
+        ? entry.fullReport.leads
+        : entry.fullReport.leads.slice(0, 2),
+      archiveGuides: hasPaidDeepTier ? entry.fullReport.archiveGuides : [],
+      deepLinks: hasPaidDeepTier ? entry.fullReport.deepLinks : [],
+    },
+    ...(hasPaidDeepTier
+      ? {
+          deepArchiveAddon: entry.deepArchiveAddon,
+          fullDossierAddon: entry.fullDossierAddon,
+        }
+      : {}),
+  };
+}
+
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const rl = checkRateLimit("tree_scan", ip, 10, 10 * 60 * 1000);
-    if (!rl.allowed) {
-      return NextResponse.json(
-        { error: "Too many scans in a short time. Please wait a few minutes." },
-        {
-          status: 429,
-          headers: {
-            ...NO_STORE_HEADERS,
-            "Retry-After": String(rl.retryAfterSec),
-          },
-        }
-      );
-    }
+    const device = resolveDeviceCookie(req);
+
+    const responseHeaders = (extra?: Record<string, string>) => {
+      const headers: Record<string, string> = {
+        ...NO_STORE_HEADERS,
+        ...extra,
+      };
+      if (device.shouldSetCookie) {
+        headers["Set-Cookie"] = buildDeviceCookieHeader(device.signedValue);
+      }
+      return headers;
+    };
 
     const parsedBody = await readJsonBodyWithLimit<{
       tree?: unknown;
@@ -48,7 +124,7 @@ export async function POST(req: Request) {
     if (!parsedBody.ok) {
       return NextResponse.json(
         { error: parsedBody.error },
-        { status: parsedBody.status, headers: NO_STORE_HEADERS }
+        { status: parsedBody.status, headers: responseHeaders() }
       );
     }
 
@@ -60,7 +136,7 @@ export async function POST(req: Request) {
     if (!tree) {
       return NextResponse.json(
         { error: "Family tree payload is required." },
-        { status: 400, headers: NO_STORE_HEADERS }
+        { status: 400, headers: responseHeaders() }
       );
     }
 
@@ -68,18 +144,73 @@ export async function POST(req: Request) {
     if (filled.length === 0) {
       return NextResponse.json(
         { error: "Please enter at least one ancestor name or birthplace." },
-        { status: 400, headers: NO_STORE_HEADERS }
+        { status: 400, headers: responseHeaders() }
       );
     }
 
-    const { teaser, fullReport } = await runDiyMiniResearch(tree, locale);
+    const treeHash = computeTreeHash(tree, locale);
+    const isExample = isBuiltInExampleTreeHash(treeHash);
+
+    // 1. Same user submitting the exact same tree within 24h -> return their existing report (€0, no quota burn)
+    const existingOwnerScanId = findRecentScanForOwnerTree(
+      ip,
+      device.deviceId,
+      treeHash
+    );
+    if (existingOwnerScanId) {
+      const existingScan = await getTreeScan(existingOwnerScanId);
+      if (existingScan) {
+        return NextResponse.json(buildClientResponseFromStored(existingScan), {
+          headers: responseHeaders(),
+        });
+      }
+    }
+
+    // 2. Check 24h tree-result cache (saves 100% of API costs on example tree & repeated trees)
+    const cachedResult = getCachedTreeScanResult(treeHash);
+    const isCacheHit = Boolean(cachedResult);
+
+    // 3. Enforce burst (2/10m), daily per-IP + device cookie (3/24h), and global daily cap (300/day)
+    const quota = checkFreeScanQuota({
+      ip,
+      deviceId: device.deviceId,
+      isExample,
+      isCacheHit,
+    });
+
+    if (!quota.allowed && quota.code) {
+      return NextResponse.json(
+        {
+          error: buildQuotaErrorMessage(locale, quota.code, quota.limit ?? 3),
+          code: quota.code,
+          limit: quota.limit,
+          retryAfterSec: quota.retryAfterSec,
+          lastScanId: quota.lastScanId,
+        },
+        {
+          status: 429,
+          headers: responseHeaders({
+            "Retry-After": String(quota.retryAfterSec ?? 600),
+          }),
+        }
+      );
+    }
+
+    // 4. Reuse cached research (€0) or run live OSINT research
+    const { teaser, fullReport } = cachedResult
+      ? cachedResult
+      : await runDiyMiniResearch(tree, locale);
+
+    if (!cachedResult) {
+      setCachedTreeScanResult(treeHash, teaser, fullReport);
+    }
 
     // Primary scan report is completely FREE ("basic" tier) to maximize trust & warm up to Deep Research.
     const initialTier: ReportTier = "basic";
     const deepJob = createIdleDeepJob();
 
     const scanId = randomUUID();
-    await saveTreeScan({
+    const stored: StoredTreeScan = {
       scanId,
       tree,
       locale,
@@ -89,23 +220,21 @@ export async function POST(req: Request) {
       fullReport,
       deepJob,
       createdAt: Date.now(),
+    };
+    await saveTreeScan(stored);
+
+    recordFreeScanUsage({
+      ip,
+      deviceId: device.deviceId,
+      treeHash,
+      scanId,
+      isExample,
+      wasCacheHit: isCacheHit,
     });
 
-    const response: TreeScanApiResponse = {
-      scanId,
-      tier: initialTier,
-      unlocked: true,
-      teaser,
-      deepJob: sanitizeDeepJobForClient(deepJob),
-      fullReport: {
-        ...fullReport,
-        leads: fullReport.leads.slice(0, 2),
-        archiveGuides: [],
-        deepLinks: [],
-      },
-    };
-
-    return NextResponse.json(response, { headers: NO_STORE_HEADERS });
+    return NextResponse.json(buildClientResponseFromStored(stored), {
+      headers: responseHeaders(),
+    });
   } catch (err) {
     console.error("Tree scan route error:", err);
     return NextResponse.json(

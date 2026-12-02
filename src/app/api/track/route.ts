@@ -14,6 +14,7 @@ const ALLOWED_EVENTS = new Set([
   "scan_started",
   "scan_completed",
   "scan_failed",
+  "scan_rate_limited",
   "saved_report_viewed",
   "free_source_clicked",
   "report_link_copied",
