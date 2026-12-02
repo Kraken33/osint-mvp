@@ -2,11 +2,10 @@
  * Direct live client for GWAR (gwar.mil.ru — Portal of WWI 1914–1918 Heroes of the Russian Empire).
  * API contract and Russian Trusted CA bundle adapted from DenisSergeevitch/ex-ussr-kinship-research (MIT License).
  */
-import fs from "node:fs";
 import https from "node:https";
-import path from "node:path";
 import tls from "node:tls";
 import { reportApiFailure } from "@/lib/monitoring/errorTracker";
+import { GWAR_EXTRA_CA_CERTS } from "@/lib/osint/ca/gwarCaCerts";
 import {
   sanitizeSearchTerm,
   setBoundedMapEntry,
@@ -56,24 +55,10 @@ const MAX_GWAR_CACHE = 250;
 let cachedCaBundle: string[] | null = null;
 
 function getGwarCaBundle(): string[] {
-  if (cachedCaBundle) return cachedCaBundle;
-  const certs = [...tls.rootCertificates];
-  const caDir = path.join(process.cwd(), "src", "lib", "osint", "ca");
-  for (const file of [
-    "russian_trusted_root_ca.pem",
-    "russian_trusted_sub_ca.pem",
-  ]) {
-    try {
-      const fullPath = path.join(caDir, file);
-      if (fs.existsSync(/*turbopackIgnore: true*/ fullPath)) {
-        certs.push(fs.readFileSync(/*turbopackIgnore: true*/ fullPath, "utf8"));
-      }
-    } catch {
-      // Ignore missing CA file; default roots still apply
-    }
+  if (!cachedCaBundle) {
+    cachedCaBundle = [...tls.rootCertificates, ...GWAR_EXTRA_CA_CERTS];
   }
-  cachedCaBundle = certs;
-  return certs;
+  return cachedCaBundle;
 }
 
 function masculineCyrillicSurname(raw: string): string {
