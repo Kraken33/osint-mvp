@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -82,10 +82,68 @@ export function DeepReportSections({
   const dr = TREE_TRANSLATIONS[locale].deepReport;
   const openSourceBtn = TREE_TRANSLATIONS[locale].results.openSourceBtn;
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const ctaAnchorRef = useRef<HTMLDivElement | null>(null);
+  const floatingBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [floatingState, setFloatingState] = useState<{
+    tier: ReportTier;
+    reached: boolean;
+    inlineVisible: boolean;
+  }>({
+    tier,
+    reached: false,
+    inlineVisible: true,
+  });
 
   const isJobActive =
     deepJob.status === "queued" || deepJob.status === "running";
   const isJobFailed = deepJob.status === "failed";
+
+  const nextUpgradeTier: PaidReportTier | null =
+    !isJobActive && tier === "basic"
+      ? "deep_archive"
+      : !isJobActive && tier === "deep_archive" && !fullDossierAddon
+        ? "full_dossier"
+        : null;
+
+  useEffect(() => {
+    if (!nextUpgradeTier) return;
+    const targetEl = ctaAnchorRef.current;
+    if (!targetEl || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        const isVisible = entry.isIntersecting;
+        const reachedOrPassed =
+          isVisible || entry.boundingClientRect.top < window.innerHeight;
+        setFloatingState((prev) => ({
+          tier,
+          reached: (prev.tier === tier && prev.reached) || reachedOrPassed,
+          inlineVisible: isVisible,
+        }));
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(targetEl);
+    return () => observer.disconnect();
+  }, [nextUpgradeTier, tier]);
+
+  const showFloatingUpgrade =
+    nextUpgradeTier !== null &&
+    floatingState.tier === tier &&
+    floatingState.reached &&
+    !floatingState.inlineVisible;
+
+  useEffect(() => {
+    if (
+      !showFloatingUpgrade &&
+      floatingBtnRef.current &&
+      document.activeElement === floatingBtnRef.current
+    ) {
+      floatingBtnRef.current.blur();
+    }
+  }, [showFloatingUpgrade]);
 
   const handleCopyLetter = async (id: string, body: string, country: string) => {
     try {
@@ -796,7 +854,7 @@ export function DeepReportSections({
             </p>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div ref={ctaAnchorRef} className="grid gap-2.5 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => onOpenUpgrade("deep_archive")}
@@ -824,7 +882,10 @@ export function DeepReportSections({
       )}
 
       {tier === "deep_archive" && !isJobActive && !fullDossierAddon && (
-        <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#172B4D]/25 bg-[#F8F7F4] p-5 sm:flex-row sm:items-center print:hidden">
+        <div
+          ref={ctaAnchorRef}
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#172B4D]/25 bg-[#F8F7F4] p-5 sm:flex-row sm:items-center print:hidden"
+        >
           <div>
             <h3 className="text-base font-bold text-[#172B4D]">
               {dr.upsellAfterDeepTitle}
@@ -842,6 +903,88 @@ export function DeepReportSections({
             <span>{dr.upsellDeepToDossierBtn}</span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>
+        </div>
+      )}
+
+      {/* Floating Bottom Upgrade Bar: sticks once user scrolls to/past the inline CTA */}
+      {nextUpgradeTier && (
+        <div
+          aria-hidden={!showFloatingUpgrade}
+          className={`floating-upgrade-dock safe-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-[#F8F7F4]/95 pt-2.5 shadow-[0_-8px_30px_rgba(23,43,77,0.12)] backdrop-blur-md md:inset-x-auto md:bottom-5 md:left-1/2 md:w-[min(calc(100%-2rem),42rem)] md:-translate-x-1/2 md:rounded-2xl md:border md:border-[#172B4D]/20 md:bg-white/95 md:px-4 md:py-3 md:shadow-2xl md:shadow-[#172B4D]/15 print:hidden ${
+            showFloatingUpgrade
+              ? "translate-y-0 opacity-100 pointer-events-auto"
+              : "translate-y-6 opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+            <div className="hidden min-w-0 md:block">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#172B4D]">
+                {nextUpgradeTier === "deep_archive" ? (
+                  <Sparkles
+                    className="h-3.5 w-3.5 shrink-0 text-[#B8873B]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Crown
+                    className="h-3.5 w-3.5 shrink-0 text-[#B8873B]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="truncate">
+                  {nextUpgradeTier === "deep_archive"
+                    ? locale === "ru"
+                      ? "Откройте все находки, архивы и готовые письма"
+                      : locale === "uk"
+                        ? "Відкрийте всі знахідки, архіви та готові листи"
+                        : "Unlock all leads, archive fonds & ready letters"
+                    : locale === "ru"
+                      ? "Полный правовой аудит 2026 и план на 6–12 мес."
+                      : locale === "uk"
+                        ? "Повний правовий аудит 2026 і план на 6–12 міс."
+                        : "Full 2026 legal audit & 6–12 month PDF roadmap"}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                {nextUpgradeTier === "deep_archive"
+                  ? locale === "ru"
+                    ? "Разовая оплата • без подписок"
+                    : locale === "uk"
+                      ? "Разова оплата • без підписок"
+                      : "One-time payment • no subscriptions"
+                  : locale === "ru"
+                    ? "Доплата только разницы (+€10) • PDF-досье"
+                    : locale === "uk"
+                      ? "Доплата лише різниці (+€10) • PDF-досьє"
+                      : "Pay only the €10 difference • printable PDF"}
+              </p>
+            </div>
+
+            <button
+              ref={floatingBtnRef}
+              type="button"
+              tabIndex={showFloatingUpgrade ? 0 : -1}
+              onClick={() => onOpenUpgrade(nextUpgradeTier)}
+              className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3 text-xs font-bold text-white shadow-md shadow-[#172B4D]/20 transition hover:bg-[#1E3A68] sm:text-sm md:w-auto md:py-2.5"
+            >
+              {nextUpgradeTier === "deep_archive" ? (
+                <Sparkles
+                  className="h-4 w-4 shrink-0 text-[#E4B865]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Crown
+                  className="h-4 w-4 shrink-0 text-[#E4B865]"
+                  aria-hidden="true"
+                />
+              )}
+              <span>
+                {nextUpgradeTier === "deep_archive"
+                  ? dr.upsellToDeepBtn
+                  : dr.upsellDeepToDossierBtn}
+              </span>
+              <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
     </div>

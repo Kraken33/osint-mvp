@@ -428,7 +428,11 @@ function SavedReportContent() {
         )}
       </main>
 
-      <SiteFooter locale={locale} disclaimer={t.disclaimer} />
+      <SiteFooter
+        locale={locale}
+        disclaimer={t.disclaimer}
+        extraBottomPadding={tier === "basic" || tier === "deep_archive"}
+      />
 
       {scanData && (
         <UnlockDialog

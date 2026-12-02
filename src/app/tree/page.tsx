@@ -382,7 +382,9 @@ export default function TreeToolPage() {
   };
 
   const hasStickyBottomBar =
-    phase === "tree" || (phase === "results" && !unlocked);
+    phase === "tree" ||
+    (phase === "results" &&
+      (!unlocked || tier === "basic" || tier === "deep_archive"));
 
   return (
     <div className="flex min-h-dvh flex-col">

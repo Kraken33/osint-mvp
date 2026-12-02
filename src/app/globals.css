@@ -154,6 +154,18 @@ input.roots-input:-webkit-autofill:focus {
   padding-right: max(1rem, env(safe-area-inset-right, 0px));
 }
 
+.floating-upgrade-dock {
+  transition:
+    opacity 0.22s ease,
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-upgrade-dock {
+    transition: opacity 0.15s ease;
+  }
+}
+
 /* Native <details> FAQ accordion (progressive enhancement) */
 .faq-accordion summary {
   list-style: none;

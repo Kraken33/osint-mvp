@@ -21,7 +21,7 @@ export function SiteFooter({
   return (
     <footer
       className={`border-t border-stone-200 bg-[#F8F7F4] pt-6 text-center text-xs text-slate-500 print:hidden ${
-        extraBottomPadding ? "pb-24 md:pb-7" : "pb-7"
+        extraBottomPadding ? "pb-24" : "pb-7"
       }`}
     >
       <div className="mx-auto max-w-5xl space-y-3 px-4">
