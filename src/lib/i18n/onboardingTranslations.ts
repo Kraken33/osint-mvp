@@ -284,7 +284,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       noBtnTitle: "Нет, расскажите подробнее",
       noBtnSub: "Короткий обзор преимуществ и стран за 30 секунд",
       yesBtnTitle: "Да, знаю — сразу к проверке",
-      yesBtnSub: "Перейти к выбору быстрого поиска или мастера дерева",
+      yesBtnSub: "Проверить конкретного предка или всю родословную",
     },
     benefitsShowcase: {
       stepLabel: "Преимущества гражданства по корням",
@@ -323,23 +323,23 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       cta: "Отлично, давайте проверим мои корни",
     },
     entryModeChoice: {
-      stepLabel: "Формат проверки",
-      title: "Как вам удобнее проверить корни?",
+      stepLabel: "Выбор сценария проверки",
+      title: "Есть ли у вас уже наводка на конкретного предка?",
       subtitle:
-        "Можно начать с одного предка за 20 секунд, а потом при желании бесплатно добавить остальных.",
+        "Выберите вашу ситуацию — мы подстроим поиск: проверим одного конкретного предка или просканируем всю родословную целиком.",
       quickCard: {
-        badge: "Самый быстрый • ~20 сек",
-        title: "Быстрый поиск по 1 предку",
+        badge: "Есть конкретная наводка • ~20 сек",
+        title: "Проверить конкретного предка",
         description:
-          "Проведём за 3 простых шага: фамилия и имя → отчество → город и год рождения. Идеально, если помните только одного предка.",
-        cta: "Проверить по 1 предку",
+          "У вас уже есть наводка на бабушку, дедушку или прадеда — быстро проверим его по фамилии, отчеству, городу и году рождения.",
+        cta: "Проверить одного предка",
       },
       wizardCard: {
-        badge: "Максимальная точность",
-        title: "Пошаговый мастер родословной",
+        badge: "Без точных наводок • Вся семья",
+        title: "Собрать дерево и найти подходящих предков",
         description:
-          "Удобно с телефона: выберите бабушек, дедушек и родителей, о которых помните, и заполните их по очереди без сложных схем.",
-        cta: "Открыть пошаговый мастер",
+          "Точных зацепок пока нет — шаг за шагом соберём вашу родословную и выясним, есть ли в роду предки для гражданства или ВНЖ.",
+        cta: "Собрать родословную шаг за шагом",
       },
     },
     quickWizard: {
@@ -678,7 +678,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       noBtnTitle: "Ні, розкажіть детальніше",
       noBtnSub: "Короткий огляд переваг і країн за 30 секунд",
       yesBtnTitle: "Так, знаю — одразу до перевірки",
-      yesBtnSub: "Перейти до швидкого пошуку або покрокового майстра",
+      yesBtnSub: "Перевірити конкретного предка або весь родовід",
     },
     benefitsShowcase: {
       stepLabel: "Переваги громадянства за корінням",
@@ -717,23 +717,23 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       cta: "Чудово, перевірмо моє коріння",
     },
     entryModeChoice: {
-      stepLabel: "Формат перевірки",
-      title: "Як вам зручніше перевірити коріння?",
+      stepLabel: "Вибір сценарію перевірки",
+      title: "Чи є у вас уже зачіпка щодо конкретного предка?",
       subtitle:
-        "Можна почати з одного предка за 20 секунд, а потім за бажанням безкоштовно додати інших.",
+        "Оберіть вашу ситуацію — перевіримо одного конкретного предка або зберемо повне дерево, щоб знайти підстави для громадянства.",
       quickCard: {
-        badge: "Найшвидший • ~20 сек",
-        title: "Швидкий пошук по 1 предку",
+        badge: "Є конкретна зачіпка • ~20 сек",
+        title: "Перевірити конкретного предка",
         description:
-          "3 прості кроки: прізвище та ім'я → по батькові → місто й рік народження. Ідеально, якщо пам'ятаєте лише одного предка.",
-        cta: "Перевірити по 1 предку",
+          "У вас уже є припущення щодо бабусі, дідуся чи прадіда — швидко перевіримо його за прізвищем, по батькові, містом і роком.",
+        cta: "Перевірити одного предка",
       },
       wizardCard: {
-        badge: "Максимальна точність",
-        title: "Покроковий майстер родоводу",
+        badge: "Без точних зачіпок • Уся родина",
+        title: "Зібрати дерево та знайти відповідних предків",
         description:
-          "Зручно з телефону: оберіть бабусь, дідусів і батьків, про яких пам'ятаєте, та заповніть їх по черзі без складних схем.",
-        cta: "Відкрити покроковий майстер",
+          "Точних зачіпок поки немає — крок за кроком зберемо ваш родовід і з'ясуємо, по кому з предків можна претендувати на громадянство.",
+        cta: "Зібрати родовід крок за кроком",
       },
     },
     quickWizard: {
@@ -1070,7 +1070,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       noBtnTitle: "No, show me the benefits",
       noBtnSub: "30-second overview of rights & eligible countries",
       yesBtnTitle: "Yes, I know — start checking",
-      yesBtnSub: "Go straight to quick check or step-by-step wizard",
+      yesBtnSub: "Check a specific ancestor or build your full family tree",
     },
     benefitsShowcase: {
       stepLabel: "Benefits of Citizenship by Roots",
@@ -1109,23 +1109,23 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       cta: "Great — let's check my roots",
     },
     entryModeChoice: {
-      stepLabel: "Choose Your Input Style",
-      title: "How would you like to check your roots?",
+      stepLabel: "Choose Your Starting Point",
+      title: "Do you already have a lead on a specific ancestor?",
       subtitle:
-        "Start with one ancestor in 20 seconds, or walk through your grandparents step by step.",
+        "Pick whichever fits your situation — check one specific ancestor you suspect, or build your full tree to discover any eligible line.",
       quickCard: {
-        badge: "Fastest • ~20 sec",
-        title: "Quick Search by 1 Ancestor",
+        badge: "Specific Lead • ~20 sec",
+        title: "Check one specific ancestor",
         description:
-          "3 effortless micro-steps: name & surname → patronymic → birthplace & year. Perfect if you only know one ancestor.",
-        cta: "Check 1 Ancestor",
+          "You already have a lead on a grandparent or great-grandparent — we'll quickly verify them by name, patronymic, town, and year.",
+        cta: "Check This Ancestor",
       },
       wizardCard: {
-        badge: "Highest Accuracy",
-        title: "Step-by-Step Family Wizard",
+        badge: "No Specific Lead Yet • Full Family",
+        title: "Build my tree to find eligible ancestors",
         description:
-          "Built for mobile: pick the grandparents and parents you remember and fill them in one card at a time.",
-        cta: "Start Step-by-Step Wizard",
+          "Not sure which branch might qualify — we'll build your family tree step by step to see if any ancestor opens a citizenship or residency path.",
+        cta: "Build Family Tree Step by Step",
       },
     },
     quickWizard: {
