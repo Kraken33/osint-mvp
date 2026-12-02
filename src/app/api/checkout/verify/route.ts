@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { reportServerException } from "@/lib/monitoring/errorTracker";
 import { fulfillPaidLavaOrder } from "@/lib/payments/fulfillOrder";
 import { getLavaInvoiceStatus } from "@/lib/payments/lavaClient";
 import { getPaymentSession } from "@/lib/payments/lavaOrders";
@@ -141,7 +142,12 @@ export async function POST(req: Request) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.error("POST /api/checkout/verify error:", err);
+    await reportServerException(err, {
+      source: "api_checkout_verify",
+      pathname: "/api/checkout/verify",
+      method: "POST",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to verify payment status." },
       { status: 500, headers: NO_STORE_HEADERS }

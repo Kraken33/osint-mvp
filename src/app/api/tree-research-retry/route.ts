@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { reportServerException } from "@/lib/monitoring/errorTracker";
 import { triggerDeepResearchJob } from "@/lib/osint/deepResearchRunner";
 import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 import { readJsonBodyWithLimit } from "@/lib/security/requestValidation";
@@ -121,7 +122,12 @@ export async function POST(req: Request) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.error("POST /api/tree-research-retry error:", err);
+    await reportServerException(err, {
+      source: "api_tree_research_retry",
+      pathname: "/api/tree-research-retry",
+      method: "POST",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to retry deep research." },
       { status: 500, headers: NO_STORE_HEADERS }

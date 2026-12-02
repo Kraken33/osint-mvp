@@ -192,8 +192,8 @@ function createEmptyState(now = Date.now()): PersistedQuotaState {
 function loadStateFromDisk(): PersistedQuotaState {
   const filePath = getStateFilePath();
   try {
-    if (!fs.existsSync(filePath)) return createEmptyState();
-    const raw = fs.readFileSync(filePath, "utf8");
+    if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) return createEmptyState();
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<PersistedQuotaState>;
     if (parsed && parsed.version === 1 && typeof parsed.windows === "object") {
       return {

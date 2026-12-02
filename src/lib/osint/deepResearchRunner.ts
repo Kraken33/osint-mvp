@@ -1,4 +1,8 @@
 import {
+  reportApiFailure,
+  reportServerException,
+} from "@/lib/monitoring/errorTracker";
+import {
   callOpenAiJsonFallback,
   callOpenAiWebResearch,
   isOpenAiConfigured,
@@ -149,8 +153,9 @@ async function runSerperBatch(
   const apiKey = process.env.SERPER_API_KEY?.trim();
   if (!apiKey || queries.length === 0) return [];
 
-  const results = await Promise.all(
-    queries.slice(0, 10).map(async (q) => {
+  const sliced = queries.slice(0, 10);
+  const outcomes = await Promise.all(
+    sliced.map(async (q) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 8000);
       try {
@@ -164,11 +169,20 @@ async function runSerperBatch(
           signal: controller.signal,
         });
         clearTimeout(timer);
-        if (!res.ok) return [];
+        if (!res.ok) {
+          const errBody = await res.text().catch(() => "");
+          return {
+            hits: [] as Array<{ title: string; url: string; snippet: string }>,
+            failed: true,
+            statusCode: res.status,
+            detail: errBody.slice(0, 180) || `HTTP ${res.status}`,
+            error: undefined as unknown,
+          };
+        }
         const data = (await res.json()) as {
           organic?: Array<{ title?: string; link?: string; snippet?: string }>;
         };
-        return (data.organic ?? [])
+        const hits = (data.organic ?? [])
           .map((o) => {
             const safeUrl = sanitizeExternalUrl(o.link, { blockSocial: true });
             const title = o.title?.trim();
@@ -183,16 +197,53 @@ async function runSerperBatch(
             (item): item is { title: string; url: string; snippet: string } =>
               item !== null
           );
-      } catch {
+        return {
+          hits,
+          failed: false,
+          statusCode: undefined as number | undefined,
+          detail: undefined as string | undefined,
+          error: undefined as unknown,
+        };
+      } catch (err) {
         clearTimeout(timer);
-        return [];
+        return {
+          hits: [] as Array<{ title: string; url: string; snippet: string }>,
+          failed: true,
+          statusCode: undefined as number | undefined,
+          detail: undefined as string | undefined,
+          error: err,
+        };
       }
     })
   );
 
+  const failures = outcomes.filter((o) => o.failed);
+  if (failures.length > 0) {
+    const first = failures[0];
+    reportApiFailure({
+      provider: "serper",
+      operation: "deep_research_batch",
+      statusCode: first.statusCode,
+      error: first.error,
+      detail: first.detail,
+      severity:
+        failures.length === outcomes.length ||
+        first.statusCode === 400 ||
+        first.statusCode === 402 ||
+        first.statusCode === 403 ||
+        first.statusCode === 429
+          ? "error"
+          : "warning",
+      extra: {
+        failed_queries: failures.length,
+        total_queries: outcomes.length,
+      },
+    });
+  }
+
   const seen = new Set<string>();
   const deduped: Array<{ title: string; url: string; snippet: string }> = [];
-  for (const hit of results.flat()) {
+  for (const hit of outcomes.flatMap((o) => o.hits)) {
     if (seen.has(hit.url)) continue;
     seen.add(hit.url);
     deduped.push(hit);
@@ -210,6 +261,11 @@ async function callGeminiPartsJson<T>(
 ): Promise<T | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
+
+  let lastStatus: number | undefined;
+  let lastError: unknown;
+  let lastDetail: string | undefined;
+  let lastModel: string | undefined;
 
   for (const model of GEMINI_SYNTH_MODELS) {
     const controller = new AbortController();
@@ -234,9 +290,24 @@ async function callGeminiPartsJson<T>(
       clearTimeout(timer);
 
       if (!res.ok) {
+        const errSnippet = await res.text().catch(() => "");
+        if (res.status !== 404) {
+          lastStatus = res.status;
+          lastDetail = errSnippet.slice(0, 200) || `HTTP ${res.status}`;
+          lastModel = model;
+        }
         if (res.status === 404 || res.status === 429 || res.status === 503) {
           continue;
         }
+        reportApiFailure({
+          provider: "gemini",
+          operation: "deep_research_synthesis",
+          statusCode: res.status,
+          model,
+          detail: errSnippet.slice(0, 200) || `HTTP ${res.status}`,
+          severity: "error",
+          fallbackUsed: true,
+        });
         return null;
       }
 
@@ -249,13 +320,31 @@ async function callGeminiPartsJson<T>(
         ?.map((p) => p.text ?? "")
         .join("")
         .trim();
-      if (!text) continue;
+      if (!text) {
+        lastDetail = "Empty text from Gemini synthesis";
+        lastModel = model;
+        continue;
+      }
       return JSON.parse(stripJsonFences(text)) as T;
-    } catch {
+    } catch (err) {
       clearTimeout(timer);
+      lastError = err;
+      lastModel = model;
       continue;
     }
   }
+
+  reportApiFailure({
+    provider: "gemini",
+    operation: "deep_research_synthesis_exhausted",
+    statusCode: lastStatus,
+    model: lastModel ?? GEMINI_SYNTH_MODELS[0],
+    error: lastError,
+    detail: lastDetail ?? "All Gemini models failed during paid deep research synthesis",
+    severity: "error",
+    fallbackUsed: isOpenAiConfigured(),
+  });
+
   return null;
 }
 
@@ -1411,7 +1500,12 @@ export async function triggerDeepResearchJob(
         completedAt: Date.now(),
       });
     } catch (err) {
-      console.error("Deep research job error:", err);
+      await reportServerException(err, {
+        source: "deep_research_job",
+        scanId,
+        tier: targetTier,
+        immediate: true,
+      });
       await updateTreeScanDeepJob(scanId, {
         status: "failed",
         error: "Deep research encountered an error. You can retry.",

@@ -1,4 +1,8 @@
 import { after, NextResponse } from "next/server";
+import {
+  reportApiFailure,
+  reportServerException,
+} from "@/lib/monitoring/errorTracker";
 import { fulfillPaidLavaOrder } from "@/lib/payments/fulfillOrder";
 import {
   isLavaStatusPaid,
@@ -18,7 +22,14 @@ export async function POST(req: Request) {
       req.headers.get("x-api-key") || req.headers.get("X-Api-Key");
 
     if (!verifyLavaWebhookApiKey(receivedKey)) {
-      console.warn("Lava webhook rejected: invalid X-Api-Key");
+      reportApiFailure({
+        provider: "lava",
+        operation: "webhook_unauthorized",
+        statusCode: 401,
+        detail: "Lava webhook rejected: invalid X-Api-Key",
+        severity: "warning",
+        throttleMs: 300_000,
+      });
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401, headers: NO_STORE_HEADERS }
@@ -100,7 +111,13 @@ export async function POST(req: Request) {
       { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.error("POST /api/webhooks/lava error:", err);
+    await reportServerException(err, {
+      source: "api_webhooks_lava",
+      pathname: "/api/webhooks/lava",
+      method: "POST",
+      statusCode: 500,
+      immediate: true,
+    });
     return NextResponse.json(
       { error: "Webhook processing error" },
       { status: 500, headers: NO_STORE_HEADERS }

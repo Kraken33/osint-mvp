@@ -1,3 +1,4 @@
+import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import { analyzeSurnames } from "@/lib/onomastics/surnameSignals";
 import { setBoundedMapEntry } from "@/lib/security/requestValidation";
 import { generateSurnameVariants } from "@/lib/translit/variants";
@@ -51,11 +52,27 @@ async function queryWikiTreeRaw(
     });
     clearTimeout(timer);
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      reportApiFailure({
+        provider: "wikitree",
+        operation: "search_person",
+        statusCode: res.status,
+        severity: "warning",
+        throttleMs: 120_000,
+      });
+      return [];
+    }
     const data = (await res.json()) as Array<{ matches?: RawWikiTreeMatch[] }>;
     return data?.[0]?.matches ?? [];
-  } catch {
+  } catch (err) {
     clearTimeout(timer);
+    reportApiFailure({
+      provider: "wikitree",
+      operation: "search_person",
+      error: err,
+      severity: "warning",
+      throttleMs: 120_000,
+    });
     return [];
   }
 }

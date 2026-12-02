@@ -1,4 +1,5 @@
 import { matchHistoricalBorders } from "@/lib/borders/historicalBorders";
+import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import { analyzeSurnames } from "@/lib/onomastics/surnameSignals";
 import { buildDeepHuntLinks } from "@/lib/osint/deepLinks";
 import { geocodeBirthplace } from "@/lib/osint/geocode";
@@ -135,7 +136,22 @@ async function callGeminiFlash(
   prompt: string
 ): Promise<GeminiRawSynthesis | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
+  if (!apiKey) {
+    reportApiFailure({
+      provider: "gemini",
+      operation: "mini_research",
+      detail: "GEMINI_API_KEY is not configured",
+      severity: "warning",
+      fallbackUsed: true,
+      throttleMs: 300_000,
+    });
+    return null;
+  }
+
+  let lastStatus: number | undefined;
+  let lastError: unknown;
+  let lastDetail: string | undefined;
+  let lastModel: string | undefined;
 
   for (const model of GEMINI_MODELS) {
     const controller = new AbortController();
@@ -161,9 +177,24 @@ async function callGeminiFlash(
       clearTimeout(timer);
 
       if (!res.ok) {
+        const errSnippet = await res.text().catch(() => "");
+        if (res.status !== 404) {
+          lastStatus = res.status;
+          lastDetail = errSnippet.slice(0, 200) || `HTTP ${res.status}`;
+          lastModel = model;
+        }
         if (res.status === 404 || res.status === 429 || res.status === 503) {
           continue;
         }
+        reportApiFailure({
+          provider: "gemini",
+          operation: "mini_research",
+          statusCode: res.status,
+          model,
+          detail: errSnippet.slice(0, 200) || `HTTP ${res.status}`,
+          severity: "error",
+          fallbackUsed: true,
+        });
         return null;
       }
 
@@ -176,15 +207,44 @@ async function callGeminiFlash(
         ?.map((p) => p.text ?? "")
         .join("")
         .trim();
-      if (!rawText) continue;
+      if (!rawText) {
+        lastDetail = "Empty response text from Gemini";
+        lastModel = model;
+        continue;
+      }
 
       const parsed = JSON.parse(stripJsonFences(rawText)) as GeminiRawSynthesis;
+      if (lastStatus === 429 || lastStatus === 503) {
+        reportApiFailure({
+          provider: "gemini",
+          operation: "mini_research_fallback",
+          statusCode: lastStatus,
+          model: lastModel,
+          detail: lastDetail,
+          severity: "warning",
+          fallbackUsed: true,
+          extra: { recovered_model: model },
+        });
+      }
       return parsed;
-    } catch {
+    } catch (err) {
       clearTimeout(timer);
+      lastError = err;
+      lastModel = model;
       continue;
     }
   }
+
+  reportApiFailure({
+    provider: "gemini",
+    operation: "mini_research_exhausted",
+    statusCode: lastStatus,
+    model: lastModel ?? GEMINI_MODELS[0],
+    error: lastError,
+    detail: lastDetail ?? "All Gemini models failed; fell back to deterministic report",
+    severity: "error",
+    fallbackUsed: true,
+  });
 
   return null;
 }

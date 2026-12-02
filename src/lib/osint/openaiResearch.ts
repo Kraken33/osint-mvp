@@ -1,3 +1,4 @@
+import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
 import type { UserAttachmentPayload } from "@/lib/tree/treeTypes";
 
@@ -222,6 +223,11 @@ export async function callOpenAiWebResearch(options: {
     options.timeoutMs ?? (options.tier === "full_dossier" ? 180_000 : 120_000);
   const mode = options.tier === "full_dossier" ? "legal" : "archive";
 
+  let lastStatus: number | undefined;
+  let lastError: unknown;
+  let lastDetail: string | undefined;
+  let lastModel: string | undefined;
+
   for (const model of models) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -260,10 +266,9 @@ export async function callOpenAiWebResearch(options: {
 
       if (!res.ok) {
         const errBody = await res.text().catch(() => "");
-        console.warn(
-          `OpenAI web research failed for ${model} (HTTP ${res.status}):`,
-          errBody.slice(0, 220)
-        );
+        lastStatus = res.status;
+        lastDetail = errBody.slice(0, 220) || `HTTP ${res.status}`;
+        lastModel = model;
         // Try next model on model-unavailable / rate-limit / server errors
         if (
           res.status === 400 ||
@@ -272,14 +277,38 @@ export async function callOpenAiWebResearch(options: {
           res.status === 429 ||
           res.status >= 500
         ) {
+          reportApiFailure({
+            provider: "openai",
+            operation: `web_research_${options.tier}`,
+            statusCode: res.status,
+            model,
+            detail: lastDetail,
+            tier: options.tier,
+            severity: res.status === 429 || res.status === 403 ? "error" : "warning",
+            fallbackUsed: true,
+          });
           continue;
         }
+        reportApiFailure({
+          provider: "openai",
+          operation: `web_research_${options.tier}`,
+          statusCode: res.status,
+          model,
+          detail: lastDetail,
+          tier: options.tier,
+          severity: "error",
+          fallbackUsed: false,
+        });
         return null;
       }
 
       const data = (await res.json()) as RawOpenAiResponse;
       const text = extractResponseText(data);
-      if (!text) continue;
+      if (!text) {
+        lastDetail = "Empty output_text from OpenAI";
+        lastModel = model;
+        continue;
+      }
 
       const { citations, webSearchCalls } = extractCitationsAndSearchCount(data);
       const usage: OpenAiUsageSummary = {
@@ -305,10 +334,33 @@ export async function callOpenAiWebResearch(options: {
       };
     } catch (err) {
       clearTimeout(timer);
-      console.warn(`OpenAI web research error for ${model}:`, err);
+      lastError = err;
+      lastModel = model;
+      reportApiFailure({
+        provider: "openai",
+        operation: `web_research_${options.tier}`,
+        model,
+        error: err,
+        tier: options.tier,
+        severity: "warning",
+        fallbackUsed: true,
+      });
       continue;
     }
   }
+
+  reportApiFailure({
+    provider: "openai",
+    operation: `web_research_${options.tier}_exhausted`,
+    statusCode: lastStatus,
+    model: lastModel ?? models[0],
+    error: lastError,
+    detail: lastDetail ?? "All OpenAI models failed for web research",
+    tier: options.tier,
+    severity: "error",
+    fallbackUsed: false,
+    throttleMs: 0,
+  });
 
   return null;
 }
@@ -345,6 +397,11 @@ export async function callOpenAiJsonFallback<T>(
     }
   }
 
+  let lastStatus: number | undefined;
+  let lastError: unknown;
+  let lastDetail: string | undefined;
+  let lastModel: string | undefined;
+
   for (const model of models) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -374,17 +431,40 @@ export async function callOpenAiJsonFallback<T>(
       });
       clearTimeout(timer);
 
-      if (!res.ok) continue;
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        lastStatus = res.status;
+        lastDetail = errBody.slice(0, 220) || `HTTP ${res.status}`;
+        lastModel = model;
+        continue;
+      }
 
       const data = (await res.json()) as RawOpenAiResponse;
       const text = extractResponseText(data);
-      if (!text) continue;
+      if (!text) {
+        lastDetail = "Empty output_text from OpenAI JSON fallback";
+        lastModel = model;
+        continue;
+      }
       return JSON.parse(stripJsonFences(text)) as T;
-    } catch {
+    } catch (err) {
       clearTimeout(timer);
+      lastError = err;
+      lastModel = model;
       continue;
     }
   }
+
+  reportApiFailure({
+    provider: "openai",
+    operation: "json_fallback_exhausted",
+    statusCode: lastStatus,
+    model: lastModel ?? models[0],
+    error: lastError,
+    detail: lastDetail ?? "All OpenAI models failed for JSON fallback",
+    severity: "error",
+    fallbackUsed: false,
+  });
 
   return null;
 }

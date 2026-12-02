@@ -1,3 +1,4 @@
+import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import { analyzeSurnames } from "@/lib/onomastics/surnameSignals";
 import { setBoundedMapEntry } from "@/lib/security/requestValidation";
 import { generateSurnameVariants } from "@/lib/translit/variants";
@@ -175,7 +176,16 @@ async function fetchOpenListPageDetails(
     });
     clearTimeout(timer);
 
-    if (!res.ok) return map;
+    if (!res.ok) {
+      reportApiFailure({
+        provider: "openlist",
+        operation: "page_details",
+        statusCode: res.status,
+        severity: "warning",
+        throttleMs: 120_000,
+      });
+      return map;
+    }
     const data = (await res.json()) as {
       query?: {
         pages?: Record<
@@ -195,8 +205,15 @@ async function fetchOpenListPageDetails(
         map.set(page.pageid, parseOpenListWikitext(content));
       }
     }
-  } catch {
+  } catch (err) {
     clearTimeout(timer);
+    reportApiFailure({
+      provider: "openlist",
+      operation: "page_details",
+      error: err,
+      severity: "warning",
+      throttleMs: 120_000,
+    });
   }
 
   return map;
@@ -221,13 +238,29 @@ async function queryAllPagesRaw(
     });
     clearTimeout(timer);
 
-    if (!listRes.ok) return [];
+    if (!listRes.ok) {
+      reportApiFailure({
+        provider: "openlist",
+        operation: "allpages",
+        statusCode: listRes.status,
+        severity: "warning",
+        throttleMs: 120_000,
+      });
+      return [];
+    }
     const listJson = (await listRes.json()) as {
       query?: { allpages?: Array<{ pageid: number; title: string }> };
     };
     return listJson.query?.allpages ?? [];
-  } catch {
+  } catch (err) {
     clearTimeout(timer);
+    reportApiFailure({
+      provider: "openlist",
+      operation: "allpages",
+      error: err,
+      severity: "warning",
+      throttleMs: 120_000,
+    });
     return [];
   }
 }

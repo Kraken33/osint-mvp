@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import {
   isValidContractId,
   sanitizeExternalUrl,
@@ -110,17 +111,32 @@ export async function createLavaInvoice(
     ...(resolvedMethod ? { paymentMethod: resolvedMethod } : {}),
   };
 
-  const res = await fetch(`${LAVA_GATE_BASE}/api/v3/invoice`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      "X-Api-Key": apiKey,
-    },
-    body: JSON.stringify(payload),
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${LAVA_GATE_BASE}/api/v3/invoice`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "X-Api-Key": apiKey,
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    reportApiFailure({
+      provider: "lava",
+      operation: "create_invoice",
+      error: err,
+      severity: "error",
+      extra: {
+        currency: input.currency,
+        payment_method: resolvedMethod ?? "default",
+      },
+    });
+    throw err;
+  }
 
   const text = await res.text();
   let data: Record<string, unknown> = {};
@@ -135,6 +151,17 @@ export async function createLavaInvoice(
       (typeof data.error === "string" && data.error) ||
       (typeof data.message === "string" && data.message) ||
       `Lava.top API HTTP ${res.status}`;
+    reportApiFailure({
+      provider: "lava",
+      operation: "create_invoice",
+      statusCode: res.status,
+      detail: errMsg,
+      severity: "error",
+      extra: {
+        currency: input.currency,
+        payment_method: resolvedMethod ?? "default",
+      },
+    });
     throw new Error(errMsg);
   }
 
@@ -149,6 +176,16 @@ export async function createLavaInvoice(
   const paymentUrl = sanitizeExternalUrl(rawPaymentUrl, { requireHttps: true });
 
   if (!isValidContractId(contractId) || !paymentUrl) {
+    reportApiFailure({
+      provider: "lava",
+      operation: "create_invoice_invalid_payload",
+      detail: "Missing valid contractId or paymentUrl in Lava.top response",
+      severity: "error",
+      extra: {
+        currency: input.currency,
+        payment_method: resolvedMethod ?? "default",
+      },
+    });
     throw new Error("Payment provider returned an invalid checkout session.");
   }
 
@@ -182,6 +219,9 @@ export async function getLavaInvoiceStatus(
     `${LAVA_GATE_BASE}/api/v1/invoices/${encodeURIComponent(contractId)}`,
   ];
 
+  let lastStatus: number | undefined;
+  let lastError: unknown;
+
   for (const url of endpoints) {
     try {
       const res = await fetch(url, {
@@ -193,7 +233,10 @@ export async function getLavaInvoiceStatus(
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        lastStatus = res.status;
+        continue;
+      }
       const data = (await res.json()) as Record<string, unknown>;
       const status = typeof data.status === "string" ? data.status : "";
       const buyer =
@@ -211,10 +254,21 @@ export async function getLavaInvoiceStatus(
         isPaid: isLavaStatusPaid(status),
         email,
       };
-    } catch {
+    } catch (err) {
+      lastError = err;
       continue;
     }
   }
+
+  reportApiFailure({
+    provider: "lava",
+    operation: "get_invoice_status",
+    statusCode: lastStatus,
+    error: lastError,
+    detail: "Failed to verify invoice status across Lava.top endpoints",
+    severity: "warning",
+    throttleMs: 30_000,
+  });
 
   return null;
 }

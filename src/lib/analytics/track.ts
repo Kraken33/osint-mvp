@@ -30,6 +30,10 @@ export type AnalyticsProps = Record<
 interface PostHogLike {
   init: (token: string, config: Record<string, unknown>) => void;
   capture: (eventName: string, properties?: Record<string, unknown>) => void;
+  captureException?: (
+    error: unknown,
+    additionalProperties?: Record<string, unknown>
+  ) => unknown;
 }
 
 interface AttributionMeta {
@@ -47,6 +51,10 @@ let posthogInitStarted = false;
 const queuedPostHogEvents: Array<{
   name: FunnelEventName;
   props: Record<string, unknown>;
+}> = [];
+const queuedPostHogExceptions: Array<{
+  error: unknown;
+  props?: Record<string, unknown>;
 }> = [];
 
 function getOrCreateSessionId(): string {
@@ -109,6 +117,7 @@ export function initAnalyticsLazy(): void {
           person_profiles: "identified_only",
           capture_pageview: true,
           capture_pageleave: true,
+          capture_exceptions: true,
           autocapture: true,
           disable_session_recording: false,
           session_recording: {
@@ -126,6 +135,12 @@ export function initAnalyticsLazy(): void {
             ph.capture(item.name, item.props);
           }
         }
+        while (queuedPostHogExceptions.length > 0) {
+          const item = queuedPostHogExceptions.shift();
+          if (item && typeof ph.captureException === "function") {
+            ph.captureException(item.error, item.props);
+          }
+        }
       })
       .catch(() => {
         // Ad-blocker or offline — Supabase /api/track still captures all funnel events
@@ -136,6 +151,32 @@ export function initAnalyticsLazy(): void {
     window.requestIdleCallback(boot, { timeout: 1500 });
   } else {
     window.setTimeout(boot, 600);
+  }
+}
+
+export function captureClientException(
+  error: unknown,
+  props?: Record<string, unknown>
+): void {
+  if (typeof window === "undefined") return;
+  const safeProps = {
+    path: window.location.pathname,
+    ...props,
+  };
+
+  if (posthogInstance && typeof posthogInstance.captureException === "function") {
+    try {
+      posthogInstance.captureException(error, safeProps);
+    } catch {
+      // Never throw from error reporter
+    }
+    return;
+  }
+
+  if (process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()) {
+    queuedPostHogExceptions.push({ error, props: safeProps });
+    if (queuedPostHogExceptions.length > 10) queuedPostHogExceptions.shift();
+    initAnalyticsLazy();
   }
 }
 

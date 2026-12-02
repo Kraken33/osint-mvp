@@ -1,3 +1,5 @@
+import { reportApiFailure } from "@/lib/monitoring/errorTracker";
+
 interface SupabaseConfig {
   url: string;
   apiKey: string;
@@ -51,7 +53,14 @@ export async function callSupabaseRpc<T>(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      console.error(`Supabase RPC ${fnName} failed (${res.status}):`, errText.slice(0, 240));
+      reportApiFailure({
+        provider: "supabase",
+        operation: `rpc_${fnName}`,
+        statusCode: res.status,
+        detail: errText.slice(0, 200) || `HTTP ${res.status}`,
+        severity: "error",
+        throttleMs: 15_000,
+      });
       return null;
     }
 
@@ -60,7 +69,13 @@ export async function callSupabaseRpc<T>(
     return JSON.parse(text) as T;
   } catch (err) {
     clearTimeout(timer);
-    console.error(`Supabase RPC ${fnName} error:`, err);
+    reportApiFailure({
+      provider: "supabase",
+      operation: `rpc_${fnName}`,
+      error: err,
+      severity: "error",
+      throttleMs: 15_000,
+    });
     return null;
   }
 }

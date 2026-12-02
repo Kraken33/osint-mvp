@@ -1,3 +1,4 @@
+import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import { setBoundedMapEntry } from "@/lib/security/requestValidation";
 import type { GeocodeResult } from "@/lib/types";
 
@@ -117,7 +118,16 @@ export async function geocodeBirthplace(
     });
     clearTimeout(timer);
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      reportApiFailure({
+        provider: "nominatim",
+        operation: "geocode",
+        statusCode: res.status,
+        severity: res.status === 429 ? "error" : "warning",
+        throttleMs: 120_000,
+      });
+      return null;
+    }
     const data = (await res.json()) as Array<{
       lat: string;
       lon: string;
@@ -150,7 +160,14 @@ export async function geocodeBirthplace(
       400
     );
     return parsed;
-  } catch {
+  } catch (err) {
+    reportApiFailure({
+      provider: "nominatim",
+      operation: "geocode",
+      error: err,
+      severity: "warning",
+      throttleMs: 120_000,
+    });
     return null;
   }
 }

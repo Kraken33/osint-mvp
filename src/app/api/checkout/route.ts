@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import {
+  reportApiFailure,
+  reportServerException,
+} from "@/lib/monitoring/errorTracker";
+import {
   createLavaInvoice,
   isLavaConfigured,
   resolveLavaOfferId,
@@ -79,6 +83,14 @@ export async function POST(req: Request) {
     }
 
     if (!isLavaConfigured()) {
+      reportApiFailure({
+        provider: "lava",
+        operation: "checkout_not_configured",
+        statusCode: 503,
+        detail: "Lava.top env vars are missing on server",
+        severity: "error",
+        throttleMs: 300_000,
+      });
       return NextResponse.json(
         { error: "Payment gateway is temporarily unavailable." },
         { status: 503, headers: NO_STORE_HEADERS }
@@ -200,7 +212,13 @@ export async function POST(req: Request) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err) {
-    console.error("POST /api/checkout error:", err);
+    await reportServerException(err, {
+      source: "api_checkout",
+      pathname: "/api/checkout",
+      method: "POST",
+      statusCode: 502,
+      immediate: true,
+    });
     return NextResponse.json(
       { error: "Failed to initialize checkout. Please try again." },
       { status: 502, headers: NO_STORE_HEADERS }

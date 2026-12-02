@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import {
+  reportApiFailure,
+  reportServerException,
+} from "@/lib/monitoring/errorTracker";
 import { runDiyMiniResearch } from "@/lib/osint/miniResearch";
 import { getClientIp } from "@/lib/security/rateLimit";
 import {
@@ -179,6 +183,16 @@ export async function POST(req: Request) {
     });
 
     if (!quota.allowed && quota.code) {
+      if (quota.code === "GLOBAL_DAILY_CAP_REACHED") {
+        reportApiFailure({
+          provider: "quota",
+          operation: "global_daily_free_cap",
+          statusCode: 429,
+          detail: `Global daily free scan cap reached (${quota.limit ?? 300}/day)`,
+          severity: "warning",
+          throttleMs: 900_000, // At most once every 15 min
+        });
+      }
       return NextResponse.json(
         {
           error: buildQuotaErrorMessage(locale, quota.code, quota.limit ?? 3),
@@ -236,7 +250,12 @@ export async function POST(req: Request) {
       headers: responseHeaders(),
     });
   } catch (err) {
-    console.error("Tree scan route error:", err);
+    await reportServerException(err, {
+      source: "api_tree_scan",
+      pathname: "/api/tree-scan",
+      method: "POST",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to run live roots research." },
       { status: 500, headers: NO_STORE_HEADERS }

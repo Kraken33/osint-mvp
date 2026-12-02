@@ -1,3 +1,4 @@
+import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import {
   sanitizeSearchTerm,
   setBoundedMapEntry,
@@ -292,15 +293,23 @@ export function buildOsintQueries(params: {
   return queries;
 }
 
+interface SerperQueryOutcome {
+  organic: RawSerperOrganic[];
+  failed: boolean;
+  statusCode?: number;
+  detail?: string;
+  error?: unknown;
+}
+
 async function executeSerperQuery(
   q: string,
   num: number,
   apiKey: string
-): Promise<RawSerperOrganic[]> {
+): Promise<SerperQueryOutcome> {
   const cacheKey = `${q.toLowerCase()}|${num}`;
   const cached = serperCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
-    return cached.value;
+    return { organic: cached.value, failed: false };
   }
 
   const controller = new AbortController();
@@ -318,7 +327,15 @@ async function executeSerperQuery(
     });
     clearTimeout(timer);
 
-    if (!res.ok) return [];
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      return {
+        organic: [],
+        failed: true,
+        statusCode: res.status,
+        detail: errBody.slice(0, 180) || `HTTP ${res.status}`,
+      };
+    }
     const data = (await res.json()) as { organic?: RawSerperOrganic[] };
     const organic = Array.isArray(data.organic) ? data.organic : [];
     setBoundedMapEntry(
@@ -330,10 +347,10 @@ async function executeSerperQuery(
       },
       MAX_SERPER_CACHE
     );
-    return organic;
-  } catch {
+    return { organic, failed: false };
+  } catch (err) {
     clearTimeout(timer);
-    return [];
+    return { organic: [], failed: true, error: err };
   }
 }
 
@@ -347,6 +364,13 @@ export async function runSerperOsintSearch(params: {
 }> {
   const apiKey = process.env.SERPER_API_KEY?.trim();
   if (!apiKey) {
+    reportApiFailure({
+      provider: "serper",
+      operation: "osint_search",
+      detail: "SERPER_API_KEY is not configured",
+      severity: "warning",
+      throttleMs: 300_000,
+    });
     return { queriesExecuted: 0, evidence: [] };
   }
 
@@ -357,10 +381,35 @@ export async function runSerperOsintSearch(params: {
 
   const results = await Promise.all(
     planned.map(async (item) => {
-      const organic = await executeSerperQuery(item.q, item.num, apiKey);
-      return { item, organic };
+      const outcome = await executeSerperQuery(item.q, item.num, apiKey);
+      return { item, ...outcome };
     })
   );
+
+  const failures = results.filter((r) => r.failed);
+  if (failures.length > 0) {
+    const first = failures[0];
+    const allFailed = failures.length === results.length;
+    reportApiFailure({
+      provider: "serper",
+      operation: "osint_search",
+      statusCode: first.statusCode,
+      error: first.error,
+      detail: first.detail,
+      severity:
+        allFailed ||
+        first.statusCode === 400 ||
+        first.statusCode === 402 ||
+        first.statusCode === 403 ||
+        first.statusCode === 429
+          ? "error"
+          : "warning",
+      extra: {
+        failed_queries: failures.length,
+        total_queries: results.length,
+      },
+    });
+  }
 
   const evidence: SerperEvidenceItem[] = [];
   const seenUrls = new Set<string>();
