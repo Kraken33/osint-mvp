@@ -96,8 +96,8 @@ export function getLegalDocument(
               "Расширенные цифровые досье предоставляются по модели разовой оплаты без автопродления и скрытых подписок:",
             ],
             bullets: [
-              "Deep Archive (€10, разово) — разблокировка всех найденных ссылок, точные архивные ориентиры, подготовленные запросы в архивы, шаблоны писем (DE/PL/RO/RU) и AI-разбор до 2 загруженных справок/фото документов.",
-              "Full Citizenship Dossier (€20, разово; либо доплата +€10 при апгрейде с Deep Archive) — включает всё из Deep Archive плюс расширенный аудит оснований по выбранным странам, пошаговый план действий на 6–12 месяцев, печатную версию (PDF) и проверку до 5 загруженных документов.",
+              "Deep Archive (€5, разово) — разблокировка всех найденных ссылок, точные архивные ориентиры, подготовленные запросы в архивы, шаблоны писем (DE/PL/RO/RU) и AI-разбор до 2 загруженных справок/фото документов.",
+              "Full Citizenship Dossier (€15, разово; либо доплата +€10 при апгрейде с Deep Archive) — включает всё из Deep Archive плюс расширенный аудит оснований по выбранным странам, пошаговый план действий на 6–12 месяцев, печатную версию (PDF) и проверку до 5 загруженных документов.",
             ],
           },
           {
@@ -152,8 +152,8 @@ export function getLegalDocument(
               "Розширені цифрові досьє надаються за моделлю разової оплати без автоподовження і прихованих підписок:",
             ],
             bullets: [
-              "Deep Archive (€10, разово) — відкриття всіх знайдених джерел, точні архівні орієнтири, підготовлені пошукові посилання, шаблони листів (DE/PL/RO/RU) та AI-аналіз до 2 завантажених довідок.",
-              "Full Citizenship Dossier (€20, разово; або доплата +€10 з Deep Archive) — усе з Deep Archive плюс аудит підстав за країнами, покроковий план на 6–12 місяців, друкована PDF-версія та перевірка до 5 завантажених документів.",
+              "Deep Archive (€5, разово) — відкриття всіх знайдених джерел, точні архівні орієнтири, підготовлені пошукові посилання, шаблони листів (DE/PL/RO/RU) та AI-аналіз до 2 завантажених довідок.",
+              "Full Citizenship Dossier (€15, разово; або доплата +€10 з Deep Archive) — усе з Deep Archive плюс аудит підстав за країнами, покроковий план на 6–12 місяців, друкована PDF-версія та перевірка до 5 завантажених документів.",
             ],
           },
           {
@@ -193,8 +193,8 @@ export function getLegalDocument(
             "Paid digital research dossiers are billed as one-time purchases with NO recurring subscriptions or automatic renewals:",
           ],
           bullets: [
-            "Deep Archive (€10 one-time) — unlocks all verified archive leads, gated archive deep-links, town/metric-book archival investigation, ready-to-send archive inquiry letters (DE/PL/RO/RU), and AI OCR analysis for up to 2 uploaded certificates.",
-            "Full Citizenship Dossier (€20 one-time, or +€10 upgrade from Deep Archive) — includes everything in Deep Archive plus legal pathway audit, risk/blocker review, 6–12 month action roadmap, printable PDF layout, and consular readiness review for up to 5 uploaded documents.",
+            "Deep Archive (€5 one-time) — unlocks all verified archive leads, gated archive deep-links, town/metric-book archival investigation, ready-to-send archive inquiry letters (DE/PL/RO/RU), and AI OCR analysis for up to 2 uploaded certificates.",
+            "Full Citizenship Dossier (€15 one-time, or +€10 upgrade from Deep Archive) — includes everything in Deep Archive plus legal pathway audit, risk/blocker review, 6–12 month action roadmap, printable PDF layout, and consular readiness review for up to 5 uploaded documents.",
           ],
         },
         {
@@ -387,7 +387,7 @@ export function getLegalDocument(
           {
             heading: "1. Разовая оплата без подписок",
             paragraphs: [
-              `Все платные тарифы ${brandName} (Deep Archive €10, Full Citizenship Dossier €20, апгрейд +€10) являются разовыми покупками. У нас нет скрытых подписок и автоматических повторных списаний, поэтому отменять подписку не требуется.`,
+              `Все платные тарифы ${brandName} (Deep Archive €5, Full Citizenship Dossier €15, апгрейд +€10) являются разовыми покупками. У нас нет скрытых подписок и автоматических повторных списаний, поэтому отменять подписку не требуется.`,
             ],
           },
           {
@@ -429,7 +429,7 @@ export function getLegalDocument(
           {
             heading: "1. Разова оплата без підписок",
             paragraphs: [
-              `Усі платні пакети ${brandName} (€10 / €20 / апгрейд +€10) — це разові покупки без автоподовження та прихованих списань.`,
+              `Усі платні пакети ${brandName} (€5 / €15 / апгрейд +€10) — це разові покупки без автоподовження та прихованих списань.`,
             ],
           },
           {
@@ -461,7 +461,7 @@ export function getLegalDocument(
         {
           heading: "1. One-Time Purchases (No Subscriptions)",
           paragraphs: [
-            `All paid tiers on ${brandName} (Deep Archive €10, Full Citizenship Dossier €20, and +€10 upgrade) are one-time digital purchases. There are no recurring billing cycles or subscriptions to cancel.`,
+            `All paid tiers on ${brandName} (Deep Archive €5, Full Citizenship Dossier €15, and +€10 upgrade) are one-time digital purchases. There are no recurring billing cycles or subscriptions to cancel.`,
           ],
         },
         {

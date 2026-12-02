@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { triggerDeepResearchJob } from "@/lib/osint/deepResearchRunner";
+import { isLavaConfigured } from "@/lib/payments/lavaClient";
 import {
   getTreeScan,
   upgradeTreeScanTier,
@@ -69,6 +70,17 @@ function sanitizeAttachments(
 
 export async function POST(req: Request) {
   try {
+    const demoBypassAllowed = process.env.ALLOW_DEMO_UNLOCK === "true";
+    if (isLavaConfigured() && !demoBypassAllowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Direct unlock is disabled when payments are active. Use /api/checkout.",
+        },
+        { status: 402 }
+      );
+    }
+
     const body = (await req.json()) as {
       scanId?: string;
       targetTier?: string;

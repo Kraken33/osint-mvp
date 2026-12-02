@@ -124,8 +124,8 @@ export type PaidReportTier = Exclude<ReportTier, "locked">;
 
 export const TIER_PRICE_EUR: Record<PaidReportTier, number> = {
   basic: 0,
-  deep_archive: 10,
-  full_dossier: 20,
+  deep_archive: 5,
+  full_dossier: 15,
 };
 
 export const TIER_MAX_FILES: Record<PaidReportTier, number> = {

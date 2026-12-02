@@ -16,6 +16,7 @@ export type FunnelEventName =
   | "tier_switched"
   | "attachments_section_opened"
   | "attachment_added"
+  | "checkout_redirected"
   | "upgrade_confirmed"
   | "archive_letter_copied"
   | "dossier_print_clicked";

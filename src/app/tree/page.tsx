@@ -11,6 +11,8 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
+import type { LavaCurrency } from "@/lib/payments/lavaClient";
+import { startLavaCheckout } from "@/lib/payments/startCheckout";
 import {
   addParentsToTree,
   createInitialTree,
@@ -24,7 +26,6 @@ import {
   type TreeResearchStatusResponse,
   type TreeScanApiResponse,
   type TreeScanFullReport,
-  type TreeUnlockApiResponse,
   type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 
@@ -58,6 +59,7 @@ export default function TreeToolPage() {
   const [preferredTier, setPreferredTier] =
     useState<PaidReportTier>("deep_archive");
   const [isUnlocking, setIsUnlocking] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const t = TREE_TRANSLATIONS[locale];
   const quickTriggeredRef = useRef(false);
@@ -292,6 +294,7 @@ export default function TreeToolPage() {
         ? "deep_archive"
         : "full_dossier";
     setPreferredTier(resolvedPref);
+    setCheckoutError(null);
     setShowUnlockDialog(true);
     trackEvent("upgrade_modal_opened", {
       locale,
@@ -303,59 +306,58 @@ export default function TreeToolPage() {
 
   const handleConfirmUnlock = async (
     targetTier: PaidReportTier,
-    email?: string,
+    email: string,
+    currency: LavaCurrency,
     userContext?: UserResearchContextInput
   ) => {
     if (!scanData) return;
     setIsUnlocking(true);
+    setCheckoutError(null);
 
     try {
-      const res = await fetch("/api/tree-unlock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scanId: scanData.scanId,
-          targetTier,
-          email,
-          userNotes: userContext?.notes,
-          attachments: userContext?.attachments,
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const data = (await res.json()) as TreeUnlockApiResponse;
-      setTier(data.tier);
-      setFullReport(data.fullReport);
-      setDeepJob(data.deepJob);
-      if (data.deepArchiveAddon) setDeepArchiveAddon(data.deepArchiveAddon);
-      if (data.fullDossierAddon) setFullDossierAddon(data.fullDossierAddon);
-      setUnlocked(true);
-      setShowUnlockDialog(false);
-
-      trackEvent("upgrade_confirmed", {
-        locale,
+      const outcome = await startLavaCheckout({
         scanId: scanData.scanId,
         targetTier,
-        chargedEur: data.chargedEur,
-        hasEmail: Boolean(email?.trim()),
-        hasNotes: Boolean(userContext?.notes?.trim()),
-        filesCount: userContext?.attachments?.length ?? 0,
+        email,
+        currency,
+        locale,
+        userContext,
       });
+
+      if (outcome.alreadyUnlocked) {
+        setShowUnlockDialog(false);
+        return;
+      }
+
+      if (!outcome.redirected) {
+        setCheckoutError(outcome.error || t.tree.errorBanner);
+        setIsUnlocking(false);
+      }
     } catch (err) {
-      console.error("Failed to unlock report:", err);
-      setSearchError(t.tree.errorBanner);
-      setShowUnlockDialog(false);
-    } finally {
+      console.error("Failed to start checkout:", err);
+      setCheckoutError(t.tree.errorBanner);
       setIsUnlocking(false);
     }
   };
 
   const handleRetryDeepResearch = async () => {
     if (!scanData || tier === "locked" || tier === "basic") return;
-    await handleConfirmUnlock(tier);
+    try {
+      const res = await fetch("/api/tree-research-retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scanId: scanData.scanId }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        tier: ReportTier;
+        deepJob: DeepResearchJobState;
+      };
+      setTier(data.tier);
+      setDeepJob(data.deepJob);
+    } catch (err) {
+      console.error("Failed to retry deep research:", err);
+    }
   };
 
   const handleEditTree = () => {
@@ -510,10 +512,14 @@ export default function TreeToolPage() {
           open={showUnlockDialog}
           locale={locale}
           isUnlocking={isUnlocking}
+          checkoutError={checkoutError}
           currentTier={tier}
           initialSelectedTier={preferredTier}
           matchedCountries={scanData.teaser.matchedCountries}
-          onClose={() => setShowUnlockDialog(false)}
+          onClose={() => {
+            setCheckoutError(null);
+            setShowUnlockDialog(false);
+          }}
           onConfirmUnlock={handleConfirmUnlock}
         />
       )}

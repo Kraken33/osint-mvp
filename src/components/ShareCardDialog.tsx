@@ -146,7 +146,7 @@ export function ShareCardDialog({
                 </div>
               </div>
               <p className="mt-2.5 text-center text-[10px] text-slate-400">
-                rootsradar.app • Free Scan
+                rootsradar.cc • Free Scan
               </p>
             </div>
           </div>

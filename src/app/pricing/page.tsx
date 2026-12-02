@@ -4,7 +4,7 @@ import { PricingPageView } from "@/components/PricingPageView";
 export const metadata: Metadata = {
   title: "Pricing — Roots Radar",
   description:
-    "Transparent one-time pricing for Roots Radar: Free Live Scan (€0), Deep Archive (€10), and Full Citizenship Dossier (€20). No subscriptions.",
+    "Transparent one-time pricing for Roots Radar: Free Live Scan (€0), Deep Archive (€5), and Full Citizenship Dossier (€15). No subscriptions.",
 };
 
 export default function PricingPage() {

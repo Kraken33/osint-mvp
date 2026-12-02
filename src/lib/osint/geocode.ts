@@ -109,7 +109,7 @@ export async function geocodeBirthplace(
 
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "RootsRadarOSINT/1.0 (contact@rootsradar.app)",
+        "User-Agent": "RootsRadarOSINT/1.0 (contact@rootsradar.cc)",
         Accept: "application/json",
       },
       signal: controller.signal,

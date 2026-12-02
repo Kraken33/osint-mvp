@@ -21,6 +21,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://rootsradar.cc"
+  ),
   title:
     "Roots Radar — Check If Your Family Roots Qualify for an EU Passport or Residency",
   description:

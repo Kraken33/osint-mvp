@@ -45,7 +45,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
       "Every paid package on Roots Radar is a single one-time payment. No subscriptions, no recurring charges, and no hidden fees.",
     noSubBadge: "One-time purchase • No auto-renewal",
     upgradeNote:
-      "Already unlocked Deep Archive (€10)? You can upgrade to the Full Citizenship Dossier at any time by paying only the €10 difference.",
+      "Already unlocked Deep Archive (€5)? You can upgrade to the Full Citizenship Dossier at any time by paying only the €10 difference.",
     legalNote:
       "All reports are informational OSINT research dossiers across publicly accessible archives and historical borders — not formal legal advice. See our Terms of Service and 14-day Refund Policy below.",
     tiers: [
@@ -69,7 +69,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         id: "deep_archive",
         badge: "Most Popular",
         name: "Deep Archive",
-        price: "€10",
+        price: "€5",
         billingNote: "One-time payment • Incl. taxes where applicable",
         description:
           "Unlock every archival lead, exact fond/metric-book pointers, and ready-to-send archive letters.",
@@ -81,25 +81,25 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "Vision OCR analysis for up to 2 uploaded certificates (JPG/PNG/PDF) + family notes",
         ],
         highlighted: true,
-        cta: "Start Free Scan, Then Unlock €10",
+        cta: "Start Free Scan, Then Unlock €5",
       },
       {
         id: "full_dossier",
         badge: "Complete Audit",
         name: "Full Citizenship Dossier",
-        price: "€20",
+        price: "€15",
         billingNote: "One-time payment (or +€10 upgrade from Deep Archive)",
         description:
           "Deep legal-pathway research, blocker audit, and a printable 6–12 month citizenship action roadmap.",
         features: [
-          "Everything included in Deep Archive (€10)",
+          "Everything included in Deep Archive (€5)",
           "Country-by-country citizenship & residency pathway audit",
           "Legal blockers, document chain gaps & risk warnings",
           "Step-by-step 6–12 month action roadmap",
           "Printable PDF dossier layout",
           "Consular readiness audit for up to 5 uploaded certificates",
         ],
-        cta: "Start Free Scan, Then Unlock €20",
+        cta: "Start Free Scan, Then Unlock €15",
       },
     ],
   },
@@ -110,7 +110,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
       "Все платные тарифы Roots Radar — это разовая оплата. Без подписок, автопродлений и скрытых списаний.",
     noSubBadge: "Разовая оплата • Без подписок",
     upgradeNote:
-      "Уже открыли Deep Archive (€10)? Перейти на Full Citizenship Dossier можно в любой момент, доплатив только разницу €10.",
+      "Уже открыли Deep Archive (€5)? Перейти на Full Citizenship Dossier можно в любой момент, доплатив только разницу €10.",
     legalNote:
       "Все отчёты носят информационно-исследовательский характер (OSINT-поиск по открытым архивам и историческим границам) и не являются юридической консультацией. Подробнее — в Условиях использования и Политике возвратов ниже.",
     tiers: [
@@ -134,7 +134,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         id: "deep_archive",
         badge: "Популярный",
         name: "Deep Archive",
-        price: "€10",
+        price: "€5",
         billingNote: "Разовая оплата • Без автопродления",
         description:
           "Полный список находок, точные ориентиры фондов и метрических книг + готовые письма в архивы.",
@@ -146,25 +146,25 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "AI Vision OCR-анализ до 2 загруженных справок (JPG/PNG/PDF) + разбор семейных гипотез",
         ],
         highlighted: true,
-        cta: "Сначала бесплатный скан → €10",
+        cta: "Сначала бесплатный скан → €5",
       },
       {
         id: "full_dossier",
         badge: "Максимум",
         name: "Full Citizenship Dossier",
-        price: "€20",
+        price: "€15",
         billingNote: "Разовая оплата (или доплата +€10 с Deep Archive)",
         description:
           "Полный аудит оснований на паспорт/ВНЖ, проверка рисков и пошаговый план действий на 6–12 месяцев.",
         features: [
-          "Всё, что входит в Deep Archive (€10)",
+          "Всё, что входит в Deep Archive (€5)",
           "Аудит программ гражданства и ВНЖ по подходящим странам",
           "Выявление блокеров, пробелов в цепочке документов и рисков",
           "Пошаговая дорожная карта на 6–12 месяцев",
           "Версия досье для печати / сохранения в PDF",
           "Аудит готовности до 5 загруженных справок к подаче",
         ],
-        cta: "Сначала бесплатный скан → €20",
+        cta: "Сначала бесплатный скан → €15",
       },
     ],
   },
@@ -175,7 +175,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
       "Усі платні пакети Roots Radar — це разова оплата. Без підписок, автоподовжень і прихованих списань.",
     noSubBadge: "Разова оплата • Без підписок",
     upgradeNote:
-      "Вже відкрили Deep Archive (€10)? Перейти на Full Citizenship Dossier можна в будь-який момент, доплативши лише різницю €10.",
+      "Вже відкрили Deep Archive (€5)? Перейти на Full Citizenship Dossier можна в будь-який момент, доплативши лише різницю €10.",
     legalNote:
       "Усі звіти мають інформаційно-дослідницький характер (OSINT-пошук за відкритими архівами та історичними кордонами) і не є юридичною консультацією.",
     tiers: [
@@ -199,7 +199,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         id: "deep_archive",
         badge: "Популярний",
         name: "Deep Archive",
-        price: "€10",
+        price: "€5",
         billingNote: "Разова оплата • Без автоподовження",
         description:
           "Усі знахідки, орієнтири фондів та метричних книг + готові листи до архівів.",
@@ -211,25 +211,25 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "AI Vision OCR-аналіз до 2 завантажених довідок (JPG/PNG/PDF)",
         ],
         highlighted: true,
-        cta: "Спочатку безкоштовний скан → €10",
+        cta: "Спочатку безкоштовний скан → €5",
       },
       {
         id: "full_dossier",
         badge: "Максимум",
         name: "Full Citizenship Dossier",
-        price: "€20",
+        price: "€15",
         billingNote: "Разова оплата (або доплата +€10 з Deep Archive)",
         description:
           "Аудит програм громадянства/ПМП, перевірка ризиків і покроковий план на 6–12 місяців.",
         features: [
-          "Усе з Deep Archive (€10)",
+          "Усе з Deep Archive (€5)",
           "Аудит програм громадянства та ПМП за країнами",
           "Виявлення ризиків і прогалин у ланцюжку документів",
           "Покрокова дорожня карта на 6–12 місяців",
           "Друкована PDF-версія досьє",
           "Перевірка до 5 завантажених документів",
         ],
-        cta: "Спочатку безкоштовний скан → €20",
+        cta: "Спочатку безкоштовний скан → €15",
       },
     ],
   },

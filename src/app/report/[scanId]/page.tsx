@@ -2,8 +2,8 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, SearchX } from "lucide-react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, CheckCircle2, Loader2, SearchX } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
 import { RootsResultsView } from "@/components/RootsResultsView";
@@ -11,6 +11,11 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
+import type { LavaCurrency } from "@/lib/payments/lavaClient";
+import {
+  PENDING_CONTRACT_STORAGE_PREFIX,
+  startLavaCheckout,
+} from "@/lib/payments/startCheckout";
 import type {
   DeepArchiveAddon,
   DeepResearchJobState,
@@ -20,7 +25,6 @@ import type {
   TreeResearchStatusResponse,
   TreeScanApiResponse,
   TreeScanFullReport,
-  TreeUnlockApiResponse,
   UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 
@@ -34,7 +38,12 @@ const IDLE_JOB: DeepResearchJobState = {
 function SavedReportContent() {
   const router = useRouter();
   const params = useParams<{ scanId: string }>();
+  const searchParams = useSearchParams();
   const scanId = typeof params?.scanId === "string" ? params.scanId : "";
+  const paidParam = searchParams.get("paid") === "1";
+  const expectedTierParam = searchParams.get("tier") || undefined;
+  const paymentFailedParam = searchParams.get("payment_error") === "1";
+  const paymentCancelledParam = searchParams.get("payment_cancelled") === "1";
   const { locale } = useLocale();
   const t = TREE_TRANSLATIONS[locale];
 
@@ -53,6 +62,15 @@ function SavedReportContent() {
   const [preferredTier, setPreferredTier] =
     useState<PaidReportTier>("deep_archive");
   const [isUnlocking, setIsUnlocking] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [paymentBanner, setPaymentBanner] = useState<
+    "verifying" | "confirmed" | "failed" | "cancelled" | null
+  >(() => {
+    if (paidParam) return "verifying";
+    if (paymentFailedParam) return "failed";
+    if (paymentCancelledParam) return "cancelled";
+    return null;
+  });
 
   useEffect(() => {
     if (!scanId) return;
@@ -99,6 +117,98 @@ function SavedReportContent() {
     };
   }, [scanId]);
 
+  // Actively verify payment when returning from Lava.top (?paid=1)
+  useEffect(() => {
+    if (!scanId || !paidParam) return;
+    let cancelled = false;
+
+    const verifyPayment = async () => {
+      let contractId: string | undefined;
+      let storedAmountEur: number | undefined;
+      try {
+        const raw = window.sessionStorage.getItem(
+          `${PENDING_CONTRACT_STORAGE_PREFIX}${scanId}`
+        );
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            contractId?: string;
+            amountEur?: number;
+          };
+          contractId = parsed.contractId;
+          storedAmountEur = parsed.amountEur;
+        }
+      } catch {
+        // Ignore sessionStorage errors
+      }
+
+      for (let attempt = 0; attempt < 8 && !cancelled; attempt += 1) {
+        try {
+          const res = await fetch("/api/checkout/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              scanId,
+              contractId,
+              expectedTier: expectedTierParam,
+            }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as {
+              paid?: boolean;
+              tier?: ReportTier;
+              deepJob?: DeepResearchJobState;
+              fullReport?: TreeScanFullReport;
+              deepArchiveAddon?: DeepArchiveAddon | null;
+              fullDossierAddon?: FullDossierAddon | null;
+            };
+            if (data.paid && !cancelled) {
+              if (data.tier) setTier(data.tier);
+              if (data.fullReport) setFullReport(data.fullReport);
+              if (data.deepJob) setDeepJob(data.deepJob);
+              if (data.deepArchiveAddon) {
+                setDeepArchiveAddon(data.deepArchiveAddon);
+              }
+              if (data.fullDossierAddon) {
+                setFullDossierAddon(data.fullDossierAddon);
+              }
+              setUnlocked(true);
+              setPaymentBanner("confirmed");
+              try {
+                window.sessionStorage.removeItem(
+                  `${PENDING_CONTRACT_STORAGE_PREFIX}${scanId}`
+                );
+              } catch {
+                // Ignore
+              }
+              trackEvent("upgrade_confirmed", {
+                locale,
+                scanId,
+                targetTier: data.tier ?? expectedTierParam,
+                chargedEur: storedAmountEur,
+                provider: "lava",
+              });
+              window.history.replaceState(
+                null,
+                "",
+                `/report/${encodeURIComponent(scanId)}`
+              );
+              return;
+            }
+          }
+        } catch {
+          // Retry briefly
+        }
+
+        await new Promise((resolve) => window.setTimeout(resolve, 2500));
+      }
+    };
+
+    void verifyPayment();
+    return () => {
+      cancelled = true;
+    };
+  }, [scanId, paidParam, expectedTierParam, locale]);
+
   const shouldPoll =
     Boolean(scanId) &&
     (deepJob.status === "queued" || deepJob.status === "running");
@@ -139,48 +249,64 @@ function SavedReportContent() {
     } else {
       setPreferredTier("full_dossier");
     }
+    setCheckoutError(null);
     setShowUnlockDialog(true);
   };
 
   const handleConfirmUnlock = async (
     targetTier: PaidReportTier,
-    email?: string,
+    email: string,
+    currency: LavaCurrency,
     userContext?: UserResearchContextInput
   ) => {
     if (!scanId) return;
     setIsUnlocking(true);
+    setCheckoutError(null);
     try {
-      const res = await fetch("/api/tree-unlock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scanId,
-          targetTier,
-          email,
-          userNotes: userContext?.notes,
-          attachments: userContext?.attachments,
-        }),
+      const outcome = await startLavaCheckout({
+        scanId,
+        targetTier,
+        email,
+        currency,
+        locale,
+        userContext,
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as TreeUnlockApiResponse;
-      setTier(data.tier);
-      setFullReport(data.fullReport);
-      setDeepJob(data.deepJob);
-      if (data.deepArchiveAddon) setDeepArchiveAddon(data.deepArchiveAddon);
-      if (data.fullDossierAddon) setFullDossierAddon(data.fullDossierAddon);
-      setUnlocked(true);
-      setShowUnlockDialog(false);
+
+      if (outcome.alreadyUnlocked) {
+        setShowUnlockDialog(false);
+        setIsUnlocking(false);
+        return;
+      }
+
+      if (!outcome.redirected) {
+        setCheckoutError(outcome.error || t.tree.errorBanner);
+        setIsUnlocking(false);
+      }
     } catch (err) {
-      console.error("Failed to unlock saved report:", err);
-      setShowUnlockDialog(false);
-    } finally {
+      console.error("Failed to start checkout for saved report:", err);
+      setCheckoutError(t.tree.errorBanner);
       setIsUnlocking(false);
     }
   };
 
   const handleRetryDeepResearch = async () => {
-    if (tier === "locked" || tier === "basic") return;
-    await handleConfirmUnlock(tier);
+    if (!scanId || tier === "locked" || tier === "basic") return;
+    try {
+      const res = await fetch("/api/tree-research-retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scanId }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        tier: ReportTier;
+        deepJob: DeepResearchJobState;
+      };
+      setTier(data.tier);
+      setDeepJob(data.deepJob);
+    } catch (err) {
+      console.error("Failed to retry deep research:", err);
+    }
   };
 
   return (
@@ -188,6 +314,49 @@ function SavedReportContent() {
       <Header locale={locale} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-3 py-5 sm:space-y-8 sm:px-6 sm:py-10">
+        {paymentBanner && (
+          <div
+            className={`mx-auto flex max-w-3xl items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs font-medium sm:text-sm ${
+              paymentBanner === "confirmed"
+                ? "border-[#2A6F4E]/30 bg-[#EEF7F2] text-[#1E4F38]"
+                : paymentBanner === "verifying"
+                  ? "border-[#B8873B]/40 bg-[#FDF8EE] text-[#8A6120]"
+                  : "border-stone-300 bg-white text-slate-700"
+            }`}
+          >
+            {paymentBanner === "verifying" && (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+            )}
+            {paymentBanner === "confirmed" && (
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {paymentBanner === "verifying"
+                ? locale === "ru"
+                  ? "Проверяем подтверждение оплаты от Lava.top и запускаем Deep Research..."
+                  : locale === "uk"
+                    ? "Перевіряємо підтвердження оплати від Lava.top і запускаємо Deep Research..."
+                    : "Confirming payment with Lava.top and launching Deep Research..."
+                : paymentBanner === "confirmed"
+                  ? locale === "ru"
+                    ? "Оплата подтверждена! Полный пакет разблокирован — Deep Research уже запущен."
+                    : locale === "uk"
+                      ? "Оплату підтверджено! Пакет розблоковано — Deep Research вже запущено."
+                      : "Payment confirmed! Your package is unlocked and Deep Research is underway."
+                  : paymentBanner === "failed"
+                    ? locale === "ru"
+                      ? "Оплата не прошла. Вы можете попробовать снова или выбрать другую валюту (EUR / RUB)."
+                      : locale === "uk"
+                        ? "Оплата не пройшла. Спробуйте ще раз або оберіть іншу валюту (EUR / RUB)."
+                        : "Payment could not be completed. You can try again or choose another currency."
+                    : locale === "ru"
+                      ? "Оплата отменена. Бесплатный отчёт по-прежнему доступен ниже."
+                      : locale === "uk"
+                        ? "Оплату скасовано. Безкоштовний звіт залишається доступним нижче."
+                        : "Checkout was cancelled. Your free report remains available below."}
+            </span>
+          </div>
+        )}
         {loading && (
           <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-stone-200 bg-white p-10 text-center shadow-sm">
             <Loader2
@@ -267,10 +436,14 @@ function SavedReportContent() {
           open={showUnlockDialog}
           locale={locale}
           isUnlocking={isUnlocking}
+          checkoutError={checkoutError}
           currentTier={tier}
           initialSelectedTier={preferredTier}
           matchedCountries={scanData.teaser.matchedCountries}
-          onClose={() => setShowUnlockDialog(false)}
+          onClose={() => {
+            setCheckoutError(null);
+            setShowUnlockDialog(false);
+          }}
           onConfirmUnlock={handleConfirmUnlock}
         />
       )}

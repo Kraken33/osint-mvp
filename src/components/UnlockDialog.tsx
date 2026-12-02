@@ -23,6 +23,7 @@ import { NativeDialog } from "@/components/NativeDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { COUNTRY_META } from "@/lib/i18n/translations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
+import type { LavaCurrency } from "@/lib/payments/lavaClient";
 import {
   getUpgradeDeltaEur,
   TIER_MAX_FILES,
@@ -39,13 +40,15 @@ interface UnlockDialogProps {
   open: boolean;
   locale: Locale;
   isUnlocking: boolean;
+  checkoutError?: string | null;
   currentTier?: ReportTier;
   initialSelectedTier?: PaidReportTier;
   matchedCountries?: CountryCode[];
   onClose: () => void;
   onConfirmUnlock: (
     targetTier: PaidReportTier,
-    email?: string,
+    email: string,
+    currency: LavaCurrency,
     userContext?: UserResearchContextInput
   ) => void;
 }
@@ -85,6 +88,7 @@ export function UnlockDialog({
   open,
   locale,
   isUnlocking,
+  checkoutError,
   currentTier = "basic",
   initialSelectedTier,
   matchedCountries = [],
@@ -96,6 +100,7 @@ export function UnlockDialog({
   const notesId = useId();
   const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
   const t = TREE_TRANSLATIONS[locale];
   const p = t.pricing;
 
@@ -115,6 +120,8 @@ export function UnlockDialog({
 
   const [selectedTier, setSelectedTier] = useState<PaidReportTier>(defaultTier);
   const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [currency, setCurrency] = useState<LavaCurrency>("EUR");
   const [showExtraContext, setShowExtraContext] = useState(false);
   const [notes, setNotes] = useState("");
   const [attachments, setAttachments] = useState<UserAttachmentPayload[]>([]);
@@ -198,6 +205,20 @@ export function UnlockDialog({
   };
 
   const handleConfirm = () => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setEmailError(
+        locale === "ru"
+          ? "Введите корректный email для чека и ссылки на отчёт."
+          : locale === "uk"
+            ? "Введіть коректний email для чека та посилання на звіт."
+            : "Please enter a valid email address for your receipt and report link."
+      );
+      emailInputRef.current?.focus();
+      return;
+    }
+    setEmailError(null);
+
     const cleanNotes = notes.trim();
     const userContext: UserResearchContextInput | undefined =
       cleanNotes || visibleAttachments.length > 0
@@ -207,7 +228,7 @@ export function UnlockDialog({
               visibleAttachments.length > 0 ? visibleAttachments : undefined,
           }
         : undefined;
-    onConfirmUnlock(effectiveTier, email.trim() || undefined, userContext);
+    onConfirmUnlock(effectiveTier, trimmedEmail, currency, userContext);
   };
 
   return (
@@ -562,7 +583,84 @@ export function UnlockDialog({
           )}
         </div>
 
-        {/* Optional Email Capture for Background Deep Research (€10 / €20) */}
+        {/* Payment Currency Selector (EUR / RUB / USD via Lava.top) */}
+        <div className="mt-3 rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5">
+          <div className="text-xs font-semibold text-[#172B4D]">
+            {locale === "ru"
+              ? "Способ и валюта оплаты"
+              : locale === "uk"
+                ? "Валюта оплати"
+                : "Payment Currency"}
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {(
+              [
+                {
+                  code: "EUR",
+                  label: "EUR (€)",
+                  sub:
+                    locale === "ru"
+                      ? "Карты ЕС / мира"
+                      : locale === "uk"
+                        ? "Картки ЄС / світу"
+                        : "EU / Intl Cards",
+                },
+                {
+                  code: "RUB",
+                  label: "RUB (₽)",
+                  sub:
+                    locale === "ru"
+                      ? "Карты РФ / СБП"
+                      : locale === "uk"
+                        ? "Картки РФ / СБП"
+                        : "MIR / SBP",
+                },
+                {
+                  code: "USD",
+                  label: "USD ($)",
+                  sub:
+                    locale === "ru"
+                      ? "Visa / Mastercard"
+                      : locale === "uk"
+                        ? "Visa / Mastercard"
+                        : "Visa / Mastercard",
+                },
+              ] as const
+            ).map((opt) => {
+              const active = currency === opt.code;
+              return (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => setCurrency(opt.code)}
+                  className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                    active
+                      ? "border-[#172B4D] bg-white shadow-xs ring-1 ring-[#172B4D]/15"
+                      : "border-stone-200 bg-white/70 hover:border-stone-300"
+                  }`}
+                >
+                  <div className="text-xs font-bold text-[#172B4D]">
+                    {opt.label}
+                  </div>
+                  <div className="truncate text-[10px] text-slate-500">
+                    {opt.sub}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {currency !== "EUR" && (
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              {locale === "ru"
+                ? "Итоговая сумма в выбранной валюте автоматически рассчитывается платёжной системой Lava.top по текущему курсу."
+                : locale === "uk"
+                  ? "Підсумкова сума у вибраній валюті автоматично конвертується системою Lava.top за поточним курсом."
+                  : "Final amount in the selected currency is automatically converted by Lava.top at the live exchange rate."}
+            </p>
+          )}
+        </div>
+
+        {/* Required Email for Lava.top Checkout & Report Link */}
         <div className="mt-3 rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5">
           <label
             htmlFor={emailId}
@@ -570,17 +668,38 @@ export function UnlockDialog({
           >
             <Mail className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
             <span>{p.emailLabel}</span>
+            <span className="text-rose-600">*</span>
           </label>
           <input
+            ref={emailInputRef}
             id={emailId}
             type="email"
+            required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (emailError) setEmailError(null);
+            }}
             placeholder={p.emailPlaceholder}
             className="roots-input mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
           />
-          <p className="mt-1 text-[11px] text-slate-500">{p.emailHint}</p>
+          {emailError ? (
+            <p className="mt-1 text-xs font-medium text-rose-700">
+              {emailError}
+            </p>
+          ) : (
+            <p className="mt-1 text-[11px] text-slate-500">{p.emailHint}</p>
+          )}
         </div>
+
+        {checkoutError && (
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+          >
+            {checkoutError}
+          </div>
+        )}
 
         {/* Action Buttons */}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse sm:items-center">

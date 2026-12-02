@@ -7,9 +7,9 @@
 export const LEGAL_CONFIG = {
   brandName: "Roots Radar",
   siteUrl:
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://rootsradar.app",
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://rootsradar.cc",
   supportEmail:
-    process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || "support@rootsradar.app",
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || "support@rootsradar.cc",
   operatorName:
     process.env.NEXT_PUBLIC_LEGAL_NAME?.trim() || "Roots Radar (Operator Name)",
   operatorAddress:

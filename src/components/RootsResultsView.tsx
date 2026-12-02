@@ -290,14 +290,14 @@ export function RootsResultsView({
               {t.lockedSubtitle}
             </p>
 
-            {/* Quick 3-tier anchor strip (€5 / €10 / €20) */}
+            {/* Quick 3-tier anchor strip (€0 / €5 / €15) */}
             <div className="mt-4 grid grid-cols-3 gap-1.5 text-center">
               <button
                 type="button"
                 onClick={() => onOpenUnlock("basic")}
                 className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-2 transition hover:border-[#172B4D]"
               >
-                <div className="text-sm font-extrabold text-[#172B4D]">€5</div>
+                <div className="text-sm font-extrabold text-[#172B4D]">€0</div>
                 <div className="truncate text-[10px] font-medium text-slate-500">
                   {pricingTiers.basic.name}
                 </div>
@@ -307,7 +307,7 @@ export function RootsResultsView({
                 onClick={() => onOpenUnlock("deep_archive")}
                 className="rounded-xl border border-[#B8873B]/60 bg-[#FDF8EE] p-2 transition hover:border-[#172B4D]"
               >
-                <div className="text-sm font-extrabold text-[#8A6120]">€10</div>
+                <div className="text-sm font-extrabold text-[#8A6120]">€5</div>
                 <div className="truncate text-[10px] font-semibold text-[#8A6120]">
                   {pricingTiers.deep_archive.name}
                 </div>
@@ -317,7 +317,7 @@ export function RootsResultsView({
                 onClick={() => onOpenUnlock("full_dossier")}
                 className="rounded-xl border border-[#172B4D]/30 bg-[#172B4D]/5 p-2 transition hover:border-[#172B4D]"
               >
-                <div className="text-sm font-extrabold text-[#172B4D]">€20</div>
+                <div className="text-sm font-extrabold text-[#172B4D]">€15</div>
                 <div className="truncate text-[10px] font-semibold text-[#172B4D]">
                   {pricingTiers.full_dossier.name}
                 </div>
@@ -686,10 +686,10 @@ export function RootsResultsView({
                   </h3>
                   <p className="text-xs leading-relaxed text-slate-600">
                     {locale === "ru"
-                      ? "Точные названия областных/зарубежных архивов, номера фондов, ссылки и готовые письма-запросы на языке страны откроются в пакете «Расширенный архивный» (€10)."
+                      ? "Точные названия областных/зарубежных архивов, номера фондов, ссылки и готовые письма-запросы на языке страны откроются в пакете «Расширенный архивный» (€5)."
                       : locale === "uk"
-                        ? "Точні назви обласних/закордонних архівів, номери фондів, посилання та готові листи-запити мовою країни відкриються в пакеті «Розширений архівний» (€10)."
-                        : "Exact regional/national archive institutions, fond locations, direct links, and ready-to-send inquiry letters unlock in the €10 Deep Archive package."}
+                        ? "Точні назви обласних/закордонних архівів, номери фондів, посилання та готові листи-запити мовою країни відкриються в пакеті «Розширений архівний» (€5)."
+                        : "Exact regional/national archive institutions, fond locations, direct links, and ready-to-send inquiry letters unlock in the €5 Deep Archive package."}
                   </p>
                 </div>
                 <button
