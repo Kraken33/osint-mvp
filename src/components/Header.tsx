@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
-import { LANDING_TRANSLATIONS } from "@/lib/i18n/landingTranslations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type { Locale } from "@/lib/types";
 
@@ -16,7 +15,6 @@ export function Header({ locale }: HeaderProps) {
   const pathname = usePathname();
   const isLanding = pathname === "/";
   const t = TREE_TRANSLATIONS[locale].header;
-  const landingTagline = LANDING_TRANSLATIONS[locale].headerTagline;
 
   return (
     <header className="safe-top-bar sticky top-0 z-30 border-b border-stone-200/90 bg-[#F8F7F4]/92 backdrop-blur-md">
@@ -55,13 +53,16 @@ export function Header({ locale }: HeaderProps) {
               <span>{t.promisePill}</span>
             </div>
           ) : (
-            <Link
-              href="/tree"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2.5 py-1 text-[11px] font-medium text-[#8A6120] transition-colors hover:border-[#B8873B]/60 hover:bg-[#FAF1DD] sm:px-3 sm:text-xs"
-            >
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2.5 py-1 text-[11px] font-medium text-[#8A6120] sm:px-3 sm:text-xs">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#B8873B]" aria-hidden="true" />
-              <span>{landingTagline}</span>
-            </Link>
+              <span>
+                {locale === "ru"
+                  ? "Бесплатный старт"
+                  : locale === "uk"
+                    ? "Безкоштовний старт"
+                    : "Free Start"}
+              </span>
+            </div>
           )}
         </div>
       </div>

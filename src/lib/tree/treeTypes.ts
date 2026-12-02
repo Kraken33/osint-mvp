@@ -18,6 +18,57 @@ export type PersonRelation =
 
 export type TreeGeneration = 0 | 1 | 2 | 3;
 
+export type UserIntent = "citizenship" | "genealogy";
+
+export type OnboardingEntryMode = "quick" | "wizard" | "tree";
+
+export type GenealogyFocus =
+  | "surname_origin"
+  | "town_history"
+  | "relatives"
+  | "war_archives";
+
+export interface GeocodedMapPlace {
+  id: string;
+  kind: "ancestor" | "archive_lead";
+  label: string;
+  place: string;
+  birthYear?: string;
+  lat: number;
+  lon: number;
+  country?: CountryCode;
+  matchedBorderIds: string[];
+  note?: string;
+  sourceName?: string;
+}
+
+export interface SurnameVariantPreview {
+  surname: string;
+  cyrillic: string;
+  latinPrimary: string;
+  variants: string[];
+}
+
+export interface TownHistoricalContext {
+  ancestorName: string;
+  place: string;
+  birthYear?: string;
+  historicalRegion: string;
+  summary: string;
+}
+
+export interface FreePathwayPreview {
+  id: string;
+  country: CountryCode;
+  programTitle: string;
+  legalBasis: string;
+  confidence: ConfidenceLevel;
+  summary: string;
+  languageRequirement: string;
+  benefitsToday: string[];
+  matchedReason: string;
+}
+
 export interface TreePerson {
   id: string;
   generation: TreeGeneration;
@@ -82,6 +133,10 @@ export interface RealBorderFinding {
 }
 
 export interface TreeScanTeaser {
+  intent?: UserIntent;
+  entryMode?: OnboardingEntryMode;
+  knowsBenefits?: boolean;
+  genealogyFocus?: GenealogyFocus[];
   matchedCountries: CountryCode[];
   totalLeads: number;
   totalSourcesChecked: number;
@@ -101,7 +156,10 @@ export interface TreeScanTeaser {
 }
 
 export interface TreeScanFullReport {
+  intent?: UserIntent;
+  entryMode?: OnboardingEntryMode;
   executiveSummary: string;
+  familyStory?: string;
   gapAnalysis?: string;
   recommendedDeepActions?: string[];
   matchedCountries: CountryCode[];
@@ -109,6 +167,10 @@ export interface TreeScanFullReport {
   borderFindings: RealBorderFinding[];
   archiveGuides: RealArchiveGuide[];
   deepLinks: DeepHuntLink[];
+  geocodedPlaces?: GeocodedMapPlace[];
+  surnameVariants?: SurnameVariantPreview[];
+  townContexts?: TownHistoricalContext[];
+  freePathwayPreviews?: FreePathwayPreview[];
   surnameSignals: Array<{
     surname: string;
     origin: string;

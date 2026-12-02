@@ -9,7 +9,7 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} ${posthogHosts}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${posthogHosts}`,
+  `img-src 'self' data: blob: https://server.arcgisonline.com https://*.basemaps.cartocdn.com ${posthogHosts}`,
   "font-src 'self' data:",
   `connect-src 'self' ${posthogHosts}`,
   "worker-src 'self' blob:",

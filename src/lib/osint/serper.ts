@@ -5,7 +5,11 @@ import {
 } from "@/lib/security/requestValidation";
 import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
 import { generateSurnameVariants } from "@/lib/translit/variants";
-import type { TreePerson } from "@/lib/tree/treeTypes";
+import type {
+  GenealogyFocus,
+  TreePerson,
+  UserIntent,
+} from "@/lib/tree/treeTypes";
 import type { CountryCode, SurnameSignal } from "@/lib/types";
 
 export interface SerperEvidenceItem {
@@ -98,8 +102,16 @@ export function buildOsintQueries(params: {
   people: TreePerson[];
   surnameSignals: SurnameSignal[];
   matchedCountries: CountryCode[];
+  intent?: UserIntent;
+  genealogyFocus?: GenealogyFocus[];
 }): PlannedQuery[] {
-  const { people, matchedCountries } = params;
+  const {
+    people,
+    matchedCountries,
+    intent = "citizenship",
+    genealogyFocus = [],
+  } = params;
+  const isGenealogy = intent === "genealogy";
 
   // Prefer older generations (parents, grandparents, great-grandparents) for privacy & historical relevance.
   // Only fall back to self's surname if user didn't fill older generations.
@@ -175,9 +187,10 @@ export function buildOsintQueries(params: {
     }
   }
 
-  // 2. Public genealogy trees (WikiTree + Geni) for top 2 surnames
+  // 2. Public genealogy trees (WikiTree + Geni + VGD forum for genealogy intent) for top 2 surnames
   for (const anchor of surnameAnchors.slice(0, 2)) {
     const variants = generateSurnameVariants(sanitizeSearchTerm(anchor.surname, 60));
+    const cyr = sanitizeSearchTerm(variants.cyrillic, 60);
     const latTerms = Array.from(
       new Set([variants.latinPrimary, ...variants.variants.slice(0, 2)])
     )
@@ -188,12 +201,47 @@ export function buildOsintQueries(params: {
       .join(" OR ");
     const place = sanitizeSearchTerm(anchor.person.birthPlace, 80);
 
+    if (isGenealogy && cyr) {
+      pushQuery({
+        tag: "vgd_genealogy_forum",
+        q: `(site:forum.vgd.ru OR site:familio.org) "${cyr}"${place ? ` "${place}"` : ""}`,
+        num: 5,
+        linkedAncestorName: anchor.label,
+      });
+    }
+
     if (latTerms) {
       pushQuery({
         tag: "genealogy_trees",
         q: `(site:wikitree.com OR site:geni.com) (${latTerms})${place ? ` "${place}"` : ""}`,
         num: 5,
         linkedAncestorName: anchor.label,
+      });
+    }
+  }
+
+  // 2b. Optional WWII / military archive mentions for genealogy mode
+  if (
+    isGenealogy &&
+    surnameAnchors[0] &&
+    (genealogyFocus.length === 0 || genealogyFocus.includes("war_archives"))
+  ) {
+    const a = surnameAnchors[0];
+    const v = generateSurnameVariants(sanitizeSearchTerm(a.surname, 60));
+    const cyr = sanitizeSearchTerm(v.cyrillic, 60);
+    const fatherStem = sanitizeSearchTerm(
+      extractFatherNameFromPatronymic(a.person.middleName) ?? "",
+      40
+    );
+    const place = sanitizeSearchTerm(a.person.birthPlace, 80);
+    if (cyr) {
+      pushQuery({
+        tag: "war_memory_archives",
+        q: `(site:pamyat-naroda.ru OR site:obd-memorial.ru OR site:gwar.mil.ru) "${cyr}"${
+          fatherStem ? ` "${fatherStem}"` : place ? ` "${place}"` : ""
+        }`,
+        num: 5,
+        linkedAncestorName: a.label,
       });
     }
   }
@@ -220,10 +268,11 @@ export function buildOsintQueries(params: {
     }
 
     if (
-      matchedCountries.includes("DE") ||
-      matchedCountries.includes("IL") ||
-      matchedCountries.includes("RO") ||
-      matchedCountries.includes("PL")
+      !isGenealogy &&
+      (matchedCountries.includes("DE") ||
+        matchedCountries.includes("IL") ||
+        matchedCountries.includes("RO") ||
+        matchedCountries.includes("PL"))
     ) {
       const targetAnchor =
         surnameAnchors.find((a) =>
@@ -265,9 +314,13 @@ export function buildOsintQueries(params: {
 
     pushQuery({
       tag: "local_archive_guide",
-      q: `"${place}" (archive OR архив OR archiwum) ("vital records" OR "метрические книги" OR "księgi metrykalne" OR "ЗАГС" OR "Standesamt")${
-        yearHint ? ` ${yearHint}` : ""
-      }`,
+      q: isGenealogy
+        ? `"${place}" ("метрические книги" OR "губерния" OR "уезд" OR "история" OR "архив" OR "księgi metrykalne")${
+            yearHint ? ` ${yearHint}` : ""
+          }`
+        : `"${place}" (archive OR архив OR archiwum) ("vital records" OR "метрические книги" OR "księgi metrykalne" OR "ЗАГС" OR "Standesamt")${
+            yearHint ? ` ${yearHint}` : ""
+          }`,
       num: 4,
       linkedAncestorName: label,
     });
@@ -358,6 +411,8 @@ export async function runSerperOsintSearch(params: {
   people: TreePerson[];
   surnameSignals: SurnameSignal[];
   matchedCountries: CountryCode[];
+  intent?: UserIntent;
+  genealogyFocus?: GenealogyFocus[];
 }): Promise<{
   queriesExecuted: number;
   evidence: SerperEvidenceItem[];

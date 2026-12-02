@@ -8,6 +8,7 @@ import {
   type FamilyTreeState,
   type TreeScanFullReport,
   type TreeScanTeaser,
+  type UserIntent,
 } from "@/lib/tree/treeTypes";
 import type { Locale } from "@/lib/types";
 
@@ -292,9 +293,13 @@ function getTreeResultCache(): Map<string, CachedTreeScanResult> {
 }
 
 /**
- * Deterministic hash of the normalized family tree + locale for 24h caching & duplicate detection.
+ * Deterministic hash of the normalized family tree + locale + intent for 24h caching & duplicate detection.
  */
-export function computeTreeHash(tree: FamilyTreeState, locale: Locale): string {
+export function computeTreeHash(
+  tree: FamilyTreeState,
+  locale: Locale,
+  intent: UserIntent = "citizenship"
+): string {
   const normalized = Object.values(tree)
     .filter(hasPersonAnyName)
     .sort((a, b) => a.id.localeCompare(b.id))
@@ -309,14 +314,16 @@ export function computeTreeHash(tree: FamilyTreeState, locale: Locale): string {
 
   return crypto
     .createHash("sha256")
-    .update(JSON.stringify({ locale, people: normalized }))
+    .update(JSON.stringify({ locale, intent, people: normalized }))
     .digest("hex")
     .slice(0, 32);
 }
 
 const EXAMPLE_TREE_HASHES = new Set<string>(
-  (["ru", "uk", "en"] as const).map((loc) =>
-    computeTreeHash(createExampleTree(loc), loc)
+  (["ru", "uk", "en"] as const).flatMap((loc) =>
+    (["citizenship", "genealogy"] as const).map((intent) =>
+      computeTreeHash(createExampleTree(loc), loc, intent)
+    )
   )
 );
 

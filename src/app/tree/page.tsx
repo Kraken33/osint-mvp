@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Clock, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock, Plus, Sparkles, Trees } from "lucide-react";
+import { CitizenshipTreeWizard } from "@/components/CitizenshipTreeWizard";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
 import { RootsResultsView } from "@/components/RootsResultsView";
@@ -12,6 +13,7 @@ import { SimulatedSearchView } from "@/components/SimulatedSearchView";
 import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
 import { trackEvent } from "@/lib/analytics/track";
+import { ONBOARDING_TRANSLATIONS } from "@/lib/i18n/onboardingTranslations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type {
   LavaCurrency,
@@ -32,11 +34,15 @@ import {
   type DeepResearchJobState,
   type FamilyTreeState,
   type FullDossierAddon,
+  type GenealogyFocus,
+  type OnboardingEntryMode,
   type PaidReportTier,
+  type PersonRelation,
   type ReportTier,
   type TreeResearchStatusResponse,
   type TreeScanApiResponse,
   type TreeScanFullReport,
+  type UserIntent,
   type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 
@@ -51,10 +57,65 @@ const IDLE_JOB: DeepResearchJobState = {
 
 const TREE_STORAGE_KEY = "roots_radar_tree_v1";
 
+const RELATION_TO_NODE_ID: Record<PersonRelation, string> = {
+  self: "self",
+  mother: "self.m",
+  father: "self.f",
+  maternal_gm: "self.m.m",
+  maternal_gf: "self.m.f",
+  paternal_gm: "self.f.m",
+  paternal_gf: "self.f.f",
+  great_gm: "self.m.m.m",
+  great_gf: "self.m.m.f",
+};
+
+function buildQuickAncestorTree(params: {
+  relation: PersonRelation;
+  firstName: string;
+  lastName: string;
+  middleName: string;
+  birthPlace: string;
+  birthYear: string;
+}): FamilyTreeState {
+  const targetNodeId = RELATION_TO_NODE_ID[params.relation] ?? "self.m.m";
+  let next = createInitialTree();
+  const parts = targetNodeId.split(".");
+  let current = "self";
+  for (let i = 1; i < parts.length; i += 1) {
+    next = addParentsToTree(next, current);
+    current = `${current}.${parts[i]}`;
+  }
+  if (next[targetNodeId]) {
+    next[targetNodeId] = {
+      ...next[targetNodeId],
+      firstName: params.firstName,
+      lastName: params.lastName,
+      middleName: params.middleName,
+      birthPlace: params.birthPlace,
+      birthYear: params.birthYear,
+    };
+  }
+  return next;
+}
+
+const GENEALOGY_FOCUS_KEYS: GenealogyFocus[] = [
+  "surname_origin",
+  "town_history",
+  "relatives",
+  "war_archives",
+];
+
 export default function TreeToolPage() {
   const router = useRouter();
   const { locale } = useLocale();
   const [phase, setPhase] = useState<FunnelPhase>("tree");
+  const [intent, setIntent] = useState<UserIntent>("citizenship");
+  const [entryMode, setEntryMode] = useState<OnboardingEntryMode>("wizard");
+  const [knowsBenefits, setKnowsBenefits] = useState<boolean | undefined>(
+    undefined
+  );
+  const [genealogyFocus, setGenealogyFocus] = useState<GenealogyFocus[]>([]);
+
   const [tree, setTree] = useState<FamilyTreeState>(() => createInitialTree());
   const [scanData, setScanData] = useState<TreeScanApiResponse | null>(null);
   const [tier, setTier] = useState<ReportTier>("locked");
@@ -80,6 +141,7 @@ export default function TreeToolPage() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const t = TREE_TRANSLATIONS[locale];
+  const ot = ONBOARDING_TRANSLATIONS[locale];
   const quickTriggeredRef = useRef(false);
 
   const handleTreeChange = useCallback((next: FamilyTreeState) => {
@@ -92,7 +154,20 @@ export default function TreeToolPage() {
   }, []);
 
   const runLiveScan = useCallback(
-    async (targetTree: FamilyTreeState) => {
+    async (
+      targetTree: FamilyTreeState,
+      scanOpts?: {
+        intent?: UserIntent;
+        entryMode?: OnboardingEntryMode;
+        knowsBenefits?: boolean;
+        genealogyFocus?: GenealogyFocus[];
+      }
+    ) => {
+      const resolvedIntent = scanOpts?.intent ?? intent;
+      const resolvedEntryMode = scanOpts?.entryMode ?? entryMode;
+      const resolvedKnows = scanOpts?.knowsBenefits ?? knowsBenefits;
+      const resolvedFocus = scanOpts?.genealogyFocus ?? genealogyFocus;
+
       const filledPeople = Object.values(targetTree).filter(hasPersonAnyName);
       const maxGen = filledPeople.reduce((m, p) => Math.max(m, p.generation), 0);
       const hasBirthPlace = filledPeople.some((p) =>
@@ -105,6 +180,9 @@ export default function TreeToolPage() {
 
       trackEvent("scan_started", {
         locale,
+        intent: resolvedIntent,
+        entryMode: resolvedEntryMode,
+        knowsBenefits: resolvedKnows,
         peopleCount: filledPeople.length,
         generations: maxGen + 1,
         hasBirthPlace,
@@ -121,18 +199,25 @@ export default function TreeToolPage() {
       setFullDossierAddon(null);
       setUnlocked(false);
       setShowUnlockDialog(false);
+      window.scrollTo({ top: 0, behavior: "instant" });
+      window.requestAnimationFrame(() => {
         window.scrollTo({ top: 0, behavior: "instant" });
-        window.requestAnimationFrame(() => {
-          window.scrollTo({ top: 0, behavior: "instant" });
-        });
-        setIsSearching(true);
-        setPhase("searching");
+      });
+      setIsSearching(true);
+      setPhase("searching");
 
       try {
         const res = await fetch("/api/tree-scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tree: targetTree, locale }),
+          body: JSON.stringify({
+            tree: targetTree,
+            locale,
+            intent: resolvedIntent,
+            entryMode: resolvedEntryMode,
+            knowsBenefits: resolvedKnows,
+            genealogyFocus: resolvedFocus,
+          }),
         });
 
         if (!res.ok) {
@@ -174,6 +259,8 @@ export default function TreeToolPage() {
 
         trackEvent("scan_completed", {
           locale,
+          intent: resolvedIntent,
+          entryMode: resolvedEntryMode,
           scanId: data.scanId,
           leadsCount: data.teaser.totalLeads,
           bordersCount: data.teaser.borderMatchesCount,
@@ -182,7 +269,6 @@ export default function TreeToolPage() {
           durationMs: Date.now() - startedAt,
         });
 
-        // Persist scanId in URL & localStorage so F5 or returning from payment restores the report
         saveLastReportId(data.scanId);
         window.history.replaceState(
           null,
@@ -208,37 +294,70 @@ export default function TreeToolPage() {
         setPhase("tree");
       }
     },
-    [locale, t.tree.errorBanner]
+    [entryMode, genealogyFocus, intent, knowsBenefits, locale, t.tree.errorBanner]
   );
 
-  // Hydrate saved tree from localStorage, handle ?quick=1 from landing widget, or restore ?scanId=...
+  // Hydrate URL intent/mode, handle ?quick=1 from 3-step onboarding, or restore ?scanId=...
   useEffect(() => {
     let cancelled = false;
 
     void (async () => {
       const searchParams = new URLSearchParams(window.location.search);
+      const urlIntent: UserIntent =
+        searchParams.get("intent") === "genealogy"
+          ? "genealogy"
+          : "citizenship";
+      const rawMode = searchParams.get("mode");
+      const urlMode: OnboardingEntryMode =
+        rawMode === "quick" || rawMode === "wizard" || rawMode === "tree"
+          ? rawMode
+          : urlIntent === "genealogy"
+            ? "tree"
+            : "wizard";
+      const urlKnowsParam = searchParams.get("knowsBenefits");
+      const urlKnows =
+        urlKnowsParam === "1"
+          ? true
+          : urlKnowsParam === "0"
+            ? false
+            : undefined;
+
+      setIntent(urlIntent);
+      setEntryMode(urlMode);
+      if (typeof urlKnows === "boolean") setKnowsBenefits(urlKnows);
+
       const isQuick = searchParams.get("quick") === "1";
       const quickSurname = searchParams.get("surname")?.trim() ?? "";
+      const quickFirstName = searchParams.get("firstName")?.trim() ?? "";
+      const quickMiddleName = searchParams.get("middleName")?.trim() ?? "";
       const quickPlace = searchParams.get("place")?.trim() ?? "";
       const quickYear = searchParams.get("year")?.trim() ?? "";
+      const rawRelation = searchParams.get("relation") as PersonRelation | null;
+      const quickRelation: PersonRelation =
+        rawRelation && rawRelation in RELATION_TO_NODE_ID
+          ? rawRelation
+          : "maternal_gm";
 
-      if (isQuick && (quickSurname || quickPlace)) {
+      if (isQuick && (quickSurname || quickFirstName || quickPlace)) {
         if (quickTriggeredRef.current) return;
         quickTriggeredRef.current = true;
 
-        let quickTree = createInitialTree();
-        quickTree = addParentsToTree(quickTree, "self");
-        quickTree = addParentsToTree(quickTree, "self.m");
-        quickTree["self.m.m"] = {
-          ...quickTree["self.m.m"],
+        const quickTree = buildQuickAncestorTree({
+          relation: quickRelation,
+          firstName: quickFirstName,
           lastName: quickSurname,
+          middleName: quickMiddleName,
           birthPlace: quickPlace,
           birthYear: quickYear,
-        };
+        });
 
         handleTreeChange(quickTree);
         window.history.replaceState(null, "", "/tree");
-        await runLiveScan(quickTree);
+        await runLiveScan(quickTree, {
+          intent: urlIntent,
+          entryMode: "quick",
+          knowsBenefits: urlKnows,
+        });
         return;
       }
 
@@ -265,6 +384,8 @@ export default function TreeToolPage() {
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as TreeScanApiResponse;
         if (cancelled) return;
+        if (data.teaser.intent) setIntent(data.teaser.intent);
+        if (data.teaser.entryMode) setEntryMode(data.teaser.entryMode);
         setScanData(data);
         setTier(data.tier);
         setUnlocked(data.unlocked);
@@ -293,7 +414,7 @@ export default function TreeToolPage() {
     ).slice(0, 6);
   }, [tree]);
 
-  // Poll background Deep Research job while queued or running (€10 & €20 tiers)
+  // Poll background Deep Research job while queued or running
   const shouldPollDeepJob =
     Boolean(scanData?.scanId) &&
     (deepJob.status === "queued" || deepJob.status === "running");
@@ -330,7 +451,7 @@ export default function TreeToolPage() {
     };
   }, [shouldPollDeepJob, scanData?.scanId]);
 
-  // Auto-verify any pending Lava.top payment when returning to /tree via browser Back (Apple Pay / SBP)
+  // Auto-verify any pending Lava.top payment when returning via browser Back
   useEffect(() => {
     let checking = false;
 
@@ -391,10 +512,9 @@ export default function TreeToolPage() {
   }, [scanData?.scanId, locale, router]);
 
   useEffect(() => {
-    trackEvent("tree_viewed", { locale });
-  }, [locale]);
+    trackEvent("tree_viewed", { locale, intent, entryMode });
+  }, [entryMode, intent, locale]);
 
-  // Reset checkout spinner when user returns from Lava.top via browser Back (bfcache)
   useEffect(() => {
     if (!isUnlocking) return;
     const resetUnlocking = () => setIsUnlocking(false);
@@ -415,6 +535,23 @@ export default function TreeToolPage() {
     void runLiveScan(tree);
   };
 
+  const handleExpandGrandparents = () => {
+    let next = addParentsToTree(tree, "self");
+    next = addParentsToTree(next, "self.m");
+    next = addParentsToTree(next, "self.f");
+    handleTreeChange(next);
+  };
+
+  const toggleGenealogyFocus = (key: GenealogyFocus) => {
+    setGenealogyFocus((prev) => {
+      const next = prev.includes(key)
+        ? prev.filter((item) => item !== key)
+        : [...prev, key];
+      trackEvent("genealogy_focus_selected", { locale, focus: next });
+      return next;
+    });
+  };
+
   const handleOpenUnlock = (pref?: PaidReportTier) => {
     const resolvedPref: PaidReportTier = pref
       ? pref
@@ -424,12 +561,6 @@ export default function TreeToolPage() {
     setPreferredTier(resolvedPref);
     setCheckoutError(null);
     setShowUnlockDialog(true);
-    trackEvent("upgrade_modal_opened", {
-      locale,
-      scanId: scanData?.scanId,
-      preferredTier: resolvedPref,
-      currentTier: tier,
-    });
   };
 
   const handleConfirmUnlock = async (
@@ -456,6 +587,7 @@ export default function TreeToolPage() {
 
       if (outcome.alreadyUnlocked) {
         setShowUnlockDialog(false);
+        setIsUnlocking(false);
         return;
       }
 
@@ -493,6 +625,9 @@ export default function TreeToolPage() {
   const handleEditTree = () => {
     setShowUnlockDialog(false);
     setSearchError(null);
+    if (intent === "citizenship" && entryMode === "quick") {
+      setEntryMode("wizard");
+    }
     setPhase("tree");
   };
 
@@ -511,78 +646,158 @@ export default function TreeToolPage() {
     setPhase("tree");
   };
 
-  const hasStickyBottomBar =
-    phase === "tree" ||
-    (phase === "results" &&
-      (!unlocked || tier === "basic" || tier === "deep_archive"));
+  const isVisualTreeVisible =
+    phase === "tree" && (intent === "genealogy" || entryMode === "tree");
+
+  const hasStickyBottomBar = isVisualTreeVisible;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <Header locale={locale} />
 
       <main
-        className={`mx-auto w-full max-w-6xl flex-1 space-y-5 px-3 py-5 sm:space-y-8 sm:px-6 sm:py-10 ${
+        className={`mx-auto w-full max-w-6xl flex-1 space-y-5 px-3 py-5 sm:space-y-7 sm:px-6 sm:py-9 ${
           hasStickyBottomBar ? "pb-28 md:pb-10" : ""
         }`}
       >
         {phase === "tree" && (
-          <section className="mx-auto max-w-2xl text-center">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-3 py-1 text-[11px] font-semibold text-[#8A6120] sm:mb-4 sm:px-3.5 sm:text-xs">
-              <Sparkles
-                className="h-3.5 w-3.5 text-[#B8873B]"
-                aria-hidden="true"
-              />
-              <span>{t.hero.badge}</span>
+          <div className="mx-auto max-w-3xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {locale === "ru"
+                    ? "Изменить цель поиска"
+                    : locale === "uk"
+                      ? "Змінити мету пошуку"
+                      : "Change goal"}
+                </span>
+              </Link>
+
+              <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIntent("citizenship");
+                    setEntryMode("wizard");
+                  }}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    intent === "citizenship"
+                      ? "bg-[#172B4D] text-white"
+                      : "text-slate-600 hover:text-[#172B4D]"
+                  }`}
+                >
+                  {locale === "ru"
+                    ? "Гражданство"
+                    : locale === "uk"
+                      ? "Громадянство"
+                      : "Citizenship"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIntent("genealogy");
+                    setEntryMode("tree");
+                  }}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    intent === "genealogy"
+                      ? "bg-[#172B4D] text-white"
+                      : "text-slate-600 hover:text-[#172B4D]"
+                  }`}
+                >
+                  {locale === "ru"
+                    ? "Генеалогия"
+                    : locale === "uk"
+                      ? "Генеалогія"
+                      : "Genealogy"}
+                </button>
+              </div>
             </div>
 
-            <h1 className="text-[clamp(1.5rem,1.1rem+2.2vw,2.5rem)] font-extrabold leading-tight tracking-tight text-[#172B4D]">
-              {t.hero.title}
-            </h1>
+            {intent === "genealogy" ? (
+              <section className="space-y-3 text-center">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-3 py-1 text-[11px] font-semibold text-[#8A6120] sm:text-xs">
+                  <Trees className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
+                  <span>{ot.genealogySetup.badge}</span>
+                </div>
+                <h1 className="text-[clamp(1.45rem,1.1rem+2vw,2.35rem)] font-extrabold leading-tight tracking-tight text-[#172B4D]">
+                  {ot.genealogySetup.title}
+                </h1>
+                <p className="mx-auto max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+                  {ot.genealogySetup.subtitle}
+                </p>
 
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:mt-3 sm:text-base">
-              {t.hero.subtitle}
-            </p>
+                {/* Optional Genealogy Focus Chips */}
+                <div className="pt-1 space-y-2">
+                  <div className="text-[11px] font-bold text-slate-500">
+                    {ot.genealogySetup.focusLabel}
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {GENEALOGY_FOCUS_KEYS.map((fk) => {
+                      const active = genealogyFocus.includes(fk);
+                      return (
+                        <button
+                          key={fk}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => toggleGenealogyFocus(fk)}
+                          className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                            active
+                              ? "border-[#172B4D] bg-[#172B4D] text-white"
+                              : "border-stone-200 bg-white text-slate-700 hover:border-[#B8873B]"
+                          }`}
+                        >
+                          {ot.genealogySetup.focusOptions[fk]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-            {/* Compact 3-step micro-onboarding strip */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-slate-600 sm:text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1 shadow-2xs">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#172B4D] text-[10px] font-bold text-white">
-                  1
-                </span>
-                <span>
-                  {locale === "ru"
-                    ? "Укажите бабушек/дедушек (до 1945 г.)"
-                    : locale === "uk"
-                      ? "Вкажіть бабусь/дідусів (до 1945 р.)"
-                      : "Add grandparents (pre-1945)"}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1 shadow-2xs">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#2A6F4E] text-[10px] font-bold text-white">
-                  2
-                </span>
-                <span>
-                  {locale === "ru"
-                    ? "Бесплатный поиск по архивам"
-                    : locale === "uk"
-                      ? "Безкоштовний пошук в архівах"
-                      : "Free live archive scan"}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 py-1 shadow-2xs">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#B8873B] text-[10px] font-bold text-white">
-                  3
-                </span>
-                <span>
-                  {locale === "ru"
-                    ? "Архивные фонды, письма и план"
-                    : locale === "uk"
-                      ? "Архівні фонди, листи й план"
-                      : "Archive fonds, letters & plan"}
-                </span>
-              </span>
-            </div>
-          </section>
+                {!tree["self.m.m"] && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={handleExpandGrandparents}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A6F4E]/35 bg-[#EEF7F2] px-3.5 py-2 text-xs font-bold text-[#1E4F38] transition hover:bg-[#2A6F4E] hover:text-white"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{ot.genealogySetup.expandGrandparentsBtn}</span>
+                    </button>
+                  </div>
+                )}
+              </section>
+            ) : entryMode === "tree" ? (
+              <section className="mx-auto max-w-2xl text-center">
+                <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-3 py-1 text-[11px] font-semibold text-[#8A6120] sm:text-xs">
+                  <Sparkles className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
+                  <span>{t.hero.badge}</span>
+                </div>
+                <h1 className="text-[clamp(1.45rem,1.1rem+2vw,2.35rem)] font-extrabold leading-tight tracking-tight text-[#172B4D]">
+                  {t.hero.title}
+                </h1>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                  {t.hero.subtitle}
+                </p>
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setEntryMode("wizard")}
+                    className="text-xs font-semibold text-[#8A6120] underline-offset-2 hover:text-[#172B4D] hover:underline"
+                  >
+                    {locale === "ru"
+                      ? "← Вернуться к пошаговому мастеру"
+                      : locale === "uk"
+                        ? "← Повернутися до покрокового майстра"
+                        : "← Switch back to step-by-step wizard"}
+                  </button>
+                </div>
+              </section>
+            ) : null}
+          </div>
         )}
 
         {phase === "tree" && quotaLimitInfo && (
@@ -623,10 +838,10 @@ export default function TreeToolPage() {
                       />
                       <span>
                         {locale === "ru"
-                          ? "Открыть мой последний отчёт и разблокировать €5"
+                          ? "Открыть мой последний отчёт"
                           : locale === "uk"
-                            ? "Відкрити мій останній звіт і розблокувати €5"
-                            : "Open my saved report & unlock €5 Deep Archive"}
+                            ? "Відкрити мій останній звіт"
+                            : "Open my saved report"}
                       </span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
@@ -646,7 +861,17 @@ export default function TreeToolPage() {
           </div>
         )}
 
-        {phase === "tree" && (
+        {phase === "tree" && intent === "citizenship" && entryMode !== "tree" && (
+          <CitizenshipTreeWizard
+            locale={locale}
+            tree={tree}
+            onChange={handleTreeChange}
+            onSubmitSearch={handleStartSearch}
+            onSwitchToVisualTree={() => setEntryMode("tree")}
+          />
+        )}
+
+        {isVisualTreeVisible && (
           <RootsTreeBuilder
             locale={locale}
             tree={tree}
@@ -676,7 +901,10 @@ export default function TreeToolPage() {
             deepArchiveAddon={deepArchiveAddon}
             fullDossierAddon={fullDossierAddon}
             unlocked={unlocked}
+            isUnlocking={isUnlocking}
+            checkoutError={checkoutError}
             onOpenUnlock={handleOpenUnlock}
+            onConfirmUnlock={handleConfirmUnlock}
             onRetryDeepResearch={handleRetryDeepResearch}
             onEditTree={handleEditTree}
             onResetTree={handleResetTree}

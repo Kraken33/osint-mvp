@@ -58,6 +58,7 @@ interface DeepReportSectionsProps {
   deepJob: DeepResearchJobState;
   deepArchiveAddon: DeepArchiveAddon | null;
   fullDossierAddon: FullDossierAddon | null;
+  hideFreeUpsell?: boolean;
   onOpenUpgrade: (preferredTier: PaidReportTier) => void;
   onRetryDeepResearch: () => void;
 }
@@ -76,6 +77,7 @@ export function DeepReportSections({
   deepJob,
   deepArchiveAddon,
   fullDossierAddon,
+  hideFreeUpsell = false,
   onOpenUpgrade,
   onRetryDeepResearch,
 }: DeepReportSectionsProps) {
@@ -99,7 +101,7 @@ export function DeepReportSections({
   const isJobFailed = deepJob.status === "failed";
 
   const nextUpgradeTier: PaidReportTier | null =
-    !isJobActive && tier === "basic"
+    !isJobActive && tier === "basic" && !hideFreeUpsell
       ? "deep_archive"
       : !isJobActive && tier === "deep_archive" && !fullDossierAddon
         ? "full_dossier"
@@ -832,7 +834,7 @@ export function DeepReportSections({
       )}
 
       {/* 4. AI WARM-UP GAP ANALYSIS & €10 / €20 DEEP RESEARCH FUNNEL */}
-      {tier === "basic" && !isJobActive && (
+      {tier === "basic" && !isJobActive && !hideFreeUpsell && (
         <div className="space-y-4 rounded-2xl border border-[#B8873B]/45 bg-gradient-to-br from-[#FDF8EE] via-white to-[#EEF7F2] p-5 shadow-md shadow-stone-900/5 sm:p-6 print:hidden">
           {gapAnalysis && (
             <div className="rounded-xl border border-[#172B4D]/15 bg-white/90 p-4">

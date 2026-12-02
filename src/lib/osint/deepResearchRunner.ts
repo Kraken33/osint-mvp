@@ -896,7 +896,13 @@ Provide exact archive names, fond numbers if verified via web search, and real s
 
   const fallbackLetters = buildFallbackLetters(scan);
 
+  const isGenealogyIntent = scan.teaser.intent === "genealogy";
   const synthPrompt = `You are a senior European archival genealogy specialist building a PAID Deep Archive Investigation report (€5 tier).
+${
+  isGenealogyIntent
+    ? "USER GOAL: GENEALOGY & FAMILY HISTORY. Frame summaries, findings, and archive letters around tracing deeper family generations, parish metric books, historical migration, and family lineage restoration (NOT consular citizenship filing)."
+    : "USER GOAL: CITIZENSHIP & RESIDENCY BY DESCENT. Frame summaries, findings, and archive letters around proving lineage, ethnicity/citizenship status, and obtaining official archival extracts."
+}
 Write ALL text in ${languageName(locale)} (except personalized archive letters which MUST be written in the official language of the target archive authority, e.g. German for Germany, Polish for Poland, Romanian for Romania, Russian/Ukrainian for post-Soviet ZAGS).
 
 STRICT ANTI-HALLUCINATION & SECURITY RULES:
@@ -1179,7 +1185,13 @@ Verify for each matched country using live official/legal web sources:
   for (const g of fullReport.archiveGuides)
     addAllowedCitation(g.url, g.archiveName);
 
-  const auditPrompt = `You are a senior European repatriation & citizenship-by-descent strategist preparing a PAID Full Citizenship Dossier (€15 tier).
+  const isGenealogyIntent = scan.teaser.intent === "genealogy";
+  const auditPrompt = `You are a senior European archival genealogy & repatriation strategist preparing a PAID Full Research Dossier (€15 tier).
+${
+  isGenealogyIntent
+    ? "USER GOAL: GENEALOGY & FAMILY HISTORY. In legalVerdictSummary, summarize the complete multi-generation research strategy and strongest archival leads; in pathwayAudits, detail the 1–3 strongest regional archival/lineage tracks (framing 'programName' as the historical/archival lineage track and 'requiredDocumentChain' as the chronological vital-record chain back to the 19th century); in roadmapSteps, provide a concrete 6–12 month archival tree-expansion plan."
+    : "USER GOAL: CITIZENSHIP & RESIDENCY BY DESCENT. Provide a rigorous legal-pathway audit, real blockers, required civil-document chains, and a 6–12 month filing roadmap."
+}
 Write ALL text in ${languageName(locale)}.
 
 STRICT RULES:

@@ -31,8 +31,11 @@ import {
 } from "@/lib/store/treeScanStore";
 import {
   hasPersonAnyName,
+  type GenealogyFocus,
+  type OnboardingEntryMode,
   type ReportTier,
   type TreeScanApiResponse,
+  type UserIntent,
 } from "@/lib/tree/treeTypes";
 import type { Locale } from "@/lib/types";
 
@@ -75,6 +78,22 @@ function buildQuotaErrorMessage(
   return "Too many scans in a short time. Please wait a couple of minutes before trying again.";
 }
 
+const VALID_GENEALOGY_FOCUS = new Set<GenealogyFocus>([
+  "surname_origin",
+  "town_history",
+  "relatives",
+  "war_archives",
+]);
+
+function pickFreeDeepLinks(
+  links: StoredTreeScan["fullReport"]["deepLinks"]
+): StoredTreeScan["fullReport"]["deepLinks"] {
+  const preferred = links.filter(
+    (l) => l.id === "openlist_browse" || l.id === "pamyat_naroda"
+  );
+  return preferred.length > 0 ? preferred.slice(0, 2) : links.slice(0, 2);
+}
+
 function buildClientResponseFromStored(
   entry: StoredTreeScan
 ): TreeScanApiResponse {
@@ -91,9 +110,11 @@ function buildClientResponseFromStored(
       ...entry.fullReport,
       leads: hasPaidDeepTier
         ? entry.fullReport.leads
-        : entry.fullReport.leads.slice(0, 2),
+        : entry.fullReport.leads.slice(0, 5),
       archiveGuides: hasPaidDeepTier ? entry.fullReport.archiveGuides : [],
-      deepLinks: hasPaidDeepTier ? entry.fullReport.deepLinks : [],
+      deepLinks: hasPaidDeepTier
+        ? entry.fullReport.deepLinks
+        : pickFreeDeepLinks(entry.fullReport.deepLinks),
     },
     ...(hasPaidDeepTier
       ? {
@@ -123,6 +144,10 @@ export async function POST(req: Request) {
     const parsedBody = await readJsonBodyWithLimit<{
       tree?: unknown;
       locale?: unknown;
+      intent?: unknown;
+      entryMode?: unknown;
+      knowsBenefits?: unknown;
+      genealogyFocus?: unknown;
     }>(req, MAX_TREE_SCAN_BODY_BYTES);
 
     if (!parsedBody.ok) {
@@ -136,6 +161,25 @@ export async function POST(req: Request) {
     const tree = sanitizeFamilyTreeInput(body.tree);
     const locale: Locale =
       body.locale === "ru" || body.locale === "uk" ? body.locale : "en";
+    const intent: UserIntent =
+      body.intent === "genealogy" ? "genealogy" : "citizenship";
+    const entryMode: OnboardingEntryMode | undefined =
+      body.entryMode === "quick" ||
+      body.entryMode === "wizard" ||
+      body.entryMode === "tree"
+        ? body.entryMode
+        : undefined;
+    const knowsBenefits: boolean | undefined =
+      typeof body.knowsBenefits === "boolean" ? body.knowsBenefits : undefined;
+    const genealogyFocus: GenealogyFocus[] = Array.isArray(body.genealogyFocus)
+      ? body.genealogyFocus
+          .filter(
+            (v): v is GenealogyFocus =>
+              typeof v === "string" &&
+              VALID_GENEALOGY_FOCUS.has(v as GenealogyFocus)
+          )
+          .slice(0, 4)
+      : [];
 
     if (!tree) {
       return NextResponse.json(
@@ -152,7 +196,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const treeHash = computeTreeHash(tree, locale);
+    const treeHash = computeTreeHash(tree, locale, intent);
     const isExample = isBuiltInExampleTreeHash(treeHash);
 
     // 1. Same user submitting the exact same tree within 24h -> return their existing report (€0, no quota burn)
@@ -213,7 +257,12 @@ export async function POST(req: Request) {
     // 4. Reuse cached research (€0) or run live OSINT research
     const { teaser, fullReport } = cachedResult
       ? cachedResult
-      : await runDiyMiniResearch(tree, locale);
+      : await runDiyMiniResearch(tree, locale, {
+          intent,
+          entryMode,
+          knowsBenefits,
+          genealogyFocus,
+        });
 
     if (!cachedResult) {
       setCachedTreeScanResult(treeHash, teaser, fullReport);

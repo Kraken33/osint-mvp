@@ -451,7 +451,10 @@ function SavedReportContent() {
             deepArchiveAddon={deepArchiveAddon}
             fullDossierAddon={fullDossierAddon}
             unlocked={unlocked}
+            isUnlocking={isUnlocking}
+            checkoutError={checkoutError}
             onOpenUnlock={handleOpenUnlock}
+            onConfirmUnlock={handleConfirmUnlock}
             onRetryDeepResearch={handleRetryDeepResearch}
             onEditTree={() => router.push("/tree")}
             onResetTree={() => router.push("/tree")}

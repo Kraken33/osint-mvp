@@ -49,6 +49,14 @@ export async function GET(
   const hasPaidDeepTier =
     entry.tier === "deep_archive" || entry.tier === "full_dossier";
 
+  const preferredFreeLinks = entry.fullReport.deepLinks.filter(
+    (l) => l.id === "openlist_browse" || l.id === "pamyat_naroda"
+  );
+  const freeLinks =
+    preferredFreeLinks.length > 0
+      ? preferredFreeLinks.slice(0, 2)
+      : entry.fullReport.deepLinks.slice(0, 2);
+
   const response: TreeScanApiResponse = {
     scanId: entry.scanId,
     tier: entry.tier === "locked" ? "basic" : entry.tier,
@@ -59,9 +67,9 @@ export async function GET(
       ...entry.fullReport,
       leads: hasPaidDeepTier
         ? entry.fullReport.leads
-        : entry.fullReport.leads.slice(0, 2),
+        : entry.fullReport.leads.slice(0, 5),
       archiveGuides: hasPaidDeepTier ? entry.fullReport.archiveGuides : [],
-      deepLinks: hasPaidDeepTier ? entry.fullReport.deepLinks : [],
+      deepLinks: hasPaidDeepTier ? entry.fullReport.deepLinks : freeLinks,
     },
     ...(hasPaidDeepTier
       ? {

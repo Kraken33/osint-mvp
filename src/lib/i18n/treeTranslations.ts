@@ -185,7 +185,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     header: {
       subtitle: "Family Roots Explorer",
       badge: "LIVE OSINT",
-      promisePill: "Free Live Report • Deep Dossier from €5",
+      promisePill: "Free Live Archive Scan",
     },
     hero: {
       badge: "Live Archive Research • Up to 4 Generations",
@@ -447,7 +447,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     header: {
       subtitle: "Карта семейных корней",
       badge: "LIVE OSINT",
-      promisePill: "Бесплатный отчёт • Досье от €5",
+      promisePill: "Бесплатный живой поиск",
     },
     hero: {
       badge: "Живой архивный поиск • до 4 поколений",
@@ -709,7 +709,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     header: {
       subtitle: "Мапа родинного коріння",
       badge: "LIVE OSINT",
-      promisePill: "Безкоштовний звіт • Досьє від €5",
+      promisePill: "Безкоштовний живий пошук",
     },
     hero: {
       badge: "Живий архівний пошук • до 4 поколінь",
