@@ -244,6 +244,23 @@ function SavedReportContent() {
     };
   }, [shouldPoll, scanId]);
 
+  // Reset checkout spinner when user returns from Lava.top via browser Back (bfcache)
+  useEffect(() => {
+    if (!isUnlocking) return;
+    const resetUnlocking = () => setIsUnlocking(false);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") resetUnlocking();
+    };
+    const safetyTimer = window.setTimeout(resetUnlocking, 15_000);
+    window.addEventListener("pageshow", resetUnlocking);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearTimeout(safetyTimer);
+      window.removeEventListener("pageshow", resetUnlocking);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [isUnlocking]);
+
   const handleOpenUnlock = (pref?: PaidReportTier) => {
     if (pref) {
       setPreferredTier(pref);
@@ -450,6 +467,7 @@ function SavedReportContent() {
           initialSelectedTier={preferredTier}
           matchedCountries={scanData.teaser.matchedCountries}
           onClose={() => {
+            setIsUnlocking(false);
             setCheckoutError(null);
             setShowUnlockDialog(false);
           }}

@@ -68,7 +68,7 @@ export function LandingPageView() {
     if (place) params.set("place", place);
     if (year) params.set("year", year);
 
-    router.push(`/tree?${params.toString()}`);
+    router.push(`/tree?${params.toString()}`, { scroll: true });
   };
 
   return (

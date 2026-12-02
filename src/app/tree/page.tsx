@@ -105,8 +105,12 @@ export default function TreeToolPage() {
       setFullDossierAddon(null);
       setUnlocked(false);
       setShowUnlockDialog(false);
-      setIsSearching(true);
-      setPhase("searching");
+        window.scrollTo({ top: 0, behavior: "instant" });
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: "instant" });
+        });
+        setIsSearching(true);
+        setPhase("searching");
 
       try {
         const res = await fetch("/api/tree-scan", {
@@ -148,6 +152,10 @@ export default function TreeToolPage() {
 
         window.setTimeout(() => {
           setPhase("results");
+          window.scrollTo({ top: 0, behavior: "instant" });
+          window.requestAnimationFrame(() => {
+            window.scrollTo({ top: 0, behavior: "instant" });
+          });
         }, 280);
       } catch (err) {
         console.error("Live tree scan failed:", err);
@@ -285,6 +293,23 @@ export default function TreeToolPage() {
   useEffect(() => {
     trackEvent("tree_viewed", { locale });
   }, [locale]);
+
+  // Reset checkout spinner when user returns from Lava.top via browser Back (bfcache)
+  useEffect(() => {
+    if (!isUnlocking) return;
+    const resetUnlocking = () => setIsUnlocking(false);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") resetUnlocking();
+    };
+    const safetyTimer = window.setTimeout(resetUnlocking, 15_000);
+    window.addEventListener("pageshow", resetUnlocking);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearTimeout(safetyTimer);
+      window.removeEventListener("pageshow", resetUnlocking);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [isUnlocking]);
 
   const handleStartSearch = () => {
     void runLiveScan(tree);
@@ -524,6 +549,7 @@ export default function TreeToolPage() {
           initialSelectedTier={preferredTier}
           matchedCountries={scanData.teaser.matchedCountries}
           onClose={() => {
+            setIsUnlocking(false);
             setCheckoutError(null);
             setShowUnlockDialog(false);
           }}
