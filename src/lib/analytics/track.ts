@@ -32,7 +32,12 @@ export type FunnelEventName =
   | "upgrade_confirmed"
   | "archive_letter_copied"
   | "dossier_print_clicked"
-  | "gedcom_exported";
+  | "gedcom_exported"
+  | "results_bridge_viewed"
+  | "locked_portal_clicked"
+  | "more_leads_clicked"
+  | "pathway_upgrade_clicked"
+  | "free_report_emailed";
 
 export type AnalyticsProps = Record<
   string,

@@ -105,6 +105,28 @@ const GENEALOGY_FOCUS_KEYS: GenealogyFocus[] = [
   "war_archives",
 ];
 
+function buildTreeRouteUrl(opts: {
+  intent: UserIntent;
+  mode: OnboardingEntryMode;
+  wstep?: "select" | "fill" | "review";
+}): string {
+  const params = new URLSearchParams();
+  params.set("intent", opts.intent);
+  params.set("mode", opts.mode);
+  if (opts.mode === "wizard" && opts.wstep) {
+    params.set("wstep", opts.wstep);
+  }
+  return `/tree?${params.toString()}`;
+}
+
+function pushUrlIfChanged(nextUrl: string): void {
+  if (typeof window === "undefined") return;
+  const current = `${window.location.pathname}${window.location.search}`;
+  if (current !== nextUrl) {
+    window.history.pushState(null, "", nextUrl);
+  }
+}
+
 export default function TreeToolPage() {
   const router = useRouter();
   const { locale } = useLocale();
@@ -143,6 +165,19 @@ export default function TreeToolPage() {
   const t = TREE_TRANSLATIONS[locale];
   const ot = ONBOARDING_TRANSLATIONS[locale];
   const quickTriggeredRef = useRef(false);
+  const scanDataRef = useRef<TreeScanApiResponse | null>(null);
+  const runLiveScanRef = useRef<
+    | ((
+        targetTree: FamilyTreeState,
+        scanOpts?: {
+          intent?: UserIntent;
+          entryMode?: OnboardingEntryMode;
+          knowsBenefits?: boolean;
+          genealogyFocus?: GenealogyFocus[];
+        }
+      ) => Promise<void>)
+    | null
+  >(null);
 
   const handleTreeChange = useCallback((next: FamilyTreeState) => {
     setTree(next);
@@ -270,11 +305,7 @@ export default function TreeToolPage() {
         });
 
         saveLastReportId(data.scanId);
-        window.history.replaceState(
-          null,
-          "",
-          `/tree?scanId=${encodeURIComponent(data.scanId)}`
-        );
+        pushUrlIfChanged(`/tree?scanId=${encodeURIComponent(data.scanId)}`);
 
         window.setTimeout(() => {
           setPhase("results");
@@ -297,9 +328,45 @@ export default function TreeToolPage() {
     [entryMode, genealogyFocus, intent, knowsBenefits, locale, t.tree.errorBanner]
   );
 
-  // Hydrate URL intent/mode, handle ?quick=1 from 3-step onboarding, or restore ?scanId=...
+  useEffect(() => {
+    runLiveScanRef.current = runLiveScan;
+  }, [runLiveScan]);
+
+  useEffect(() => {
+    scanDataRef.current = scanData;
+  }, [scanData]);
+
+  // Hydrate URL intent/mode, handle ?quick=1 from 3-step onboarding, or restore ?scanId=... (once on mount)
   useEffect(() => {
     let cancelled = false;
+
+    const restoreScanById = async (urlScanId: string) => {
+      if (scanDataRef.current?.scanId === urlScanId) {
+        setPhase("results");
+        return;
+      }
+      try {
+        const res = await fetch(
+          `/api/tree-scan/${encodeURIComponent(urlScanId)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as TreeScanApiResponse;
+        if (cancelled) return;
+        if (data.teaser.intent) setIntent(data.teaser.intent);
+        if (data.teaser.entryMode) setEntryMode(data.teaser.entryMode);
+        setScanData(data);
+        setTier(data.tier);
+        setUnlocked(data.unlocked);
+        setFullReport(data.fullReport ?? null);
+        setDeepJob(data.deepJob ?? IDLE_JOB);
+        setDeepArchiveAddon(data.deepArchiveAddon ?? null);
+        setFullDossierAddon(data.fullDossierAddon ?? null);
+        setPhase("results");
+      } catch {
+        // Ignore restore errors
+      }
+    };
 
     void (async () => {
       const searchParams = new URLSearchParams(window.location.search);
@@ -352,8 +419,17 @@ export default function TreeToolPage() {
         });
 
         handleTreeChange(quickTree);
-        window.history.replaceState(null, "", "/tree");
-        await runLiveScan(quickTree, {
+        // Replace ?quick=1 with clean review URL so pressing Back from Results lands on the filled ancestor review
+        window.history.replaceState(
+          null,
+          "",
+          buildTreeRouteUrl({
+            intent: urlIntent,
+            mode: "wizard",
+            wstep: "review",
+          })
+        );
+        await runLiveScanRef.current?.(quickTree, {
           intent: urlIntent,
           entryMode: "quick",
           knowsBenefits: urlKnows,
@@ -375,34 +451,38 @@ export default function TreeToolPage() {
 
       const urlScanId = searchParams.get("scanId")?.trim();
       if (!urlScanId || cancelled) return;
-
-      try {
-        const res = await fetch(
-          `/api/tree-scan/${encodeURIComponent(urlScanId)}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as TreeScanApiResponse;
-        if (cancelled) return;
-        if (data.teaser.intent) setIntent(data.teaser.intent);
-        if (data.teaser.entryMode) setEntryMode(data.teaser.entryMode);
-        setScanData(data);
-        setTier(data.tier);
-        setUnlocked(data.unlocked);
-        setFullReport(data.fullReport ?? null);
-        setDeepJob(data.deepJob ?? IDLE_JOB);
-        setDeepArchiveAddon(data.deepArchiveAddon ?? null);
-        setFullDossierAddon(data.fullDossierAddon ?? null);
-        setPhase("results");
-      } catch {
-        // Ignore restore errors
-      }
+      await restoreScanById(urlScanId);
     })();
 
+    // Sync browser Back/Forward across /tree modes, wizard steps, and results
+    const onPopState = () => {
+      if (window.location.pathname !== "/tree") return;
+      const params = new URLSearchParams(window.location.search);
+      const urlScanId = params.get("scanId")?.trim();
+      if (urlScanId) {
+        void restoreScanById(urlScanId);
+        return;
+      }
+      const nextIntent: UserIntent =
+        params.get("intent") === "genealogy" ? "genealogy" : "citizenship";
+      const rawMode = params.get("mode");
+      const nextMode: OnboardingEntryMode =
+        rawMode === "tree" || rawMode === "wizard"
+          ? rawMode
+          : nextIntent === "genealogy"
+            ? "tree"
+            : "wizard";
+      setIntent(nextIntent);
+      setEntryMode(nextMode);
+      setPhase("tree");
+    };
+
+    window.addEventListener("popstate", onPopState);
     return () => {
       cancelled = true;
+      window.removeEventListener("popstate", onPopState);
     };
-  }, [handleTreeChange, runLiveScan]);
+  }, [handleTreeChange]);
 
   const activeSurnames = useMemo(() => {
     return Array.from(
@@ -625,10 +705,20 @@ export default function TreeToolPage() {
   const handleEditTree = () => {
     setShowUnlockDialog(false);
     setSearchError(null);
-    if (intent === "citizenship" && entryMode === "quick") {
-      setEntryMode("wizard");
+    const nextMode: OnboardingEntryMode =
+      intent === "citizenship" && entryMode === "quick" ? "wizard" : entryMode;
+    if (nextMode !== entryMode) {
+      setEntryMode(nextMode);
     }
+    pushUrlIfChanged(
+      buildTreeRouteUrl({
+        intent,
+        mode: nextMode,
+        wstep: nextMode === "wizard" ? "review" : undefined,
+      })
+    );
     setPhase("tree");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleResetTree = () => {
@@ -642,7 +732,16 @@ export default function TreeToolPage() {
     setDeepArchiveAddon(null);
     setFullDossierAddon(null);
     setUnlocked(false);
-    window.history.replaceState(null, "", "/tree");
+    const nextMode: OnboardingEntryMode =
+      intent === "genealogy" ? "tree" : "wizard";
+    setEntryMode(nextMode);
+    pushUrlIfChanged(
+      buildTreeRouteUrl({
+        intent,
+        mode: nextMode,
+        wstep: nextMode === "wizard" ? "select" : undefined,
+      })
+    );
     setPhase("tree");
   };
 
@@ -683,6 +782,12 @@ export default function TreeToolPage() {
                   onClick={() => {
                     setIntent("citizenship");
                     setEntryMode("wizard");
+                    pushUrlIfChanged(
+                      buildTreeRouteUrl({
+                        intent: "citizenship",
+                        mode: "wizard",
+                      })
+                    );
                   }}
                   className={`rounded-lg px-2.5 py-1 transition ${
                     intent === "citizenship"
@@ -701,6 +806,12 @@ export default function TreeToolPage() {
                   onClick={() => {
                     setIntent("genealogy");
                     setEntryMode("tree");
+                    pushUrlIfChanged(
+                      buildTreeRouteUrl({
+                        intent: "genealogy",
+                        mode: "tree",
+                      })
+                    );
                   }}
                   className={`rounded-lg px-2.5 py-1 transition ${
                     intent === "genealogy"
@@ -785,7 +896,20 @@ export default function TreeToolPage() {
                 <div className="mt-3">
                   <button
                     type="button"
-                    onClick={() => setEntryMode("wizard")}
+                    onClick={() => {
+                      setEntryMode("wizard");
+                      pushUrlIfChanged(
+                        buildTreeRouteUrl({
+                          intent: "citizenship",
+                          mode: "wizard",
+                          wstep:
+                            Object.values(tree).filter(hasPersonAnyName)
+                              .length > 0
+                              ? "review"
+                              : "select",
+                        })
+                      );
+                    }}
                     className="text-xs font-semibold text-[#8A6120] underline-offset-2 hover:text-[#172B4D] hover:underline"
                   >
                     {locale === "ru"
@@ -867,7 +991,13 @@ export default function TreeToolPage() {
             tree={tree}
             onChange={handleTreeChange}
             onSubmitSearch={handleStartSearch}
-            onSwitchToVisualTree={() => setEntryMode("tree")}
+            onSwitchToVisualTree={() => {
+              setEntryMode("tree");
+              pushUrlIfChanged(
+                buildTreeRouteUrl({ intent: "citizenship", mode: "tree" })
+              );
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           />
         )}
 

@@ -39,6 +39,11 @@ const ALLOWED_EVENTS = new Set([
   "archive_letter_copied",
   "dossier_print_clicked",
   "gedcom_exported",
+  "results_bridge_viewed",
+  "locked_portal_clicked",
+  "more_leads_clicked",
+  "pathway_upgrade_clicked",
+  "free_report_emailed",
 ]);
 
 const FORBIDDEN_PII_KEYS = new Set([

@@ -34,6 +34,37 @@ interface CitizenshipTreeWizardProps {
 
 type WizardPhase = "select" | "fill" | "review";
 
+function readWizardRouteFromUrl(fallbackPhase: WizardPhase): {
+  phase: WizardPhase;
+  slotIdx: number;
+} {
+  if (typeof window === "undefined") {
+    return { phase: fallbackPhase, slotIdx: 0 };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawStep = params.get("wstep");
+  const parsedPhase: WizardPhase =
+    rawStep === "select" || rawStep === "fill" || rawStep === "review"
+      ? rawStep
+      : fallbackPhase;
+  const rawSlot = Number.parseInt(params.get("slot") ?? "0", 10);
+  const slotIdx = Number.isFinite(rawSlot) && rawSlot >= 0 ? rawSlot : 0;
+  return { phase: parsedPhase, slotIdx };
+}
+
+function buildWizardStepUrl(nextPhase: WizardPhase, slotIdx?: number): string {
+  const params = new URLSearchParams(window.location.search);
+  params.set("intent", "citizenship");
+  params.set("mode", "wizard");
+  params.set("wstep", nextPhase);
+  if (nextPhase === "fill") {
+    params.set("slot", String(Math.max(0, slotIdx ?? 0)));
+  } else {
+    params.delete("slot");
+  }
+  return `${window.location.pathname}?${params.toString()}`;
+}
+
 function ensureNodeInTree(
   tree: FamilyTreeState,
   nodeId: string
@@ -77,6 +108,74 @@ export function CitizenshipTreeWizard({
   const [selectError, setSelectError] = useState<string | null>(null);
 
   const firstInputRef = useRef<HTMLInputElement | null>(null);
+  const wizardHistoryDepthRef = useRef(0);
+  const selectedCountRef = useRef(selectedIds.length);
+  const filledCountRef = useRef(
+    Object.values(tree).filter(hasPersonAnyName).length
+  );
+
+  useEffect(() => {
+    selectedCountRef.current = selectedIds.length;
+  }, [selectedIds.length]);
+
+  useEffect(() => {
+    filledCountRef.current = Object.values(tree).filter(hasPersonAnyName).length;
+  }, [tree]);
+
+  useEffect(() => {
+    const syncFromUrl = () => {
+      if (window.location.pathname !== "/tree") return;
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("scanId") || params.get("mode") === "tree") return;
+      const fallback: WizardPhase =
+        filledCountRef.current > 0 ? "review" : "select";
+      const next = readWizardRouteFromUrl(fallback);
+      setPhase(next.phase);
+      setCurrentIdx(
+        Math.min(next.slotIdx, Math.max(0, selectedCountRef.current - 1))
+      );
+    };
+
+    syncFromUrl();
+    const onPopState = () => {
+      wizardHistoryDepthRef.current = Math.max(
+        0,
+        wizardHistoryDepthRef.current - 1
+      );
+      syncFromUrl();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const navigateWizard = (nextPhase: WizardPhase, nextIdx = 0) => {
+    if (typeof window !== "undefined") {
+      const nextUrl = buildWizardStepUrl(nextPhase, nextIdx);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        window.history.pushState(null, "", nextUrl);
+        wizardHistoryDepthRef.current += 1;
+      }
+    }
+    setCurrentIdx(nextIdx);
+    setPhase(nextPhase);
+  };
+
+  const navigateWizardBack = (fallbackPhase: WizardPhase, fallbackIdx = 0) => {
+    if (typeof window !== "undefined" && wizardHistoryDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        buildWizardStepUrl(fallbackPhase, fallbackIdx)
+      );
+    }
+    setCurrentIdx(fallbackIdx);
+    setPhase(fallbackPhase);
+  };
 
   useEffect(() => {
     if (phase === "fill") {
@@ -117,8 +216,7 @@ export function CitizenshipTreeWizard({
       nextTree = ensureNodeInTree(nextTree, id);
     }
     onChange(nextTree);
-    setCurrentIdx(0);
-    setPhase("fill");
+    navigateWizard("fill", 0);
     trackEvent("citizenship_wizard_started", {
       locale,
       selectedCount: selectedIds.length,
@@ -143,9 +241,9 @@ export function CitizenshipTreeWizard({
 
   const handleStepNext = () => {
     if (currentIdx + 1 < selectedIds.length) {
-      setCurrentIdx((i) => i + 1);
+      navigateWizard("fill", currentIdx + 1);
     } else {
-      setPhase("review");
+      navigateWizard("review", 0);
     }
   };
 
@@ -153,7 +251,7 @@ export function CitizenshipTreeWizard({
     const example = createExampleTree(locale);
     onChange(example);
     setSelectedIds(["self.m.m", "self.m.f", "self.f.m", "self.f.f"]);
-    setPhase("review");
+    navigateWizard("review", 0);
     trackEvent("tree_example_used", { locale, mode: "wizard" });
   };
 
@@ -162,12 +260,12 @@ export function CitizenshipTreeWizard({
     onChange(ensured);
     const idx = selectedIds.indexOf(nodeId);
     if (idx >= 0) {
-      setCurrentIdx(idx);
+      navigateWizard("fill", idx);
     } else {
+      const nextIdx = selectedIds.length;
       setSelectedIds((prev) => [...prev, nodeId]);
-      setCurrentIdx(selectedIds.length);
+      navigateWizard("fill", nextIdx);
     }
-    setPhase("fill");
   };
 
   return (
@@ -288,8 +386,11 @@ export function CitizenshipTreeWizard({
               <button
                 type="button"
                 onClick={() => {
-                  if (currentIdx > 0) setCurrentIdx((i) => i - 1);
-                  else setPhase("select");
+                  if (currentIdx > 0) {
+                    navigateWizardBack("fill", currentIdx - 1);
+                  } else {
+                    navigateWizardBack("select", 0);
+                  }
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
               >
@@ -542,11 +643,11 @@ export function CitizenshipTreeWizard({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setPhase("select")}
+              onClick={() => navigateWizard("select", 0)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-[#172B4D] transition hover:border-[#172B4D]"
             >
               <Plus className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
-              <span>{cw.addAnotherBtn}</span>
+              <span>{cw.addAnotherBtn.replace(/^\+\s*/, "")}</span>
             </button>
 
             <button

@@ -64,7 +64,7 @@ function buildEmailContent(params: {
             ? "Ваш доступ к полному досье Roots Radar открыт"
             : "Ссылка на ваш глубокий архивный отчёт Roots Radar",
           heading: "Оплата подтверждена — отчёт уже готовится",
-          intro: `Доступ к пакету «${isFullDossier ? "Полное досье на гражданство" : "Глубокий архивный отчёт"}» активирован. ИИ-исследование архивов уже запущено и обычно занимает 40–90 секунд.`,
+          intro: `Доступ к пакету «${isFullDossier ? "Полное досье на гражданство" : "Глубокий архивный отчёт"}» активирован. Глубокое исследование архивов уже запущено и обычно занимает 40–90 секунд.`,
           cta: "Открыть мой отчёт",
           bookmarkNote:
             "Сохраните это письмо: по ссылке выше вы сможете вернуться к своему отчёту в любой момент с любого устройства.",
@@ -82,7 +82,7 @@ function buildEmailContent(params: {
               ? "Ваш доступ до повного досьє Roots Radar відкрито"
               : "Посилання на ваш глибокий архівний звіт Roots Radar",
             heading: "Оплату підтверджено — звіт уже готується",
-            intro: `Доступ до пакета «${isFullDossier ? "Повне досьє на громадянство" : "Глибокий архівний звіт"}» активовано. ШІ-дослідження архівів уже запущено й зазвичай триває 40–90 секунд.`,
+            intro: `Доступ до пакета «${isFullDossier ? "Повне досьє на громадянство" : "Глибокий архівний звіт"}» активовано. Глибоке дослідження архівів уже запущено й зазвичай триває 40–90 секунд.`,
             cta: "Відкрити мій звіт",
             bookmarkNote:
               "Збережіть цей лист: за посиланням вище ви зможете повернутися до свого звіту будь-коли з будь-якого пристрою.",
@@ -100,7 +100,7 @@ function buildEmailContent(params: {
               ? "Your Roots Radar Full Citizenship Dossier is unlocked"
               : "Your Roots Radar Deep Archive Report link",
             heading: "Payment confirmed — your report is being prepared",
-            intro: `Your "${isFullDossier ? "Full Citizenship Dossier" : "Deep Archive Report"}" upgrade is now active. AI archival research is already running and typically completes within 40–90 seconds.`,
+            intro: `Your "${isFullDossier ? "Full Citizenship Dossier" : "Deep Archive Report"}" upgrade is now active. Deep archival research is already running and typically completes within 40–90 seconds.`,
             cta: "Open My Report",
             bookmarkNote:
               "Keep this email: you can return to your report anytime from any device using the private link above.",
@@ -265,6 +265,232 @@ export async function sendPaidReportEmail(
       tier: params.tier,
       scanId: params.scanId,
       severity: "error",
+    });
+    return { sent: false, skippedReason: "network_error" };
+  }
+}
+
+export interface SendFreeReportEmailParams {
+  to: string;
+  scanId: string;
+  locale: Locale;
+  surnames: string[];
+  countries: string[];
+  leadsCount: number;
+}
+
+function buildFreeReportEmailContent(params: {
+  reportUrl: string;
+  locale: Locale;
+  surnames: string[];
+  countries: string[];
+  leadsCount: number;
+  supportEmail?: string;
+}): { subject: string; html: string; text: string } {
+  const { reportUrl, locale, surnames, countries, leadsCount, supportEmail } =
+    params;
+  const surnameSummary = surnames.slice(0, 4).join(", ");
+  const countrySummary = countries.slice(0, 4).join(", ");
+
+  const copy =
+    locale === "ru"
+      ? {
+          subject: surnameSummary
+            ? `Ваш отчёт Roots Radar по фамилии ${surnames[0]}`
+            : "Ссылка на ваш бесплатный отчёт Roots Radar",
+          heading: "Ваш отчёт по корням сохранён",
+          intro:
+            leadsCount > 0
+              ? `Мы сохранили вашу персональную ссылку на отчёт Roots Radar. В открытых архивах найдено ${leadsCount} записей${countrySummary ? ` (совпадения по странам: ${countrySummary})` : ""}.`
+              : `Мы сохранили вашу персональную ссылку на отчёт Roots Radar${countrySummary ? ` (совпадения по границам: ${countrySummary})` : ""}. Вы можете вернуться к карте и дополнить дерево в любой момент.`,
+          surnamesLabel: "Проверенные фамилии:",
+          cta: "Открыть мой отчёт",
+          nextTip:
+            "Когда будете готовы перейти от открытых баз к официальным справкам, прямо внутри отчёта можно получить точные архивные фонды и готовые письма-запросы на языке нужного архива.",
+          footer: supportEmail
+            ? `Вопросы по отчёту? Просто ответьте на это письмо или напишите на ${supportEmail}.`
+            : "Вы получили это письмо, потому что запросили копию бесплатного отчёта Roots Radar.",
+        }
+      : locale === "uk"
+        ? {
+            subject: surnameSummary
+              ? `Ваш звіт Roots Radar за прізвищем ${surnames[0]}`
+              : "Посилання на ваш безкоштовний звіт Roots Radar",
+            heading: "Ваш звіт про коріння збережено",
+            intro:
+              leadsCount > 0
+                ? `Ми зберегли ваше персональне посилання на звіт Roots Radar. У відкритих архівах знайдено ${leadsCount} записів${countrySummary ? ` (збіги по країнах: ${countrySummary})` : ""}.`
+                : `Ми зберегли ваше персональне посилання на звіт Roots Radar${countrySummary ? ` (збіги за кордонами: ${countrySummary})` : ""}. Ви можете повернутися до мапи й доповнити дерево будь-коли.`,
+            surnamesLabel: "Перевірені прізвища:",
+            cta: "Відкрити мій звіт",
+            nextTip:
+              "Коли будете готові перейти до офіційних довідок, усередині звіту можна отримати точні архівні фонди та готові листи-запити мовою архіву.",
+            footer: supportEmail
+              ? `Маєте запитання? Просто відповідайте на цей лист або пишіть на ${supportEmail}.`
+              : "Ви отримали цей лист, бо запросили копію безкоштовного звіту Roots Radar.",
+          }
+        : {
+            subject: surnameSummary
+              ? `Your Roots Radar report for ${surnames[0]}`
+              : "Your saved Roots Radar report link",
+            heading: "Your roots report is saved",
+            intro:
+              leadsCount > 0
+                ? `Here is your permanent link to your Roots Radar report. Live public archive search found ${leadsCount} records${countrySummary ? ` (matched regions: ${countrySummary})` : ""}.`
+                : `Here is your permanent link to your Roots Radar report${countrySummary ? ` (historical border matches: ${countrySummary})` : ""}. You can return anytime to expand your family tree.`,
+            surnamesLabel: "Surnames analyzed:",
+            cta: "Open My Report",
+            nextTip:
+              "Whenever you're ready to move from open records to official certificates, you can unlock exact regional archive fonds and ready-to-send archive letters right inside your report.",
+            footer: supportEmail
+              ? `Questions about your report? Reply to this email or contact ${supportEmail}.`
+              : "You received this email because you requested a copy of your free Roots Radar report.",
+          };
+
+  const safeUrl = escapeHtml(reportUrl);
+  const surnameBlock = surnameSummary
+    ? `<p style="margin:0 0 18px;padding:12px 14px;border-radius:10px;background-color:#faf8f4;border:1px solid #e6e0d5;font-size:13px;color:#1c2541;"><strong>${escapeHtml(copy.surnamesLabel)}</strong> ${escapeHtml(surnameSummary)}</p>`
+    : "";
+
+  const html = `<!doctype html>
+<html lang="${locale}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(copy.subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f6f3ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1b1f2a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f6f3ee;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e6e0d5;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:22px 28px;background-color:#172b4d;color:#ffffff;">
+              <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#e4b865;font-weight:700;">Roots Radar</div>
+              <div style="margin-top:6px;font-size:20px;font-weight:700;line-height:1.3;">${escapeHtml(copy.heading)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 28px;">
+              <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#2c3242;">${escapeHtml(copy.intro)}</p>
+              ${surnameBlock}
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 20px;">
+                <tr>
+                  <td style="border-radius:10px;background-color:#172b4d;">
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+                      ${escapeHtml(copy.cta)} &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 14px;font-size:13px;line-height:1.55;color:#4f5666;">${escapeHtml(copy.nextTip)}</p>
+              <p style="margin:0;font-size:12px;word-break:break-all;color:#172b4d;"><a href="${safeUrl}" style="color:#172b4d;">${safeUrl}</a></p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px;border-top:1px solid #eee8dd;background-color:#faf8f4;font-size:12px;line-height:1.5;color:#6c7382;">
+              ${escapeHtml(copy.footer)}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    copy.heading,
+    "",
+    copy.intro,
+    surnameSummary ? `${copy.surnamesLabel} ${surnameSummary}` : "",
+    "",
+    `${copy.cta}: ${reportUrl}`,
+    "",
+    copy.nextTip,
+    "",
+    copy.footer,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return { subject: copy.subject, html, text };
+}
+
+/**
+ * Sends a free saved-report link email via Resend when a user explicitly requests it.
+ */
+export async function sendFreeReportEmail(
+  params: SendFreeReportEmailParams
+): Promise<SendEmailResult> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    return { sent: false, skippedReason: "resend_not_configured" };
+  }
+
+  const to = params.to.trim();
+  if (!to || !to.includes("@")) {
+    return { sent: false, skippedReason: "invalid_recipient" };
+  }
+
+  const from = process.env.RESEND_FROM_EMAIL?.trim() || DEFAULT_FROM;
+  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || undefined;
+  const reportUrl = `${resolveSiteOrigin()}/report/${encodeURIComponent(params.scanId)}`;
+  const { subject, html, text } = buildFreeReportEmailContent({
+    reportUrl,
+    locale: params.locale,
+    surnames: params.surnames,
+    countries: params.countries,
+    leadsCount: params.leadsCount,
+    supportEmail,
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+
+  try {
+    const res = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        ...(supportEmail ? { reply_to: supportEmail } : {}),
+        subject,
+        html,
+        text,
+      }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      reportApiFailure({
+        provider: "resend",
+        operation: "send_free_report_email",
+        statusCode: res.status,
+        detail: errBody.slice(0, 220) || `HTTP ${res.status}`,
+        scanId: params.scanId,
+        severity: "warning",
+      });
+      return { sent: false, skippedReason: `http_${res.status}` };
+    }
+
+    const data = (await res.json().catch(() => ({}))) as { id?: string };
+    return { sent: true, emailId: data.id };
+  } catch (err) {
+    clearTimeout(timer);
+    reportApiFailure({
+      provider: "resend",
+      operation: "send_free_report_email",
+      error: err,
+      scanId: params.scanId,
+      severity: "warning",
     });
     return { sent: false, skippedReason: "network_error" };
   }

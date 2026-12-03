@@ -44,6 +44,12 @@ export const maxDuration = 60;
 const MAX_TREE_SCAN_BODY_BYTES = 32 * 1024; // 32 KB
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
+function isLocalTestingEnv(): boolean {
+  // Strictly allow unlimited scans only in local development (`pnpm dev`),
+  // never in production builds (VPS / reverse proxy safe).
+  return process.env.NODE_ENV !== "production";
+}
+
 function buildQuotaErrorMessage(
   locale: Locale,
   code: FreeScanLimitCode,
@@ -222,12 +228,16 @@ export async function POST(req: Request) {
     const isCacheHit = Boolean(cachedResult);
 
     // 3. Enforce burst (2/10m), daily per-IP + device cookie (3/24h), and global daily cap (300/day)
-    const quota = checkFreeScanQuota({
-      ip,
-      deviceId: device.deviceId,
-      isExample,
-      isCacheHit,
-    });
+    //    Bypassed strictly in local development (`NODE_ENV !== "production"`).
+    const skipLocalQuota = isLocalTestingEnv();
+    const quota = skipLocalQuota
+      ? { allowed: true }
+      : checkFreeScanQuota({
+          ip,
+          deviceId: device.deviceId,
+          isExample,
+          isCacheHit,
+        });
 
     if (!quota.allowed && quota.code) {
       if (quota.code === "GLOBAL_DAILY_CAP_REACHED") {

@@ -15,7 +15,6 @@ import {
   LockOpen,
   Mail,
   MessageSquareText,
-  Minus,
   Paperclip,
   ShieldCheck,
   Sparkles,
@@ -114,10 +113,13 @@ export function DeepUpgradeView({
   onConfirmUnlock,
 }: DeepUpgradeViewProps) {
   const emailId = useId();
+  const emailHintId = useId();
+  const emailErrorId = useId();
   const notesId = useId();
   const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const checkoutFormRef = useRef<HTMLFormElement | null>(null);
 
   const ot = ONBOARDING_TRANSLATIONS[locale];
   const u = ot.upgradeScreen;
@@ -134,19 +136,16 @@ export function DeepUpgradeView({
       return initialSelectedTier;
     }
     if (currentTier === "deep_archive") return "full_dossier";
-    return "deep_archive";
+    return isGenealogy ? "deep_archive" : "full_dossier";
   })();
 
-  const [activeTab, setActiveTab] = useState<PreviewTabId>(
-    hasDocsOrGuesses ? "ocr" : "letter"
-  );
   const [selectedTier, setSelectedTier] = useState<PaidReportTier>(defaultTier);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<LavaCurrency>("EUR");
   const [paymentMethod, setPaymentMethod] = useState<LavaPaymentMethod>("CARD");
-  const [showExtraContext, setShowExtraContext] =
-    useState<boolean>(hasDocsOrGuesses);
+  // Keep file uploader collapsed by default so mobile users reach plans & checkout without a 450px wall
+  const [showExtraContext, setShowExtraContext] = useState<boolean>(false);
   const [notes, setNotes] = useState("");
   const [attachments, setAttachments] = useState<UserAttachmentPayload[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -179,8 +178,7 @@ export function DeepUpgradeView({
     }
   };
 
-  const handleTabClick = (tab: PreviewTabId) => {
-    setActiveTab(tab);
+  const handlePreviewOpened = (tab: PreviewTabId) => {
     trackEvent("packages_preview_tab_clicked", {
       locale,
       scanId,
@@ -309,24 +307,261 @@ export function DeepUpgradeView({
     ? u.docsSpotlightBullets
     : u.archivesSpotlightBullets;
 
-  const tabItems: Array<{ id: PreviewTabId; label: string }> = [
+  const previewItems: Array<{
+    id: PreviewTabId;
+    label: string;
+    summary: string;
+    tierTag: string;
+    isDossierOnly?: boolean;
+  }> = [
     ...(hasDocsOrGuesses
       ? [
-          { id: "ocr" as const, label: u.previewTabs.ocr },
-          { id: "letter" as const, label: u.previewTabs.letter },
-          { id: "town" as const, label: u.previewTabs.town },
-          { id: "roadmap" as const, label: u.previewTabs.roadmap },
+          {
+            id: "ocr" as const,
+            label: u.previewTabs.ocr,
+            summary: u.previewSummaries.ocr,
+            tierTag: "€5 / €15",
+          },
+          {
+            id: "letter" as const,
+            label: u.previewTabs.letter,
+            summary: u.previewSummaries.letter,
+            tierTag: "€5 / €15",
+          },
+          {
+            id: "town" as const,
+            label: u.previewTabs.town,
+            summary: u.previewSummaries.town,
+            tierTag: "€5 / €15",
+          },
+          {
+            id: "roadmap" as const,
+            label: u.previewTabs.roadmap,
+            summary: u.previewSummaries.roadmap,
+            tierTag: "€15",
+            isDossierOnly: true,
+          },
         ]
       : [
-          { id: "letter" as const, label: u.previewTabs.letter },
-          { id: "town" as const, label: u.previewTabs.town },
-          { id: "ocr" as const, label: u.previewTabs.ocr },
-          { id: "roadmap" as const, label: u.previewTabs.roadmap },
+          {
+            id: "letter" as const,
+            label: u.previewTabs.letter,
+            summary: u.previewSummaries.letter,
+            tierTag: "€5 / €15",
+          },
+          {
+            id: "town" as const,
+            label: u.previewTabs.town,
+            summary: u.previewSummaries.town,
+            tierTag: "€5 / €15",
+          },
+          {
+            id: "ocr" as const,
+            label: u.previewTabs.ocr,
+            summary: u.previewSummaries.ocr,
+            tierTag: "€5 / €15",
+          },
+          {
+            id: "roadmap" as const,
+            label: u.previewTabs.roadmap,
+            summary: u.previewSummaries.roadmap,
+            tierTag: "€15",
+            isDossierOnly: true,
+          },
         ]),
   ];
 
+  const renderPreviewPanel = (id: PreviewTabId) => {
+    if (id === "letter") {
+      return (
+        <div className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#172B4D]">
+              {sampleCountryMeta.flag}{" "}
+              {sampleCountry === "PL"
+                ? "Archiwum Państwowe / AGAD (PL)"
+                : sampleCountry === "DE"
+                  ? "Bundesarchiv / Standesamt (DE)"
+                  : sampleCountry === "RO"
+                    ? "Arhivele Naționale ale României (RO)"
+                    : "Областной государственный архив / ЗАГС"}
+            </span>
+            <span className="rounded-md bg-[#EEF7F2] px-2 py-0.5 text-[10px] font-bold text-[#1E4F38]">
+              {locale === "ru"
+                ? "Пример персонализации"
+                : locale === "uk"
+                  ? "Приклад персоналізації"
+                  : "Personalized preview"}
+            </span>
+          </div>
+          <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-lg border border-stone-200 bg-white p-3.5 font-mono text-[11px] leading-relaxed text-slate-700">
+            {sampleCountry === "PL"
+              ? `Do: Archiwum Państwowe / AGAD\nDotyczy: Kwerenda archiwalna — ${sampleSurname} (${sampleTown})\n\nSzanowni Państwo,\nzwracam się z uprzejmą prośbą o przeprowadzenie kwerendy w księgach metrykalnych oraz rejestrach mieszkańców (1920–1939) dotyczących mojego przodka:\n• Nazwisko: ${sampleSurname}\n• Miejscowość: ${sampleTown}\n... [полный текст письма с контактами и вариантами фамилии]`
+              : sampleCountry === "DE"
+                ? `An das Bundesarchiv / Standesamt\nBetreff: Archivische Recherche — ${sampleSurname} (${sampleTown})\n\nSehr geehrte Damen und Herren,\nzur Klärung meiner Familiengeschichte bitte ich höflich um Recherche zu meinem Vorfahren:\n• Name: ${sampleSurname}\n• Herkunftsort: ${sampleTown}\n... [полный текст письма на немецком языке]`
+                : `В Государственный архив / Отдел ЗАГС (${sampleTown})\nЗАЯВЛЕНИЕ О ВЫДАЧЕ АРХИВНОЙ СПРАВКИ\n\nПрошу провести архивный поиск актовой записи в отношении моего прямого предка:\n• Фамилия: ${sampleSurname}\n• Населённый пункт: ${sampleTown}\n... [полный юридически грамотный запрос + варианты написания]`}
+          </pre>
+        </div>
+      );
+    }
+
+    if (id === "town") {
+      return (
+        <div className="space-y-2.5 rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold text-[#172B4D]">
+              📍 {sampleTown} →{" "}
+              {locale === "ru"
+                ? "Точная карта архивов и метрических книг"
+                : locale === "uk"
+                  ? "Точна мапа архівів і метричних книг"
+                  : "Exact archive & metric-book map"}
+            </span>
+            <span className="font-mono text-[11px] text-[#8A6120]">
+              €5 • {u.compareDeepLabel}
+            </span>
+          </div>
+          <div className="grid gap-2.5 text-xs sm:grid-cols-2">
+            <div className="rounded-lg border border-stone-200 bg-white p-3">
+              <div className="font-bold text-[#172B4D]">
+                {locale === "ru"
+                  ? "Исторические названия и фонды"
+                  : locale === "uk"
+                    ? "Історичні назви та фонди"
+                    : "Historical names & fonds"}
+              </div>
+              <p className="mt-1 text-slate-600">
+                {locale === "ru"
+                  ? `Устанавливаем, куда именно перевезли метрические книги и акты ЗАГС по г. ${sampleTown} после 1945 года, какие годы сохранились и в каком фонде они лежат.`
+                  : locale === "uk"
+                    ? `Встановлюємо, куди перевезли метричні книги та акти РАЦС по м. ${sampleTown} після 1945 року, які роки збереглися та в якому фонді вони лежать.`
+                    : `Traces where surviving vital and parish books for ${sampleTown} were transferred after WWII and which exact archive holds them today.`}
+              </p>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-white p-3">
+              <div className="font-bold text-[#172B4D]">
+                {locale === "ru"
+                  ? "6 закрытых архивных баз"
+                  : locale === "uk"
+                    ? "6 закритих архівних баз"
+                    : "6 pre-filled gated portals"}
+              </div>
+              <p className="mt-1 text-slate-600">
+                {locale === "ru"
+                  ? `Готовые запросы с фамилией ${sampleSurname} в Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Память Народа и OpenList.`
+                  : locale === "uk"
+                    ? `Готові запити з прізвищем ${sampleSurname} у Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Память Народа та OpenList.`
+                    : `Ready queries for ${sampleSurname} across Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Pamyat Naroda, and OpenList.`}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (id === "ocr") {
+      return (
+        <div className="space-y-2.5 rounded-xl border border-[#2A6F4E]/30 bg-[#EEF7F2]/50 p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold text-[#172B4D]">
+              📄{" "}
+              {locale === "ru"
+                ? "Пример разбора старой справки и семейных версий"
+                : locale === "uk"
+                  ? "Приклад розбору старої довідки та сімейних версій"
+                  : "Sample Certificate & Hypothesis Review"}
+            </span>
+            <span className="rounded-full border border-[#2A6F4E]/40 bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#1E4F38]">
+              {locale === "ru"
+                ? "До 2 файлов (€5) / До 5 (€15)"
+                : locale === "uk"
+                  ? "До 2 файлів (€5) / До 5 (€15)"
+                  : "Up to 2 files (€5) / 5 (€15)"}
+            </span>
+          </div>
+          <div className="space-y-1.5 rounded-lg border border-stone-200 bg-white p-3.5 text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              <span className="rounded bg-[#F8F7F4] px-2 py-0.5 font-mono text-[11px] text-[#172B4D]">
+                📍 {sampleTown}
+              </span>
+              <span className="rounded bg-[#FDF8EE] px-2 py-0.5 font-semibold text-[#8A6120]">
+                {locale === "ru"
+                  ? "5-я графа: расшифровано"
+                  : locale === "uk"
+                    ? "5-та графа: розшифровано"
+                    : "Ethnicity line extracted"}
+              </span>
+              <span className="rounded bg-[#EEF7F2] px-2 py-0.5 font-semibold text-[#1E4F38]">
+                {locale === "ru"
+                  ? "Статус: нужен дубликат + апостиль"
+                  : locale === "uk"
+                    ? "Статус: потрібен дублікат + апостиль"
+                    : "Status: duplicate + apostille"}
+              </span>
+            </div>
+            <p className="leading-relaxed text-slate-600">
+              {locale === "ru"
+                ? "Мы расшифровываем старые печати ЗАГС и почерк, находим расхождения в буквах фамилии и проверяем каждую вашу семейную версию (Правдоподобно / Нужна архивная проверка / Есть несостыковка)."
+                : locale === "uk"
+                  ? "Ми розшифровуємо старі печатки РАЦС і почерк, знаходимо розбіжності в літерах прізвища та перевіряємо кожну сімейну версію."
+                  : "We transcribe old stamps and handwriting, flag surname spelling mismatches, and check each family hypothesis against historical borders."}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-2 rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-bold text-[#172B4D]">
+            🗺️{" "}
+            {isGenealogy
+              ? locale === "ru"
+                ? "Углублённый поиск + пошаговый план восстановления рода (PDF)"
+                : locale === "uk"
+                  ? "Поглиблений пошук + покроковий план відновлення роду (PDF)"
+                  : "Deeper Multi-Stage Search + Genealogy Plan (PDF)"
+              : locale === "ru"
+                ? "Углублённый поиск + правовой аудит 2026 и маршрут подачи (PDF)"
+                : locale === "uk"
+                  ? "Поглиблений пошук + правовий аудит 2026 і маршрут подачі (PDF)"
+                  : "Deeper Multi-Stage Search + 2026 Legal Audit & Filing Roadmap (PDF)"}
+          </span>
+          <span className="rounded-full bg-[#172B4D] px-2.5 py-0.5 text-[10px] font-bold text-white">
+            €15 • {u.compareDossierLabel}
+          </span>
+        </div>
+        <ol className="space-y-1.5 text-xs text-slate-700">
+          <li className="rounded-lg border border-stone-200 bg-white px-3 py-2">
+            <strong className="text-[#172B4D]">1. </strong>
+            {isGenealogy
+              ? locale === "ru"
+                ? "Многоступенчатый углублённый поиск с перекрёстной сверкой архивных фондов и цепочкой актов ЗАГС и метрик до XIX века."
+                : locale === "uk"
+                  ? "Багатоступеневий поглиблений пошук із перехресною звіркою архівних фондів і ланцюжком актів РАЦС і метрик до XIX ст."
+                  : "Multi-stage deeper archival search with cross-checked fonds and a chronological vital-record chain back toward the 19th century."
+              : locale === "ru"
+                ? "Расширенный многоступенчатый поиск с перекрёстной сверкой источников и проверкой юридических ограничений 2026 года (год рождения, колено родства, язык)."
+                : locale === "uk"
+                  ? "Розширений багатоступеневий пошук із перехресною звіркою джерел та перевіркою юридичних обмежень 2026 року (рік народження, коліно, мова)."
+                  : "Multi-stage cross-checked search with a 2026 legal eligibility audit (birth-year cutoffs, generational limits, language rules)."}
+          </li>
+          <li className="rounded-lg border border-stone-200 bg-white px-3 py-2">
+            <strong className="text-[#172B4D]">2. </strong>
+            {locale === "ru"
+              ? "Чёткий пошаговый маршрут от первого запроса до подачи (что запросить сразу, где нужен апостиль, каких ошибок избежать) + готовый PDF для печати."
+              : locale === "uk"
+                ? "Чіткий покроковий маршрут від першого запиту до подачі (що замовити одразу, де потрібен апостиль, яких помилок уникнути) + PDF для друку."
+                : "Clear step-by-step action roadmap from first request to filing (what to request first, apostille order, pitfalls to avoid) + printable PDF dossier."}
+          </li>
+        </ol>
+      </div>
+    );
+  };
+
   return (
-    <section className="mx-auto max-w-4xl space-y-6">
+    <section className="mx-auto w-full min-w-0 max-w-4xl space-y-6">
       {/* Top back bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
@@ -428,328 +663,119 @@ export function DeepUpgradeView({
             )}
           </div>
         )}
+
+        {/* Quick jump to packages & checkout for ready buyers */}
+        <div className="mt-4 pt-1">
+          <button
+            type="button"
+            onClick={() =>
+              checkoutFormRef.current?.scrollIntoView({ behavior: "smooth" })
+            }
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1E3A68] sm:text-sm"
+          >
+            <span>{u.jumpToPlansBtn}</span>
+          </button>
+        </div>
       </div>
 
-      {/* 2. INTERACTIVE LIVE SAMPLE PREVIEW TABS (PERSONALIZED!) */}
+      {/* 2. ALL 4 BENEFITS STACKED VERTICALLY WITH "DETAILS" DISCLOSURE PREVIEWS */}
       <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="text-base font-bold text-[#172B4D] sm:text-lg">
           {u.previewSectionTitle}
         </h2>
         <p className="mt-1 text-xs text-slate-600">{u.previewSectionSub}</p>
 
-        {/* Single-row horizontally scrollable tablist with underline indicator */}
-        <div
-          role="tablist"
-          aria-label={u.previewSectionTitle}
-          className="mt-4 flex gap-1 overflow-x-auto border-b border-stone-200 pb-px"
-        >
-          {tabItems.map((tab) => {
-            const selected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                id={`preview-tab-${tab.id}`}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => handleTabClick(tab.id)}
-                className={`relative shrink-0 px-3.5 py-2.5 text-xs font-bold whitespace-nowrap transition ${
-                  selected
-                    ? "text-[#172B4D] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-[#172B4D]"
-                    : "text-slate-500 hover:text-[#172B4D]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Tab Panels */}
-        <div className="mt-4">
-          {activeTab === "letter" && (
-            <div
-              role="tabpanel"
-              aria-labelledby="preview-tab-letter"
-              tabIndex={0}
-              className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-4"
+        <div className="mt-4 space-y-2.5">
+          {previewItems.map((item) => (
+            <details
+              key={item.id}
+              onToggle={(e) => {
+                if (e.currentTarget.open) {
+                  handlePreviewOpened(item.id);
+                }
+              }}
+              className="roots-disclosure group rounded-xl border border-stone-200 bg-[#F8F7F4]/60 transition open:border-[#172B4D]/30 open:bg-white open:shadow-xs"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#172B4D]">
-                  {sampleCountryMeta.flag}{" "}
-                  {sampleCountry === "PL"
-                    ? "Archiwum Państwowe / AGAD (PL)"
-                    : sampleCountry === "DE"
-                      ? "Bundesarchiv / Standesamt (DE)"
-                      : sampleCountry === "RO"
-                        ? "Arhivele Naționale ale României (RO)"
-                        : "Областной государственный архив / ЗАГС"}
-                </span>
-                <span className="rounded-md bg-[#EEF7F2] px-2 py-0.5 text-[10px] font-bold text-[#1E4F38]">
-                  {locale === "ru"
-                    ? "Пример персонализации"
-                    : locale === "uk"
-                      ? "Приклад персоналізації"
-                      : "Personalized preview"}
-                </span>
-              </div>
-              <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-lg border border-stone-200 bg-white p-3.5 font-mono text-[11px] leading-relaxed text-slate-700">
-                {sampleCountry === "PL"
-                  ? `Do: Archiwum Państwowe / AGAD\nDotyczy: Kwerenda archiwalna — ${sampleSurname} (${sampleTown})\n\nSzanowni Państwo,\nzwracam się z uprzejmą prośbą o przeprowadzenie kwerendy w księgach metrykalnych oraz rejestrach mieszkańców (1920–1939) dotyczących mojego przodka:\n• Nazwisko: ${sampleSurname}\n• Miejscowość: ${sampleTown}\n... [полный текст письма с контактами и вариантами фамилии]`
-                  : sampleCountry === "DE"
-                    ? `An das Bundesarchiv / Standesamt\nBetreff: Archivische Recherche — ${sampleSurname} (${sampleTown})\n\nSehr geehrte Damen und Herren,\nzur Klärung meiner Familiengeschichte bitte ich höflich um Recherche zu meinem Vorfahren:\n• Name: ${sampleSurname}\n• Herkunftsort: ${sampleTown}\n... [полный текст письма на немецком языке]`
-                    : `В Государственный архив / Отдел ЗАГС (${sampleTown})\nЗАЯВЛЕНИЕ О ВЫДАЧЕ АРХИВНОЙ СПРАВКИ\n\nПрошу провести архивный поиск актовой записи в отношении моего прямого предка:\n• Фамилия: ${sampleSurname}\n• Населённый пункт: ${sampleTown}\n... [полный юридически грамотный запрос + варианты написания]`}
-              </pre>
-            </div>
-          )}
-
-          {activeTab === "town" && (
-            <div
-              role="tabpanel"
-              aria-labelledby="preview-tab-town"
-              tabIndex={0}
-              className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-4 space-y-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-bold text-[#172B4D]">
-                  📍 {sampleTown} →{" "}
-                  {locale === "ru"
-                    ? "Точная карта архивов и метрических книг"
-                    : locale === "uk"
-                      ? "Точна мапа архівів і метричних книг"
-                      : "Exact archive & metric-book map"}
-                </span>
-                <span className="font-mono text-[11px] text-[#8A6120]">
-                  €5 Deep Archive
-                </span>
-              </div>
-              <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
-                <div className="rounded-lg border border-stone-200 bg-white p-3">
-                  <div className="font-bold text-[#172B4D]">
-                    {locale === "ru"
-                      ? "Исторические названия и фонды"
-                      : locale === "uk"
-                        ? "Історичні назви та фонди"
-                        : "Historical names & fonds"}
+              <summary className="flex cursor-pointer list-none flex-col gap-2.5 p-3.5 select-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4 [&::-webkit-details-marker]:hidden [&::marker]:hidden">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold text-[#172B4D] sm:text-sm">
+                      {item.label}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        item.isDossierOnly
+                          ? "bg-[#172B4D] text-white"
+                          : "border border-[#B8873B]/40 bg-[#FDF8EE] text-[#8A6120]"
+                      }`}
+                    >
+                      {item.tierTag}
+                    </span>
                   </div>
-                  <p className="mt-1 text-slate-600">
-                    {locale === "ru"
-                      ? `Устанавливаем, куда именно перевезли метрические книги и акты ЗАГС по г. ${sampleTown} после 1945 года, какие годы сохранились и в каком фонде они лежат.`
-                      : locale === "uk"
-                        ? `Встановлюємо, куди перевезли метричні книги та акти РАЦС по м. ${sampleTown} після 1945 року, які роки збереглися та в якому фонді вони лежать.`
-                        : `Traces where surviving vital and parish books for ${sampleTown} were transferred after WWII and which exact archive holds them today.`}
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    {item.summary}
                   </p>
                 </div>
-                <div className="rounded-lg border border-stone-200 bg-white p-3">
-                  <div className="font-bold text-[#172B4D]">
-                    {locale === "ru"
-                      ? "6 закрытых архивных баз"
-                      : locale === "uk"
-                        ? "6 закритих архівних баз"
-                        : "6 pre-filled gated portals"}
-                  </div>
-                  <p className="mt-1 text-slate-600">
-                    {locale === "ru"
-                      ? `Готовые запросы с фамилией ${sampleSurname} в Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Память Народа и OpenList.`
-                      : locale === "uk"
-                        ? `Готові запити з прізвищем ${sampleSurname} у Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Память Народа та OpenList.`
-                        : `Ready queries for ${sampleSurname} across Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Pamyat Naroda, and OpenList.`}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
 
-          {activeTab === "ocr" && (
-            <div
-              role="tabpanel"
-              aria-labelledby="preview-tab-ocr"
-              tabIndex={0}
-              className="rounded-xl border border-[#2A6F4E]/30 bg-[#EEF7F2]/50 p-4 space-y-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-bold text-[#172B4D]">
-                  📄{" "}
-                  {locale === "ru"
-                    ? "Пример разбора старой справки (AI Vision OCR)"
-                    : locale === "uk"
-                      ? "Приклад розбору старої довідки (AI Vision OCR)"
-                      : "Sample Certificate Review (AI Vision OCR)"}
+                <span className="inline-flex shrink-0 items-center justify-center gap-1 self-start rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-[#172B4D] transition group-hover:border-[#172B4D] sm:self-center">
+                  <span className="group-open:hidden">{u.previewMoreBtn}</span>
+                  <span className="hidden group-open:inline">
+                    {u.previewLessBtn}
+                  </span>
+                  <ChevronDown
+                    className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180"
+                    aria-hidden="true"
+                  />
                 </span>
-                <span className="rounded-full border border-[#2A6F4E]/40 bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#1E4F38]">
-                  {locale === "ru"
-                    ? "До 2 файлов (€5) / До 5 (€15)"
-                    : locale === "uk"
-                      ? "До 2 файлів (€5) / До 5 (€15)"
-                      : "Up to 2 files (€5) / 5 (€15)"}
-                </span>
-              </div>
-              <div className="rounded-lg border border-stone-200 bg-white p-3.5 text-xs space-y-1.5">
-                <div className="flex flex-wrap gap-1.5">
-                  <span className="rounded bg-[#F8F7F4] px-2 py-0.5 font-mono text-[11px] text-[#172B4D]">
-                    📍 {sampleTown}
-                  </span>
-                  <span className="rounded bg-[#FDF8EE] px-2 py-0.5 font-semibold text-[#8A6120]">
-                    {locale === "ru"
-                      ? "5-я графа: расшифровано"
-                      : locale === "uk"
-                        ? "5-та графа: розшифровано"
-                        : "Ethnicity line extracted"}
-                  </span>
-                  <span className="rounded bg-[#EEF7F2] px-2 py-0.5 font-semibold text-[#1E4F38]">
-                    {locale === "ru"
-                      ? "Статус: нужен дубликат + апостиль"
-                      : locale === "uk"
-                        ? "Статус: потрібен дублікат + апостиль"
-                        : "Status: duplicate + apostille"}
-                  </span>
-                </div>
-                <p className="text-slate-600 leading-relaxed">
-                  {locale === "ru"
-                    ? "ИИ читает старые печати ЗАГС и почерк, проверяет расхождения в буквах фамилии и оценивает каждую вашу семейную гипотезу (Правдоподобно / Нужна архивная проверка / Есть несостыковка)."
-                    : locale === "uk"
-                      ? "ШІ читає старі печатки РАЦС і почерк, перевіряє розбіжності в літерах прізвища та оцінює кожну сімейну гіпотезу."
-                      : "AI transcribes old stamps and handwriting, flags surname spelling mismatches, and scores each family hypothesis against historical borders."}
-                </p>
-              </div>
-            </div>
-          )}
+              </summary>
 
-          {activeTab === "roadmap" && (
-            <div
-              role="tabpanel"
-              aria-labelledby="preview-tab-roadmap"
-              tabIndex={0}
-              className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-4 space-y-2"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-bold text-[#172B4D]">
-                  🗺️{" "}
-                  {isGenealogy
-                    ? locale === "ru"
-                      ? "Пошаговый план восстановления родословной (PDF)"
-                      : locale === "uk"
-                        ? "Покроковий план відновлення родоводу (PDF)"
-                        : "Step-by-step Genealogy Expansion Plan (PDF)"
-                    : locale === "ru"
-                      ? "Правовой аудит 2026 + Дорожная карта на 6–12 мес. (PDF)"
-                      : locale === "uk"
-                        ? "Правовий аудит 2026 + Дорожня карта на 6–12 міс. (PDF)"
-                        : "2026 Legal Audit + 6–12 Month Roadmap (PDF)"}
-                </span>
-                <span className="rounded-full bg-[#172B4D] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                  €15 Full Dossier
-                </span>
+              <div className="border-t border-stone-200/80 px-3.5 pb-3.5 pt-3 sm:px-4 sm:pb-4">
+                {renderPreviewPanel(item.id)}
               </div>
-              <ol className="space-y-1.5 text-xs text-slate-700">
-                <li className="rounded-lg border border-stone-200 bg-white px-3 py-2">
-                  <strong className="text-[#172B4D]">1. </strong>
-                  {isGenealogy
-                    ? locale === "ru"
-                      ? "Полная хронологическая цепочка актов ЗАГС и метрических книг назад до XIX века."
-                      : "Complete civil & parish vital-record chain back toward the 19th century."
-                    : locale === "ru"
-                      ? "Проверка реальных блокеров 2026 года (год рождения, колено родства, языковой экзамен)."
-                      : "Audit of 2026 legal blockers (birth-year cutoffs, generational limits, language rules)."}
-                </li>
-                <li className="rounded-lg border border-stone-200 bg-white px-3 py-2">
-                  <strong className="text-[#172B4D]">2. </strong>
-                  {locale === "ru"
-                    ? "Пошаговый план действий по месяцам (что запросить первым, где ставить апостиль, каких ошибок избежать) + готовый PDF для печати."
-                    : locale === "uk"
-                      ? "Покроковий план дій по місяцях (що замовити першим, де ставити апостиль, яких помилок уникнути) + PDF для друку."
-                      : "Month-by-month action plan (what to request first, apostille order, common pitfalls) + printable PDF dossier."}
-                </li>
-              </ol>
-            </div>
-          )}
+            </details>
+          ))}
         </div>
       </div>
 
-      {/* 3. CRYSTAL-CLEAR COMPARISON TABLE */}
-      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-base font-bold text-[#172B4D] sm:text-lg">
-          {u.compareTitle}
-        </h2>
-
-        <table className="mt-4 w-full min-w-[520px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-stone-200">
-              <th className="py-2.5 pr-3 font-bold text-slate-500" />
-              <th className="px-3 py-2.5 text-center font-bold text-slate-600">
-                <div>{u.compareFreeHeader}</div>
-                <div className="text-[10px] font-semibold text-[#2A6F4E]">
-                  {u.compareFreeTag}
-                </div>
-              </th>
-              <th className="rounded-t-xl bg-[#FDF8EE] px-3 py-2.5 text-center font-extrabold text-[#8A6120]">
-                <div>€5</div>
-                <div className="text-[10px] font-semibold">Deep Archive</div>
-              </th>
-              <th className="px-3 py-2.5 text-center font-extrabold text-[#172B4D]">
-                <div>€15</div>
-                <div className="text-[10px] font-semibold">Full Dossier</div>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {u.compareRows.map((row) => (
-              <tr key={row.label} className="border-b border-stone-100">
-                <td className="py-2.5 pr-3 font-medium text-[#172B4D]">
-                  {row.label}
-                </td>
-                {[row.free, row.deep, row.dossier].map((val, idx) => (
-                  <td
-                    key={idx}
-                    className={`px-3 py-2.5 text-center ${
-                      idx === 1 ? "bg-[#FDF8EE]/50" : ""
-                    }`}
-                  >
-                    {val === true ? (
-                      <CheckCircle2
-                        className="mx-auto h-4 w-4 text-[#2A6F4E]"
-                        aria-label="Included"
-                      />
-                    ) : val === false ? (
-                      <Minus
-                        className="mx-auto h-4 w-4 text-stone-300"
-                        aria-label="Not included"
-                      />
-                    ) : (
-                      <span className="font-bold text-[#172B4D]">{val}</span>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* 4. INLINE TIER SELECTION + OPTIONAL DOCS/NOTES + LAVA.TOP CHECKOUT */}
+      {/* 3. INLINE TIER SELECTION + OPTIONAL DOCS/NOTES + LAVA.TOP CHECKOUT */}
       <form
+        ref={checkoutFormRef}
+        id="checkout-plans"
         onSubmit={handleSubmitCheckout}
         noValidate
         className="space-y-5 rounded-2xl border-2 border-[#172B4D]/25 bg-white p-5 shadow-xl shadow-stone-900/5 sm:p-7"
       >
-        <h2 className="text-base font-extrabold text-[#172B4D] sm:text-lg">
-          {u.choosePlanTitle}
-        </h2>
+        <div className="space-y-2">
+          <h2 className="text-base font-extrabold text-[#172B4D] sm:text-lg">
+            {u.choosePlanTitle}
+          </h2>
+          {/* Price Anchor Callout */}
+          <div className="rounded-xl border border-stone-200 bg-[#F8F7F4] px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
+            <strong className="font-bold text-[#172B4D]">
+              {u.priceAnchorTitle}:{" "}
+            </strong>
+            <span>{u.priceAnchorText}</span>
+          </div>
+        </div>
 
-        {/* Tier Cards (€5 / €15) */}
-        <div className="grid gap-3 md:grid-cols-2">
-          {PAID_DEEP_TIERS.map((tierId) => {
+        {/* Tier Cards (€15 anchored first for Citizenship, €5 first for Genealogy) */}
+        <div className="grid gap-3.5 md:grid-cols-2">
+          {(isGenealogy
+            ? PAID_DEEP_TIERS
+            : (["full_dossier", "deep_archive"] as PaidReportTier[])
+          ).map((tierId) => {
             const baseCopy = p.tiers[tierId];
+            const tierKey = tierId as "deep_archive" | "full_dossier";
             const tierName = isGenealogy
-              ? u.genealogyTierNames[
-                  tierId as "deep_archive" | "full_dossier"
-                ].name
+              ? u.genealogyTierNames[tierKey].name
               : baseCopy.name;
             const tierTagline = isGenealogy
-              ? u.genealogyTierNames[
-                  tierId as "deep_archive" | "full_dossier"
-                ].tagline
+              ? u.genealogyTierNames[tierKey].tagline
               : baseCopy.tagline;
+            const outcomes =
+              u.tierOutcomes[isGenealogy ? "genealogy" : "citizenship"][
+                tierKey
+              ];
 
             const alreadyOwned = TIER_RANK[currentTier] >= TIER_RANK[tierId];
             const isSelected = !alreadyOwned && effectiveTier === tierId;
@@ -764,16 +790,20 @@ export function DeepUpgradeView({
                 disabled={alreadyOwned}
                 onClick={() => handleSelectTier(tierId)}
                 aria-pressed={isSelected}
-                className={`relative flex flex-col justify-between rounded-2xl border-2 p-4 text-left transition ${
+                className={`relative flex flex-col justify-between rounded-2xl border-2 p-4 text-left transition sm:p-5 ${
                   alreadyOwned
                     ? "cursor-default border-stone-200 bg-stone-50 opacity-65"
                     : isSelected
-                      ? "border-[#172B4D] bg-[#F8F7F4] ring-2 ring-[#172B4D]/15 shadow-md"
-                      : "border-stone-200 bg-white hover:border-[#B8873B]"
+                      ? isMax
+                        ? "border-[#172B4D] bg-gradient-to-b from-[#FDF8EE]/85 via-white to-[#F8F7F4] ring-2 ring-[#172B4D]/15 shadow-lg"
+                        : "border-[#172B4D] bg-[#F8F7F4] ring-2 ring-[#172B4D]/15 shadow-md"
+                      : isMax
+                        ? "border-[#B8873B]/50 bg-[#FDF8EE]/35 hover:border-[#172B4D]"
+                        : "border-stone-200 bg-white hover:border-[#B8873B]"
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-extrabold text-[#172B4D] sm:text-base">
                       {tierName}
                     </span>
@@ -783,9 +813,9 @@ export function DeepUpgradeView({
                       </span>
                     ) : baseCopy.badge ? (
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                           isMax
-                            ? "bg-[#172B4D] text-white"
+                            ? "bg-[#172B4D] text-[#E4B865]"
                             : "border border-[#B8873B]/40 bg-[#FDF8EE] text-[#8A6120]"
                         }`}
                       >
@@ -794,7 +824,9 @@ export function DeepUpgradeView({
                         ) : (
                           <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                         )}
-                        {baseCopy.badge}
+                        {isMax && !isGenealogy
+                          ? u.recommendedForCitizenshipBadge
+                          : baseCopy.badge}
                       </span>
                     ) : null}
                   </div>
@@ -825,15 +857,33 @@ export function DeepUpgradeView({
                       {baseCopy.eta}
                     </span>
                   </div>
+
+                  {/* Vivid Customer-Outcome Benefits */}
+                  <ul className="mt-3.5 space-y-2 border-t border-stone-200/80 pt-3.5">
+                    {outcomes.map((line) => (
+                      <li
+                        key={line}
+                        className="flex items-start gap-2 text-xs leading-snug text-slate-700"
+                      >
+                        <CheckCircle2
+                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                            isMax ? "text-[#2A6F4E]" : "text-[#B8873B]"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
                 {!alreadyOwned && (
-                  <div className="mt-3 pt-2">
+                  <div className="mt-4 pt-2">
                     <div
-                      className={`flex items-center justify-center rounded-lg py-1.5 text-xs font-bold ${
+                      className={`flex items-center justify-center rounded-lg py-2 text-xs font-bold ${
                         isSelected
                           ? "bg-[#172B4D] text-white"
-                          : "border border-stone-200 bg-stone-50 text-slate-600"
+                          : "border border-stone-200 bg-white text-slate-700"
                       }`}
                     >
                       {isSelected
@@ -855,7 +905,13 @@ export function DeepUpgradeView({
           })}
         </div>
 
-        {/* Upload Certificates & Family Notes (auto-open when user answered YES!) */}
+        {!isUpgradeMode && (
+          <p className="text-center text-[11px] font-medium text-slate-500">
+            {u.upgradeLaterNote}
+          </p>
+        )}
+
+        {/* Upload Certificates & Family Notes (collapsed by default to minimize checkout friction) */}
         <div
           className={`rounded-2xl border ${
             hasDocsOrGuesses
@@ -869,19 +925,24 @@ export function DeepUpgradeView({
             onClick={() => setShowExtraContext((prev) => !prev)}
             className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition hover:bg-white/50"
           >
-            <div className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#172B4D] sm:text-sm">
-              <Paperclip
-                className="h-4 w-4 shrink-0 text-[#2A6F4E]"
-                aria-hidden="true"
-              />
-              <span className="truncate">{p.contextSectionTitle}</span>
-              {(visibleAttachments.length > 0 || notes.trim().length > 0) && (
-                <span className="shrink-0 rounded-full bg-[#2A6F4E]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#1E4F38]">
-                  {visibleAttachments.length > 0
-                    ? `${visibleAttachments.length}/${maxFiles}`
-                    : "✓"}
-                </span>
-              )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#172B4D] sm:text-sm">
+                <Paperclip
+                  className="h-4 w-4 shrink-0 text-[#2A6F4E]"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{p.contextSectionTitle}</span>
+                {(visibleAttachments.length > 0 || notes.trim().length > 0) && (
+                  <span className="shrink-0 rounded-full bg-[#2A6F4E]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#1E4F38]">
+                    {visibleAttachments.length > 0
+                      ? `${visibleAttachments.length}/${maxFiles}`
+                      : "✓"}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 pl-6 text-[11px] text-slate-500">
+                {u.docsOptionalHint}
+              </p>
             </div>
             <ChevronDown
               className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
@@ -1187,6 +1248,9 @@ export function DeepUpgradeView({
               <Mail className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
               <span>{p.emailLabel}</span>
             </label>
+            <p id={emailHintId} className="mt-0.5 text-[11px] text-slate-500">
+              {p.emailHint}
+            </p>
             <input
               ref={emailInputRef}
               id={emailId}
@@ -1199,7 +1263,10 @@ export function DeepUpgradeView({
               spellCheck={false}
               enterKeyHint="done"
               value={email}
-              aria-invalid={emailError ? "true" : undefined}
+              aria-invalid={emailError ? "true" : "false"}
+              aria-describedby={
+                emailError ? `${emailHintId} ${emailErrorId}` : emailHintId
+              }
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (emailError) setEmailError(null);
@@ -1209,9 +1276,12 @@ export function DeepUpgradeView({
                 emailError ? "border-rose-500" : "border-stone-300"
               }`}
             />
-            <p className="mt-1 text-[11px] text-slate-500">{p.emailHint}</p>
             {emailError && (
-              <p role="alert" className="mt-1 text-xs font-medium text-rose-700">
+              <p
+                id={emailErrorId}
+                role="alert"
+                className="mt-1 text-xs font-medium text-rose-700"
+              >
                 {emailError}
               </p>
             )}
@@ -1226,6 +1296,18 @@ export function DeepUpgradeView({
             </div>
           )}
 
+          {/* Honest 7-Day Quality Guarantee directly above CTA */}
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#2A6F4E]/35 bg-[#EEF7F2]/65 px-3.5 py-3">
+            <ShieldCheck
+              className="mt-0.5 h-5 w-5 shrink-0 text-[#2A6F4E]"
+              aria-hidden="true"
+            />
+            <div className="text-xs leading-relaxed text-[#1E4F38]">
+              <div className="font-extrabold">{u.guaranteeTitle}</div>
+              <p className="mt-0.5 text-slate-700">{u.guaranteeBody}</p>
+            </div>
+          </div>
+
           {/* Submit */}
           <button
             type="submit"
@@ -1239,11 +1321,18 @@ export function DeepUpgradeView({
               </>
             ) : (
               <>
-                <LockOpen className="h-4 w-4 text-[#E4B865]" aria-hidden="true" />
+                <LockOpen className="h-4 w-4 shrink-0 text-[#E4B865]" aria-hidden="true" />
                 <span>
                   {isUpgradeMode
                     ? p.upgradeCta(deltaEur)
-                    : p.payCta(TIER_PRICE_EUR[effectiveTier])}
+                    : u.valuePayCta(
+                        effectiveTier as "deep_archive" | "full_dossier",
+                        TIER_PRICE_EUR[effectiveTier],
+                        isGenealogy,
+                        currency !== "EUR"
+                          ? u.currencyRateHint(currency)
+                          : undefined
+                      )}
                 </span>
               </>
             )}
@@ -1257,11 +1346,19 @@ export function DeepUpgradeView({
             <span>
               {p.guarantee}{" "}
               <Link href="/terms" className="underline hover:text-[#172B4D]">
-                Terms
+                {locale === "ru"
+                  ? "Условия использования"
+                  : locale === "uk"
+                    ? "Умови використання"
+                    : "Terms"}
               </Link>{" "}
-              &amp;{" "}
+              {locale === "ru" ? "и" : locale === "uk" ? "та" : "&"}{" "}
               <Link href="/refund" className="underline hover:text-[#172B4D]">
-                Refund Policy
+                {locale === "ru"
+                  ? "Политика возвратов"
+                  : locale === "uk"
+                    ? "Політика повернень"
+                    : "Refund Policy"}
               </Link>
               .
             </span>

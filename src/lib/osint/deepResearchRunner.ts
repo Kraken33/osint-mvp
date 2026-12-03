@@ -95,14 +95,14 @@ function stageText(
       docs_vision:
         "Reading uploaded certificates & verifying your family hypotheses...",
       web_archive:
-        "Running AI deep web research across regional archives & metric-book fonds...",
+        "Running deep research across regional archives & metric-book fonds...",
       serper_deep:
         "Scanning oblast archives, parish metric books & deportation catalogs...",
       letters: "Drafting personalized archive request letters...",
       legal_dr:
         "Running deep legal & citizenship eligibility verification (2026 rules)...",
       legal_audit:
-        "Synthesizing citizenship eligibility audit & 6–12 month roadmap...",
+        "Synthesizing citizenship eligibility audit & action roadmap...",
       done: "Deep research complete",
     },
     ru: {
@@ -110,14 +110,14 @@ function stageText(
       docs_vision:
         "Расшифровываем приложенные справки и проверяем ваши семейные гипотезы...",
       web_archive:
-        "ИИ-поисковый агент изучает региональные архивы, фонды и метрические книги...",
+        "Изучаем региональные архивы, фонды и сохранность метрических книг...",
       serper_deep:
         "Проверяем областные архивы, метрические книги и каталоги депортаций...",
       letters: "Формируем персональные письма-запросы в найденные архивы...",
       legal_dr:
-        "Глубокий ИИ-аналитик проверяет актуальные законы о гражданстве (2026) и блокеры...",
+        "Проверяем актуальные законы о гражданстве (2026) и юридические ограничения...",
       legal_audit:
-        "Собираем аудит программ гражданства и дорожную карту на 6–12 месяцев...",
+        "Собираем аудит программ гражданства и пошаговый маршрут действий...",
       done: "Глубокое исследование завершено",
     },
     uk: {
@@ -125,14 +125,14 @@ function stageText(
       docs_vision:
         "Розшифровуємо прикріплені довідки та перевіряємо ваші сімейні гіпотези...",
       web_archive:
-        "ШІ-пошуковий агент досліджує регіональні архіви, фонди та метричні книги...",
+        "Досліджуємо регіональні архіви, фонди та збереженість метричних книг...",
       serper_deep:
         "Перевіряємо обласні архіви, метричні книги та каталоги депортацій...",
       letters: "Формуємо персональні листи-запити до знайдених архівів...",
       legal_dr:
-        "Глибокий ШІ-аналітик перевіряє актуальні закони про громадянство (2026) та блокери...",
+        "Перевіряємо актуальні закони про громадянство (2026) та юридичні обмеження...",
       legal_audit:
-        "Складаємо аудит програм громадянства та дорожню карту на 6–12 місяців...",
+        "Складаємо аудит програм громадянства та покроковий маршрут дій...",
       done: "Глибоке дослідження завершено",
     },
   };

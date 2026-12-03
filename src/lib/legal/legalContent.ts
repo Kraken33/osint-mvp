@@ -97,7 +97,7 @@ export function getLegalDocument(
             ],
             bullets: [
               "Deep Archive (€5, разово) — разблокировка всех найденных ссылок, точные архивные ориентиры, подготовленные запросы в архивы, шаблоны писем (DE/PL/RO/RU) и AI-разбор до 2 загруженных справок/фото документов.",
-              "Full Citizenship Dossier (€15, разово; либо доплата +€10 при апгрейде с Deep Archive) — включает всё из Deep Archive плюс расширенный аудит оснований по выбранным странам, пошаговый план действий на 6–12 месяцев, печатную версию (PDF) и проверку до 5 загруженных документов.",
+              "Full Citizenship Dossier (€15, разово; либо доплата +€10 при апгрейде с Deep Archive) — включает всё из Deep Archive плюс расширенный многоступенчатый поиск, аудит оснований по выбранным странам, чёткий пошаговый маршрут действий, печатную версию (PDF) и проверку до 5 загруженных документов.",
             ],
           },
           {
@@ -153,7 +153,7 @@ export function getLegalDocument(
             ],
             bullets: [
               "Deep Archive (€5, разово) — відкриття всіх знайдених джерел, точні архівні орієнтири, підготовлені пошукові посилання, шаблони листів (DE/PL/RO/RU) та AI-аналіз до 2 завантажених довідок.",
-              "Full Citizenship Dossier (€15, разово; або доплата +€10 з Deep Archive) — усе з Deep Archive плюс аудит підстав за країнами, покроковий план на 6–12 місяців, друкована PDF-версія та перевірка до 5 завантажених документів.",
+              "Full Citizenship Dossier (€15, разово; або доплата +€10 з Deep Archive) — усе з Deep Archive плюс розширений багатоступеневий пошук, аудит підстав за країнами, чіткий покроковий маршрут дій, друкована PDF-версія та перевірка до 5 завантажених документів.",
             ],
           },
           {
@@ -194,7 +194,7 @@ export function getLegalDocument(
           ],
           bullets: [
             "Deep Archive (€5 one-time) — unlocks all verified archive leads, gated archive deep-links, town/metric-book archival investigation, ready-to-send archive inquiry letters (DE/PL/RO/RU), and AI OCR analysis for up to 2 uploaded certificates.",
-            "Full Citizenship Dossier (€15 one-time, or +€10 upgrade from Deep Archive) — includes everything in Deep Archive plus legal pathway audit, risk/blocker review, 6–12 month action roadmap, printable PDF layout, and consular readiness review for up to 5 uploaded documents.",
+            "Full Citizenship Dossier (€15 one-time, or +€10 upgrade from Deep Archive) — includes everything in Deep Archive plus expanded multi-stage cross-checked search, legal pathway audit, risk/blocker review, step-by-step action roadmap, printable PDF layout, and consular readiness review for up to 5 uploaded documents.",
           ],
         },
         {

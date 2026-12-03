@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Archive,
   ArrowLeft,
@@ -16,6 +16,9 @@ import {
   GitBranch,
   Globe2,
   Link2,
+  Loader2,
+  Lock,
+  Mail,
   MapPin,
   Pencil,
   Plus,
@@ -87,6 +90,51 @@ interface RootsResultsViewProps {
 type ResultsScreenMode = "report" | "upgrade";
 type FeedbackStep = "ask_found" | "found_yes" | "ask_docs";
 
+function readResultsRouteFromUrl(): {
+  screenMode: ResultsScreenMode;
+  hasDocs: boolean;
+  feedbackStep: FeedbackStep;
+} {
+  if (typeof window === "undefined") {
+    return { screenMode: "report", hasDocs: false, feedbackStep: "ask_found" };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get("view");
+  const spotlight = params.get("spotlight");
+  const fb = params.get("fb");
+  return {
+    screenMode: view === "upgrade" ? "upgrade" : "report",
+    hasDocs: spotlight === "docs",
+    feedbackStep:
+      fb === "docs" ? "ask_docs" : fb === "yes" ? "found_yes" : "ask_found",
+  };
+}
+
+function buildResultsRouteUrl(opts: {
+  screenMode: ResultsScreenMode;
+  hasDocs?: boolean;
+  feedbackStep?: FeedbackStep;
+}): string {
+  const params = new URLSearchParams(window.location.search);
+  if (opts.screenMode === "upgrade") {
+    params.set("view", "upgrade");
+    if (opts.hasDocs) params.set("spotlight", "docs");
+    else params.delete("spotlight");
+  } else {
+    params.delete("view");
+    params.delete("spotlight");
+  }
+  if (opts.feedbackStep === "ask_docs") {
+    params.set("fb", "docs");
+  } else if (opts.feedbackStep === "found_yes") {
+    params.set("fb", "yes");
+  } else if (opts.feedbackStep === "ask_found") {
+    params.delete("fb");
+  }
+  const qs = params.toString();
+  return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+}
+
 const STRENGTH_BADGE_STYLES: Record<LeadMatchStrength, string> = {
   exact_lead: "border-[#2A6F4E]/40 bg-[#EEF7F2] text-[#1E4F38]",
   branch_lead: "border-[#B8873B]/40 bg-[#FDF8EE] text-[#7A541C]",
@@ -122,6 +170,40 @@ const SOURCE_CLASS_META: Record<
     },
   },
 };
+
+const LOCKED_PORTAL_PREVIEWS: Array<{
+  id: string;
+  portal: string;
+  description: Record<Locale, string>;
+}> = [
+  {
+    id: "locked-arolsen",
+    portal: "Arolsen Archives",
+    description: {
+      ru: "Картотеки депортаций, эвакуации и принудительных работ в Европе 1939–1950 гг.",
+      uk: "Картотеки депортацій, евакуації та примусових робіт у Європі 1939–1950 рр.",
+      en: "WWII deportation, displaced-person & forced-labor registries across Europe.",
+    },
+  },
+  {
+    id: "locked-yadvashem",
+    portal: "Yad Vashem / JewishGen",
+    description: {
+      ru: "Листы свидетельских показаний, списки эвакуации и поиск по коду Daitch-Mokotoff.",
+      uk: "Аркуші свідчень, списки евакуації та пошук за кодом Daitch-Mokotoff.",
+      en: "Pages of Testimony, evacuation rolls & Daitch-Mokotoff phonetic matching.",
+    },
+  },
+  {
+    id: "locked-pamyat",
+    portal: "Память Народа / CompGen",
+    description: {
+      ru: "Военные донесения 1941–1945 гг. (места призыва и сёла) + немецкие архивы 1890–1945.",
+      uk: "Військові архіви 1941–1945 рр. (місця призову й села) + німецькі архіви 1890–1945.",
+      en: "WWII military service records (exact home villages) & German archive indexes.",
+    },
+  },
+];
 
 export function RootsResultsView({
   locale,
@@ -160,16 +242,157 @@ export function RootsResultsView({
   const [feedbackStep, setFeedbackStep] = useState<FeedbackStep>("ask_found");
   const [hasDocsOrGuesses, setHasDocsOrGuesses] = useState(false);
   const [upgradePreferredTier, setUpgradePreferredTier] =
-    useState<PaidReportTier>("deep_archive");
+    useState<PaidReportTier>(
+      !isGenealogy && tier === "basic" ? "full_dossier" : "deep_archive"
+    );
+  const resultsHistoryDepthRef = useRef(0);
+
+  // Sync DeepUpgradeView (?view=upgrade) and feedback step (?fb=...) with URL & browser Back/Forward
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const next = readResultsRouteFromUrl();
+      setScreenMode(next.screenMode);
+      setHasDocsOrGuesses(next.hasDocs);
+      setFeedbackStep(next.feedbackStep);
+    };
+    syncFromUrl();
+
+    const onPopState = () => {
+      resultsHistoryDepthRef.current = Math.max(
+        0,
+        resultsHistoryDepthRef.current - 1
+      );
+      syncFromUrl();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const navigateFeedbackStep = (nextFb: FeedbackStep) => {
+    if (typeof window !== "undefined") {
+      const nextUrl = buildResultsRouteUrl({
+        screenMode: "report",
+        feedbackStep: nextFb,
+      });
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        window.history.pushState(null, "", nextUrl);
+        resultsHistoryDepthRef.current += 1;
+      }
+    }
+    setFeedbackStep(nextFb);
+  };
+
+  const navigateBackFromUpgrade = () => {
+    if (typeof window !== "undefined" && resultsHistoryDepthRef.current > 0) {
+      window.history.back();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        buildResultsRouteUrl({ screenMode: "report" })
+      );
+    }
+    setScreenMode("report");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Free report inline email save state
+  const saveEmailInputId = useId();
+  const saveEmailHintId = useId();
+  const saveEmailErrorId = useId();
+  const [showEmailSave, setShowEmailSave] = useState(false);
+  const [saveEmail, setSaveEmail] = useState("");
+  const [saveEmailStatus, setSaveEmailStatus] = useState<
+    "idle" | "sending" | "sent"
+  >("idle");
+  const [saveEmailError, setSaveEmailError] = useState<string | null>(null);
+
+  // Track when the bottom decision bridge actually enters the viewport
+  const bridgeRef = useRef<HTMLDivElement | null>(null);
+  const bridgeViewedRef = useRef(false);
+
+  useEffect(() => {
+    if (isPaidTier || isJobActive || screenMode !== "report") return;
+    const node = bridgeRef.current;
+    if (!node || bridgeViewedRef.current) return;
+    if (typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !bridgeViewedRef.current) {
+          bridgeViewedRef.current = true;
+          trackEvent("results_bridge_viewed", {
+            locale,
+            scanId,
+            intent,
+            leadsCount: teaser.totalLeads,
+          });
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.35 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isPaidTier, isJobActive, screenMode, locale, scanId, intent, teaser.totalLeads]);
+
+  const handleSendFreeReportEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scanId) return;
+    const trimmed = saveEmail.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setSaveEmailError(fv.emailSaveInvalid);
+      return;
+    }
+    setSaveEmailError(null);
+    setSaveEmailStatus("sending");
+    try {
+      const res = await fetch("/api/report-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scanId, email: trimmed, locale }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setSaveEmailStatus("idle");
+        setSaveEmailError(data.error || fv.emailSaveInvalid);
+        return;
+      }
+      setSaveEmailStatus("sent");
+      trackEvent("free_report_emailed", { locale, scanId, intent });
+    } catch {
+      setSaveEmailStatus("idle");
+      setSaveEmailError(fv.emailSaveInvalid);
+    }
+  };
 
   const openInlineUpgrade = (opts: {
     hasDocs: boolean;
     preferred?: PaidReportTier;
   }) => {
     setHasDocsOrGuesses(opts.hasDocs);
-    setUpgradePreferredTier(
-      opts.preferred ?? (tier === "deep_archive" ? "full_dossier" : "deep_archive")
-    );
+    const smartDefault: PaidReportTier =
+      tier === "deep_archive"
+        ? "full_dossier"
+        : !isGenealogy
+          ? "full_dossier"
+          : "deep_archive";
+    setUpgradePreferredTier(opts.preferred ?? smartDefault);
+    if (typeof window !== "undefined") {
+      const nextUrl = buildResultsRouteUrl({
+        screenMode: "upgrade",
+        hasDocs: opts.hasDocs,
+      });
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        window.history.pushState(null, "", nextUrl);
+        resultsHistoryDepthRef.current += 1;
+      }
+    }
     setScreenMode("upgrade");
     trackEvent("packages_screen_viewed", {
       locale,
@@ -209,10 +432,7 @@ export function RootsResultsView({
         recommendedDeepActions={fullReport?.recommendedDeepActions}
         isUnlocking={isUnlocking}
         checkoutError={checkoutError}
-        onBackToReport={() => {
-          setScreenMode("report");
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        onBackToReport={navigateBackFromUpgrade}
         onConfirmUnlock={onConfirmUnlock}
       />
     );
@@ -286,41 +506,146 @@ export function RootsResultsView({
               )}
             </span>
             {scanId && (
-              <button
-                type="button"
-                onClick={handleCopyReportLink}
-                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-white print:hidden"
-              >
-                {linkCopied ? (
-                  <>
-                    <Check
-                      className="h-3 w-3 text-[#2A6F4E]"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {locale === "ru"
-                        ? "Ссылка скопирована"
-                        : locale === "uk"
-                          ? "Посилання скопійовано"
-                          : "Link copied"}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Link2 className="h-3 w-3" aria-hidden="true" />
-                    <span>
-                      {locale === "ru"
-                        ? "Ссылка на отчёт"
-                        : locale === "uk"
-                          ? "Посилання на звіт"
-                          : "Saved report link"}
-                    </span>
-                  </>
+              <>
+                <button
+                  type="button"
+                  onClick={handleCopyReportLink}
+                  className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-white print:hidden"
+                >
+                  {linkCopied ? (
+                    <>
+                      <Check
+                        className="h-3 w-3 text-[#2A6F4E]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {locale === "ru"
+                          ? "Ссылка скопирована"
+                          : locale === "uk"
+                            ? "Посилання скопійовано"
+                            : "Link copied"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="h-3 w-3" aria-hidden="true" />
+                      <span>
+                        {locale === "ru"
+                          ? "Ссылка на отчёт"
+                          : locale === "uk"
+                            ? "Посилання на звіт"
+                            : "Saved report link"}
+                      </span>
+                    </>
+                  )}
+                </button>
+                {!isPaidTier && (
+                  <button
+                    type="button"
+                    aria-expanded={showEmailSave}
+                    onClick={() => setShowEmailSave((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#2A6F4E]/35 bg-[#EEF7F2] px-2.5 py-1 text-[11px] font-semibold text-[#1E4F38] transition hover:border-[#2A6F4E] hover:bg-white print:hidden"
+                  >
+                    <Mail className="h-3 w-3" aria-hidden="true" />
+                    <span>{fv.emailSaveToggleBtn}</span>
+                  </button>
                 )}
-              </button>
+              </>
             )}
           </div>
         </div>
+
+        {/* Optional Free Report Email Capture Box */}
+        {scanId && !isPaidTier && showEmailSave && (
+          <form
+            onSubmit={handleSendFreeReportEmail}
+            noValidate
+            className="mb-4 rounded-xl border border-[#2A6F4E]/30 bg-[#EEF7F2]/60 p-3.5 print:hidden"
+          >
+            {saveEmailStatus === "sent" ? (
+              <div
+                role="status"
+                className="flex items-center gap-2 text-xs font-semibold text-[#1E4F38]"
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{fv.emailSaveSuccess}</span>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div>
+                  <label
+                    htmlFor={saveEmailInputId}
+                    className="block text-xs font-bold text-[#172B4D]"
+                  >
+                    {fv.emailSaveHeading}
+                  </label>
+                  <p
+                    id={saveEmailHintId}
+                    className="mt-0.5 text-[11px] text-slate-600"
+                  >
+                    {fv.emailSaveHint}
+                  </p>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id={saveEmailInputId}
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={saveEmail}
+                    aria-invalid={saveEmailError ? "true" : "false"}
+                    aria-describedby={
+                      saveEmailError
+                        ? `${saveEmailHintId} ${saveEmailErrorId}`
+                        : saveEmailHintId
+                    }
+                    onChange={(e) => {
+                      setSaveEmail(e.target.value);
+                      if (saveEmailError) setSaveEmailError(null);
+                    }}
+                    placeholder={fv.emailSavePlaceholder}
+                    className={`roots-input min-h-10 flex-1 rounded-lg border bg-white px-3 py-2 text-sm text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15 ${
+                      saveEmailError ? "border-rose-500" : "border-stone-300"
+                    }`}
+                  />
+                  <button
+                    type="submit"
+                    disabled={saveEmailStatus === "sending"}
+                    className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#172B4D] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1E3A68] disabled:opacity-60"
+                  >
+                    {saveEmailStatus === "sending" ? (
+                      <>
+                        <Loader2
+                          className="h-3.5 w-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                        <span>{fv.emailSaveSendingBtn}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{fv.emailSaveSubmitBtn}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                {saveEmailError && (
+                  <p
+                    id={saveEmailErrorId}
+                    role="alert"
+                    className="text-xs font-medium text-rose-700"
+                  >
+                    {saveEmailError}
+                  </p>
+                )}
+              </div>
+            )}
+          </form>
+        )}
 
         <h2 className="text-xl font-extrabold text-[#172B4D] sm:text-2xl">
           {isGenealogy
@@ -414,6 +739,22 @@ export function RootsResultsView({
               <PathwaysBenefitsSection
                 locale={locale}
                 pathways={fullReport.freePathwayPreviews}
+                onExploreDeep={
+                  !isPaidTier && !isJobActive
+                    ? () => {
+                        trackEvent("pathway_upgrade_clicked", {
+                          locale,
+                          scanId,
+                          intent,
+                        });
+                        if (onConfirmUnlock) {
+                          openInlineUpgrade({ hasDocs: false });
+                        } else {
+                          onOpenUnlock("full_dossier");
+                        }
+                      }
+                    : undefined
+                }
               />
             )}
 
@@ -599,9 +940,30 @@ export function RootsResultsView({
               </div>
 
               {remainingHiddenLeads > 0 && (
-                <p className="rounded-xl border border-stone-200 bg-[#F8F7F4] px-4 py-2.5 text-center text-xs text-slate-600">
-                  {fv.moreLeadsNotice(remainingHiddenLeads)}
-                </p>
+                <div className="flex flex-col items-center justify-between gap-2.5 rounded-xl border border-[#B8873B]/40 bg-[#FDF8EE] px-4 py-3 sm:flex-row print:hidden">
+                  <p className="text-xs font-medium text-[#5C4115]">
+                    {fv.moreLeadsNotice(remainingHiddenLeads)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackEvent("more_leads_clicked", {
+                        locale,
+                        scanId,
+                        intent,
+                        remaining: remainingHiddenLeads,
+                      });
+                      if (onConfirmUnlock) {
+                        openInlineUpgrade({ hasDocs: false });
+                      } else {
+                        onOpenUnlock("deep_archive");
+                      }
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#172B4D] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#1E3A68]"
+                  >
+                    <span>{fv.moreLeadsCta(remainingHiddenLeads)}</span>
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -772,6 +1134,68 @@ export function RootsResultsView({
                   );
                 })}
               </div>
+
+              {/* Show, Don't Just Tell: Locked Gated Archive Previews for Free Tier */}
+              {!isPaidTier && !isJobActive && (
+                <div className="border-t border-stone-200 pt-4 print:hidden">
+                  <p className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-[#8A6120]">
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{fv.lockedPortalsHeading}</span>
+                  </p>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    {LOCKED_PORTAL_PREVIEWS.map((item) => {
+                      const previewSurname =
+                        teaser.surnamesAnalyzed[0] ||
+                        (locale === "en" ? "Kowalska" : "Ковальская");
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            trackEvent("locked_portal_clicked", {
+                              locale,
+                              scanId,
+                              intent,
+                              portal: item.portal,
+                            });
+                            if (onConfirmUnlock) {
+                              openInlineUpgrade({
+                                hasDocs: false,
+                                preferred: "deep_archive",
+                              });
+                            } else {
+                              onOpenUnlock("deep_archive");
+                            }
+                          }}
+                          className="group flex flex-col justify-between rounded-xl border border-dashed border-[#B8873B]/45 bg-[#FDF8EE]/45 p-3.5 text-left transition hover:border-[#172B4D] hover:bg-white"
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-[#172B4D]">
+                                {item.portal}
+                              </span>
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#8A6120] border border-[#B8873B]/35">
+                                <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                                {fv.lockedPortalsUnlockBadge}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+                              {item.description[locale]}
+                            </p>
+                          </div>
+                          <div className="mt-2.5 flex items-center justify-between gap-2 rounded bg-white/90 px-2 py-1 font-mono text-[11px] text-slate-500">
+                            <span className="truncate">{previewSurname}</span>
+                            <ArrowRight
+                              className="h-3 w-3 shrink-0 text-[#8A6120] transition-transform group-hover:translate-x-0.5"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -799,7 +1223,10 @@ export function RootsResultsView({
 
           {/* 11. CONVERSATIONAL APP-STYLE DECISION CARD AT BOTTOM (ONLY ON FREE TIER) */}
           {!isPaidTier && !isJobActive && (
-            <div className="rounded-2xl border-2 border-[#172B4D]/20 bg-white p-5 shadow-xl shadow-stone-900/5 sm:p-7 print:hidden">
+            <div
+              ref={bridgeRef}
+              className="rounded-2xl border-2 border-[#172B4D]/20 bg-white p-5 shadow-xl shadow-stone-900/5 sm:p-7 print:hidden"
+            >
               {/* Decision Step 1: Did you find the person you were looking for? */}
               {feedbackStep === "ask_found" && (
                 <div className="mx-auto max-w-2xl space-y-5 text-center">
@@ -828,7 +1255,7 @@ export function RootsResultsView({
                           found: true,
                           leadsCount: teaser.totalLeads,
                         });
-                        setFeedbackStep("found_yes");
+                        navigateFeedbackStep("found_yes");
                       }}
                       className="flex min-h-16 flex-col items-center justify-center rounded-2xl border-2 border-[#2A6F4E]/35 bg-[#EEF7F2]/60 px-4 py-3.5 text-center transition hover:border-[#2A6F4E] hover:bg-[#EEF7F2]"
                     >
@@ -851,7 +1278,7 @@ export function RootsResultsView({
                           found: false,
                           leadsCount: teaser.totalLeads,
                         });
-                        setFeedbackStep("ask_docs");
+                        navigateFeedbackStep("ask_docs");
                       }}
                       className="flex min-h-16 flex-col items-center justify-center rounded-2xl border-2 border-[#172B4D] bg-[#172B4D] px-4 py-3.5 text-center text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68]"
                     >
@@ -867,7 +1294,7 @@ export function RootsResultsView({
                 </div>
               )}
 
-              {/* Branch YES: Celebration + Save Link + Optional Deep Letters */}
+              {/* Branch YES: Celebration + High-Intent Upgrade Bridge + Save/Expand */}
               {feedbackStep === "found_yes" && (
                 <div className="mx-auto max-w-xl space-y-4 text-center">
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#2A6F4E]/30 bg-[#EEF7F2] text-[#2A6F4E]">
@@ -880,16 +1307,37 @@ export function RootsResultsView({
                     {fb.yesStateSub}
                   </p>
 
-                  <div className="flex flex-col gap-2.5 pt-2 sm:flex-row sm:justify-center">
+                  {/* Peak-End Next Step: Turn Online Match into Official Archive Extracts */}
+                  <div className="rounded-2xl border border-[#B8873B]/45 bg-[#FDF8EE] p-4 text-left space-y-3">
+                    <p className="text-xs leading-relaxed text-[#5C4115]">
+                      {fb.yesExploreDeepSub}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onConfirmUnlock) {
+                          openInlineUpgrade({ hasDocs: false });
+                        } else {
+                          onOpenUnlock(isGenealogy ? "deep_archive" : "full_dossier");
+                        }
+                      }}
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3 text-xs font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] sm:text-sm"
+                    >
+                      <span>{fb.yesExploreDeepBtn}</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:justify-center">
                     {scanId && (
                       <button
                         type="button"
                         onClick={handleCopyReportLink}
-                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#172B4D] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#1E3A68]"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#172B4D]/25 bg-[#F8F7F4] px-4 py-2.5 text-xs font-bold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-white"
                       >
                         {linkCopied ? (
                           <>
-                            <Check className="h-4 w-4" aria-hidden="true" />
+                            <Check className="h-4 w-4 text-[#2A6F4E]" aria-hidden="true" />
                             <span>{fb.yesCopiedLinkBtn}</span>
                           </>
                         ) : (
@@ -900,28 +1348,25 @@ export function RootsResultsView({
                         )}
                       </button>
                     )}
+                    {scanId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowEmailSave(true);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#2A6F4E]/35 bg-[#EEF7F2] px-4 py-2.5 text-xs font-bold text-[#1E4F38] transition hover:bg-white"
+                      >
+                        <Mail className="h-4 w-4" aria-hidden="true" />
+                        <span>{fv.emailSaveToggleBtn}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={onEditTree}
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-xs font-bold text-[#172B4D] transition hover:border-[#172B4D]"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-bold text-[#172B4D] transition hover:border-[#172B4D]"
                     >
                       <span>{fb.yesCheckAnotherBtn}</span>
-                    </button>
-                  </div>
-
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onConfirmUnlock) {
-                          openInlineUpgrade({ hasDocs: false });
-                        } else {
-                          onOpenUnlock("deep_archive");
-                        }
-                      }}
-                      className="text-xs font-semibold text-[#8A6120] underline-offset-2 hover:text-[#172B4D] hover:underline"
-                    >
-                      {fb.yesExploreDeepBtn}
                     </button>
                   </div>
                 </div>
@@ -932,7 +1377,16 @@ export function RootsResultsView({
                 <div className="mx-auto max-w-2xl space-y-5">
                   <button
                     type="button"
-                    onClick={() => setFeedbackStep("ask_found")}
+                    onClick={() => {
+                      if (
+                        typeof window !== "undefined" &&
+                        resultsHistoryDepthRef.current > 0
+                      ) {
+                        window.history.back();
+                      } else {
+                        navigateFeedbackStep("ask_found");
+                      }
+                    }}
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

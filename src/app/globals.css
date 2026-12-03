@@ -86,28 +86,50 @@ dialog[open] {
   }
 }
 
-/* Native <progress> styling for simulated search */
+/* Native <progress> styling for onboarding & live search (modern-web-guidance) */
 progress.roots-progress {
   appearance: none;
-  overflow: hidden;
+  border: 0 solid;
+  overflow: clip;
   border-radius: 9999px;
   background-color: #E7E5E4;
 }
 
 progress.roots-progress::-webkit-progress-bar {
-  background-color: #E7E5E4;
+  background-color: transparent;
   border-radius: 9999px;
 }
 
 progress.roots-progress::-webkit-progress-value {
   background: linear-gradient(90deg, #172B4D, #2A6F4E);
   border-radius: 9999px;
-  transition: width 0.3s ease;
+  transition: inline-size 0.3s ease;
 }
 
 progress.roots-progress::-moz-progress-bar {
   background: linear-gradient(90deg, #172B4D, #2A6F4E);
   border-radius: 9999px;
+  transition: inline-size 0.3s ease;
+}
+
+/* Progressive-enhancement smooth disclosure animation for native <details> (modern-web-guidance) */
+details.roots-disclosure::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+details.roots-disclosure:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details.roots-disclosure::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
 }
 
 /* Touch-target & mobile keyboard / safe-area utilities */

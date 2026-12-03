@@ -189,7 +189,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     hero: {
       badge: "Live Archive Research • Up to 4 Generations",
-      title: "Build your family roots and search real historical archives",
+      title: "Build your family roots and search historical archives",
       subtitle:
         "Enter your ancestors' names, birthplaces, and approximate birth years — we query live European & post-Soviet archives and 1918–1945 border records.",
     },
@@ -225,33 +225,33 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       filledSummary: (peopleCount, generations) =>
         `${peopleCount} ${peopleCount === 1 ? "person" : "people"} entered • ${generations} ${generations === 1 ? "generation" : "generations"}`,
       hintSub:
-        "Adding a birthplace & birth year for grandparents unlocks real historical border and local archive matching.",
+        "Adding a birthplace & birth year for grandparents unlocks historical border and local archive matching.",
       validationEmpty:
         "Please enter at least one ancestor name or birthplace before searching.",
       searchButton: "Run Live Archive Search (Free)",
-      privacyNote: "Live OpenList, WikiTree & European archive scan • ~10–20 sec",
+      privacyNote: "OpenList, GWAR, WikiTree & European archive scan • ~10–20 sec",
       errorBanner:
-        "Something went wrong while querying live archives. Please try again.",
+        "Something went wrong while querying archives. Please try again.",
     },
     search: {
-      title: "Running live archival & OSINT research...",
+      title: "Searching historical archives & indexes...",
       subtitle:
-        "Querying OpenList, WikiTree, historical 1918–1945 borders, and indexed European archives in real time.",
+        "Querying OpenList, GWAR, WikiTree, historical 1918–1945 borders, and indexed European archives.",
       checkingSurnames: "Researching surnames:",
       steps: [
         "Generating Cyrillic/Latin spelling variants & geocoding birthplaces...",
         "Querying OpenList deportation files & WikiTree genealogy records...",
         "Searching indexed Polish, German, Baltic & regional archival portals...",
-        "Verifying real citations & matching citizenship pathways...",
+        "Verifying source citations & matching citizenship pathways...",
       ],
     },
     results: {
-      foundBadge: "LIVE ARCHIVE LEADS FOUND",
-      noLeadsBadge: "LIVE SCAN COMPLETE",
-      foundTitle: "We found real archival & historical leads for your roots",
-      noLeadsTitle: "Live scan finished — refine birthplaces for deeper leads",
+      foundBadge: "ARCHIVE LEADS FOUND",
+      noLeadsBadge: "ARCHIVE SCAN COMPLETE",
+      foundTitle: "We found archival & historical leads for your roots",
+      noLeadsTitle: "Scan finished — refine birthplaces for deeper leads",
       foundSubtitle: (countriesList) =>
-        `Our live search uncovered verified archival references, border overlaps, or surname leads connected to ${countriesList}.`,
+        `Our search uncovered verified archival references, border overlaps, or surname leads connected to ${countriesList}.`,
       noLeadsSubtitle:
         "No direct indexed hits matched these exact names yet. Try adding maiden surnames, birth towns, or approximate years for grandparents.",
       statRelatives: "Verified Leads",
@@ -259,7 +259,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       statCountries: "Countries Matched",
       analyzedSummary: (peopleCount, generations) =>
         `Based on ${peopleCount} ${peopleCount === 1 ? "person" : "people"} across ${generations} ${generations === 1 ? "generation" : "generations"}`,
-      aiVerifiedBadge: "AI-Verified Citations",
+      aiVerifiedBadge: "Verified Citations",
       lockedBadge: "REPORT LOCKED • PACKAGES FROM €5",
       lockedTitle: "Choose how deep to unlock your roots report",
       lockedSubtitle:
@@ -280,7 +280,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         archive_record: "Archive Record",
       },
       bordersSectionTitle: "Historical 1918–1945 Border Matches",
-      leadsSectionTitle: "Real Public Archive & Genealogy Leads",
+      leadsSectionTitle: "Public Archive & Genealogy Leads",
       archivesSectionTitle: "Where to Request Official Records",
       deepLinksSectionTitle: "Direct Deep-Hunt Portals (Pre-Filled)",
       deepLinksSectionSub:
@@ -311,7 +311,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         `Attach historical certificates / photos (up to ${maxFiles} files)`,
       filesButton: "Choose JPG, PNG, WebP or PDF",
       filesHint: (maxFiles) =>
-        `Up to ${maxFiles} files, max 4 MB each. AI reads old Soviet/European stamps, handwriting, 5th-line ethnicity & act numbers.`,
+        `Up to ${maxFiles} files, max 4 MB each. We decode old Soviet/European stamps, handwriting, 5th-line ethnicity & act numbers.`,
       filesLimitError: (maxFiles) =>
         `This package allows up to ${maxFiles} files (switch to €15 for up to 5 files).`,
       filesSizeError: "Each file must be 4 MB or smaller (JPG, PNG, WebP, PDF).",
@@ -332,16 +332,16 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
             "Direct links to OpenList, WikiTree & indexed European records",
             "Extracted nationalities, birthplaces & archive case numbers",
             "1918–1945 historical border matches",
-            "AI gap analysis of what to verify next",
+            "Gap analysis of what to verify next",
           ],
         },
         deep_archive: {
           name: "Deep Archive + Letters",
-          tagline: "Live AI Archive Web Search + Official Letters + 2 Docs OCR",
+          tagline: "Deep Archive Search + Official Letters + Review of 2 Docs",
           badge: "MOST POPULAR",
           eta: "30–60 sec deep pass",
           features: [
-            "Upload up to 2 old certificates (JPG/PDF) + write family guesses — AI reads stamps & verifies hypotheses",
+            "Upload up to 2 old certificates (JPG/PDF) + write family guesses — we decode stamps & check hypotheses",
             "Deep archival investigation per town & decade + surviving metric-book fonds",
             "Personalized ready-to-send archive request letters in DE / PL / RO / RU",
             "All found leads + pre-filled gated archive portals (Yad Vashem, Pamyat Naroda, Arolsen, JewishGen)",
@@ -349,14 +349,14 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         full_dossier: {
           name: "Full Citizenship Dossier",
-          tagline: "Deep Legal AI Audit + 6–12 Mo Roadmap + 5 Docs Review",
+          tagline: "Multi-Stage Deep Search + Legal Audit + PDF Roadmap + 5 Docs",
           badge: "MAXIMUM DEPTH",
           eta: "1–2 min deep legal pass",
           features: [
             "Upload up to 5 certificates/military IDs + notes — full consular readiness & spelling-mismatch audit",
             "Everything in Deep Archive + official letters + gated portals",
-            "Deep 2026 legal web verification (statutes, language rules & eligibility blockers)",
-            "Step-by-step 6–12 month document roadmap + printable PDF dossier",
+            "Expanded multi-stage cross-checked search across 2026 statutes, language rules & eligibility blockers",
+            "Clear step-by-step document roadmap from first request to filing + printable PDF dossier",
           ],
         },
       },
@@ -367,7 +367,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         "You can keep reading your free live findings below. Deep Research sections will appear automatically as soon as they finish.",
       jobFailedTitle: "Deep research hit a temporary snag",
       retryBtn: "Retry Deep Research",
-      gapAnalysisBadge: "AI ANALYST NOTE • WHAT'S STILL MISSING",
+      gapAnalysisBadge: "RESEARCH NOTE • WHAT'S STILL MISSING",
       gapAnalysisTitle: "Why public records aren't enough yet — and what to dig up next",
       recommendedNextTitle: "Recommended deep-research steps for your tree:",
       lockedDeepLinksTitle: "Pre-Filled Gated Archive Portals (Locked in Free Report)",
@@ -404,13 +404,13 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       timelineLabel: "Est. timeline",
       blockersLabel: "Key legal blockers to verify",
       documentsLabel: "Required document chain",
-      roadmapTitle: "Step-by-Step 6–12 Month Action Roadmap",
+      roadmapTitle: "Step-by-Step Action Roadmap",
       warningsTitle: "Critical Pitfalls & Expert Warnings",
       citationsTitle: "Verified Research Citations",
       engineLabel: "Research engine",
       actionLabel: "Next action",
       userContextTitle: "Analysis of Your Uploaded Certificates & Family Hypotheses",
-      documentsReviewedTitle: "Uploaded Historical Documents (AI Vision OCR)",
+      documentsReviewedTitle: "Uploaded Historical Documents Review",
       hypothesesCheckedTitle: "Your Family Guesses & Uncertainties Checked",
       readinessLabels: {
         ready: "Strong Consular Evidence",
@@ -425,20 +425,20 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     unlockModal: {
       badge: "ONE-TIME UNLOCK • FROM €5",
-      title: "Unlock Real Archive Leads & Full Dossier",
+      title: "Unlock Archive Leads & Full Dossier",
       subtitle:
         "Reveal every verified source URL, archival reference, border match, and exact local archive guide we found.",
       includes: [
-        "Direct clickable URLs to real OpenList, WikiTree & indexed European archive records",
+        "Direct clickable URLs to OpenList, WikiTree & indexed European archive records",
         "Extracted Soviet nationalities, birthplaces, and archive case references where available",
         "Historical 1918–1945 border analysis & citizenship pathway clues",
         "Pre-filled search links for gated portals (Yad Vashem, Pamyat Naroda, Arolsen, JewishGen)",
       ],
-      payButton: "Unlock Real Report (Demo — €0)",
-      processing: "Unlocking real dossier...",
+      payButton: "Unlock Report (Demo — €0)",
+      processing: "Unlocking dossier...",
       cancelButton: "Keep Locked",
       guarantee:
-        "Demo Checkout: unlocks your real live-researched dossier immediately without billing a card.",
+        "Demo Checkout: unlocks your researched dossier immediately without billing a card.",
     },
     disclaimer:
       "Live OSINT research combines OpenList, WikiTree, historical borders, and indexed public archives. Always verify kinship and legal eligibility with official archives or an immigration lawyer.",
@@ -451,7 +451,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     hero: {
       badge: "Живой архивный поиск • до 4 поколений",
-      title: "Соберите дерево корней и проверьте реальные архивы Европы",
+      title: "Соберите дерево корней и проверьте архивы Европы",
       subtitle:
         "Укажите имена предков, города и примерные годы рождения — мы проверим открытые архивы (OpenList, WikiTree, европейские фонды) и границы 1918–1945 гг.",
     },
@@ -490,33 +490,33 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         "Укажите город и примерный год рождения бабушек/дедушек — это включает проверку исторических границ и местных архивов.",
       validationEmpty:
         "Пожалуйста, введите хотя бы одно имя, фамилию или место рождения.",
-      searchButton: "Запустить живой поиск по архивам (Бесплатно)",
-      privacyNote: "Реальный поиск OpenList, WikiTree и архивов • ~10–20 сек",
+      searchButton: "Запустить поиск по архивам (Бесплатно)",
+      privacyNote: "Поиск по OpenList, ГВАР, WikiTree и архивам • ~10–20 сек",
       errorBanner:
         "Не удалось завершить запрос к архивам. Пожалуйста, попробуйте ещё раз.",
     },
     search: {
-      title: "Выполняем реальный OSINT-поиск по архивам...",
+      title: "Ищем записи в архивах и базах...",
       subtitle:
-        "Проверяем OpenList, WikiTree, исторические границы 1918–1945 гг. и индексированные архивы Европы в реальном времени.",
+        "Опрашиваем OpenList, ГВАР, WikiTree, исторические границы 1918–1945 гг. и индексированные архивы Европы.",
       checkingSurnames: "Ищем фамилии:",
       steps: [
         "Генерируем кириллические/латинские варианты и геокодируем города...",
         "Запрашиваем карточки OpenList (национальность, дела) и WikiTree...",
         "Ищем упоминания в польских, немецких, балтийских и региональных архивах...",
-        "Проверяем реальные ссылки и формируем отчёт по корням...",
+        "Проверяем первоисточники и формируем отчёт по корням...",
       ],
     },
     results: {
-      foundBadge: "НАЙДЕНЫ РЕАЛЬНЫЕ ЗАЦЕПКИ",
+      foundBadge: "НАЙДЕНЫ АРХИВНЫЕ ЗАЦЕПКИ",
       noLeadsBadge: "ПОИСК ЗАВЕРШЁН",
-      foundTitle: "Найдены реальные архивные и исторические данные по вашим корням",
+      foundTitle: "Найдены архивные и исторические данные по вашим корням",
       noLeadsTitle: "Поиск завершён — добавьте города рождения для точных находок",
       foundSubtitle: (countriesList) =>
-        `Живой поиск нашёл реальные архивные упоминания, совпадения по историческим границам или фамильные следы в странах: ${countriesList}.`,
+        `Поиск нашёл архивные упоминания, совпадения по историческим границам или фамильные следы в странах: ${countriesList}.`,
       noLeadsSubtitle:
         "По этим данным пока нет прямых открытых карточек. Попробуйте добавить девичьи фамилии, населённые пункты и примерные годы рождения бабушек/дедушек.",
-      statRelatives: "Реальных находок",
+      statRelatives: "Найдено записей",
       statRecords: "Источников проверено",
       statCountries: "Стран совпало",
       analyzedSummary: (peopleCount, generations) =>
@@ -527,9 +527,9 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       lockedSubtitle:
         "Базовый отчёт бесплатный — откройте Глубокий архивный поиск (€5) или Полное досье на гражданство (€15).",
       unlockCta: "Выбрать пакет и открыть (от €5)",
-      unlockedBannerTitle: "Бесплатный живой отчёт готов",
+      unlockedBannerTitle: "Бесплатный архивный отчёт готов",
       unlockedBannerSub:
-        "Все записи и ссылки ниже получены из реальных открытых архивов. Обязательно сверяйте отчество, год и место рождения для подтверждения родства.",
+        "Все записи и ссылки ниже получены из открытых архивов и баз. Обязательно сверяйте отчество, год и место рождения для подтверждения родства.",
       linkedAncestorLabel: "Ветка дерева",
       archiveSourceLabel: "Источник",
       nationalityLabel: "Национальность в деле",
@@ -556,7 +556,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       modalTitle: "Запустите глубокий поиск архивов и досье на гражданство",
       upgradeModalTitle: "Улучшите отчёт до Полного досье на гражданство",
       modalSubtitle:
-        "Первичный живой отчёт уже открыт бесплатно. Выберите «Расширенный архивный» (€5) ради точных фондов и готовых писем, или «Полное досье» (€15) ради правового аудита и плана на 6–12 мес.",
+        "Первичный отчёт уже открыт бесплатно. Выберите «Расширенный архивный» (€5) ради точных фондов и готовых писем, или «Полное досье» (€15) ради углублённого многоступенчатого поиска, правового аудита и готового маршрута в PDF.",
       upgradeModalSubtitle:
         "У вас уже открыт «Расширенный архивный» (€5) — доплатите только разницу €10 за Полное досье.",
       includedLabel: "Уже открыто",
@@ -573,7 +573,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         `Прикрепить фото/PDF справок и свидетельств (до ${maxFiles} файлов)`,
       filesButton: "Выбрать JPG, PNG, WebP или PDF",
       filesHint: (maxFiles) =>
-        `До ${maxFiles} файлов (макс. 4 МБ каждый). ИИ расшифрует старые печати ЗАГС, почерк, 5-ю графу «национальность» и номера актов.`,
+        `До ${maxFiles} файлов (макс. 4 МБ каждый). Мы расшифруем старые печати ЗАГС, почерк, 5-ю графу «национальность» и номера актов.`,
       filesLimitError: (maxFiles) =>
         `В этом пакете можно прикрепить до ${maxFiles} файлов (в пакете €15 — до 5 файлов).`,
       filesSizeError: "Каждый файл должен быть до 4 МБ (форматы JPG, PNG, WebP, PDF).",
@@ -594,16 +594,16 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
             "Прямые ссылки на OpenList, WikiTree и индексированные архивы",
             "Национальность, места рождения и номера архивных дел",
             "Проверка исторических границ 1918–1945 гг.",
-            "ИИ-анализ пробелов: что проверять дальше",
+            "Разбор пробелов: что проверять дальше",
           ],
         },
         deep_archive: {
           name: "Расширенный архивный",
-          tagline: "Глубокий ИИ-поиск по архивам + Письма + разбор до 2 справок",
+          tagline: "Глубокий поиск по архивам + Письма + разбор до 2 справок",
           badge: "ПОПУЛЯРНЫЙ",
           eta: "30–60 сек глубокий поиск",
           features: [
-            "Прикрепите до 2 фото/PDF справок + опишите семейные догадки — ИИ расшифрует печати и проверит гипотезы",
+            "Прикрепите до 2 фото/PDF справок + опишите семейные догадки — мы расшифруем печати и проверим гипотезы",
             "Глубокий поиск архивных фондов по городам/сёлам и судьба метрических книг после WWII",
             "Готовые персональные письма-запросы в нужные архивы на языке страны (DE / PL / RO / RU)",
             "Все найденные записи + 6 готовых запросов в закрытые базы (Память народа, Yad Vashem, Arolsen, JewishGen)",
@@ -611,14 +611,14 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         full_dossier: {
           name: "Полное досье на гражданство",
-          tagline: "Глубокий правовой ИИ-аудит + План 6–12 мес. + до 5 справок",
+          tagline: "Углублённый поиск + правовой аудит + маршрут в PDF + до 5 справок",
           badge: "МАКСИМУМ",
-          eta: "1–2 мин правовой аудит",
+          eta: "1–2 мин углублённый анализ",
           features: [
             "Прикрепите до 5 справок/свидетельств + заметки — юридический аудит документов на пригодность для консульства",
             "Всё из Расширенного тарифа + письма + закрытые базы",
-            "Глубокая проверка законов 2026 года, языковых требований и юридических блокеров",
-            "Пошаговая дорожная карта на 6–12 мес. + PDF-версия для печати",
+            "Расширенные многоступенчатые методы поиска и перекрёстная сверка законов 2026 года, языка и ограничений",
+            "Чёткий пошаговый маршрут от первого запроса до подачи + PDF-версия для печати",
           ],
         },
       },
@@ -629,7 +629,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         "Вы можете продолжать изучать бесплатный отчёт ниже. Новые разделы появятся автоматически сразу после завершения.",
       jobFailedTitle: "При глубоком поиске произошёл временный сбой",
       retryBtn: "Повторить глубокий поиск",
-      gapAnalysisBadge: "ВЫВОД ИИ-АНАЛИТИКА • ЧЕГО НЕ ХВАТАЕТ ДЛЯ ДОКУМЕНТОВ",
+      gapAnalysisBadge: "ВЫВОД ПО ОТЧЁТУ • ЧЕГО НЕ ХВАТАЕТ ДЛЯ ДОКУМЕНТОВ",
       gapAnalysisTitle: "Почему одних открытых баз недостаточно — и что раскопать дальше",
       recommendedNextTitle: "Что именно стоит проверить в глубоком поиске по вашему дереву:",
       lockedDeepLinksTitle: "Готовые запросы в закрытые архивные базы (откроются в пакете €5)",
@@ -666,13 +666,13 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       timelineLabel: "Ориентировочный срок",
       blockersLabel: "Ключевые ограничения и блокеры",
       documentsLabel: "Необходимая цепочка документов",
-      roadmapTitle: "Пошаговая дорожная карта на 6–12 месяцев",
+      roadmapTitle: "Пошаговый маршрут действий",
       warningsTitle: "Важные риски и советы эксперта",
       citationsTitle: "Проверенные источники исследования",
       engineLabel: "Движок исследования",
       actionLabel: "Что сделать",
       userContextTitle: "Разбор ваших справок и семейных гипотез",
-      documentsReviewedTitle: "Расшифровка приложенных справок (AI Vision)",
+      documentsReviewedTitle: "Расшифровка приложенных справок",
       hypothesesCheckedTitle: "Проверка ваших догадок и неточностей",
       readinessLabels: {
         ready: "Подходит для подачи",
@@ -687,20 +687,20 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     unlockModal: {
       badge: "РАЗОВОЕ ОТКРЫТИЕ • ОТ €5",
-      title: "Открыть реальные архивные находки и ссылки",
+      title: "Открыть архивные находки и ссылки",
       subtitle:
         "Покажем все проверенные ссылки на первоисточники, номера дел, исторические границы и инструкции по запросам в архивы.",
       includes: [
-        "Прямые кликабельные ссылки на реальные записи OpenList, WikiTree и европейских архивов",
+        "Прямые кликабельные ссылки на записи OpenList, WikiTree и европейских архивов",
         "Извлечённая национальность, место рождения и реквизиты архивных дел (где доступно)",
         "Разбор исторических границ 1918–1945 гг. и зацепок по программам репатриации",
         "Готовые ссылки для ручной проверки в Память народа, Yad Vashem, Arolsen и JewishGen",
       ],
-      payButton: "Открыть реальный отчёт (Демо — €0)",
+      payButton: "Открыть отчёт (Демо — €0)",
       processing: "Открываем отчёт...",
       cancelButton: "Оставить закрытым",
       guarantee:
-        "Демо-режим оплаты: реальный отчёт открывается сразу без привязки карты.",
+        "Демо-режим оплаты: отчёт открывается сразу без привязки карты.",
     },
     disclaimer:
       "Живой OSINT-поиск объединяет OpenList, WikiTree, исторические границы и индексированные открытые архивы. Для подтверждения родства и права на гражданство сверяйте документы с официальными архивами.",
@@ -713,7 +713,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     hero: {
       badge: "Живий архівний пошук • до 4 поколінь",
-      title: "Зберіть дерево коріння та перевірте реальні архіви Європи",
+      title: "Зберіть дерево коріння та перевірте архіви Європи",
       subtitle:
         "Вкажіть імена предків, міста та приблизні роки народження — ми перевіримо відкриті архіви (OpenList, WikiTree, європейські фонди) та кордони 1918–1945 рр.",
     },
@@ -753,32 +753,32 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       validationEmpty:
         "Будь ласка, введіть хоча б одне ім'я, прізвище або місце народження.",
       searchButton: "Запустити живий пошук в архівах (Безкоштовно)",
-      privacyNote: "Реальний пошук OpenList, WikiTree та архівів • ~10–20 сек",
+      privacyNote: "Пошук в OpenList, ГВАР, WikiTree та архівах • ~10–20 сек",
       errorBanner:
         "Не вдалося завершити запит до архівів. Будь ласка, спробуйте ще раз.",
     },
     search: {
-      title: "Виконуємо реальний OSINT-пошук в архівах...",
+      title: "Шукаємо записи в архівах і базах...",
       subtitle:
-        "Перевіряємо OpenList, WikiTree, історичні кордони 1918–1945 рр. та індексовані архіви Європи в реальному часі.",
+        "Опитуємо OpenList, ГВАР, WikiTree, історичні кордони 1918–1945 рр. та індексовані архіви Європи.",
       checkingSurnames: "Шукаємо прізвища:",
       steps: [
         "Генеруємо кириличні/латинські варіанти та геокодуємо міста...",
         "Запитуємо картки OpenList (національність, справи) та WikiTree...",
         "Шукаємо згадки в польських, німецьких, балтійських та регіональних архівах...",
-        "Перевіряємо реальні посилання та формуємо звіт про коріння...",
+        "Перевіряємо першоджерела та формуємо звіт про коріння...",
       ],
     },
     results: {
-      foundBadge: "ЗНАЙДЕНО РЕАЛЬНІ ЗАЧІПКИ",
+      foundBadge: "ЗНАЙДЕНО АРХІВНІ ЗАЧІПКИ",
       noLeadsBadge: "ПОШУК ЗАВЕРШЕНО",
-      foundTitle: "Знайдено реальні архівні та історичні дані про ваше коріння",
+      foundTitle: "Знайдено архівні та історичні дані про ваше коріння",
       noLeadsTitle: "Пошук завершено — додайте міста народження для точніших знахідок",
       foundSubtitle: (countriesList) =>
-        `Живий пошук знайшов реальні архівні згадки, збіги за історичними кордонами або сліди прізвищ у країнах: ${countriesList}.`,
+        `Пошук знайшов архівні згадки, збіги за історичними кордонами або сліди прізвищ у країнах: ${countriesList}.`,
       noLeadsSubtitle:
         "За цими даними поки немає прямих відкритих карток. Спробуйте додати дівочі прізвища, населені пункти та приблизні роки народження бабусь/дідусів.",
-      statRelatives: "Реальних знахідок",
+      statRelatives: "Знайдено записів",
       statRecords: "Джерел перевірено",
       statCountries: "Країн збіглося",
       analyzedSummary: (peopleCount, generations) =>
@@ -789,9 +789,9 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       lockedSubtitle:
         "Базовий звіт безкоштовний — відкрийте Глибокий архівний пошук (€5) або Повне досьє на громадянство (€15).",
       unlockCta: "Обрати пакет і відкрити (від €5)",
-      unlockedBannerTitle: "Безкоштовний живий звіт готовий",
+      unlockedBannerTitle: "Безкоштовний архівний звіт готовий",
       unlockedBannerSub:
-        "Усі записи й посилання нижче отримані з реальних відкритих архівів. Обов'язково звіряйте по батькові, рік і місце народження.",
+        "Усі записи й посилання нижче отримані з відкритих архівів і баз. Обов'язково звіряйте по батькові, рік і місце народження.",
       linkedAncestorLabel: "Гілка дерева",
       archiveSourceLabel: "Джерело",
       nationalityLabel: "Національність у справі",
@@ -818,7 +818,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       modalTitle: "Запустіть глибокий пошук архівів і досьє на громадянство",
       upgradeModalTitle: "Покращіть звіт до Повного досьє на громадянство",
       modalSubtitle:
-        "Первинний живий звіт уже відкрито безкоштовно. Оберіть «Розширений архівний» (€5) заради точних фондів і готових листів, або «Повне досьє» (€15) заради правового аудиту й плану на 6–12 міс.",
+        "Первинний звіт уже відкрито безкоштовно. Оберіть «Розширений архівний» (€5) заради точних фондів і готових листів, або «Повне досьє» (€15) заради поглибленого багатоступеневого пошуку, правового аудиту й готового маршруту у PDF.",
       upgradeModalSubtitle:
         "У вас уже відкрито «Розширений архівний» (€5) — доплатіть лише різницю €10 за Повне досьє.",
       includedLabel: "Уже відкрито",
@@ -835,7 +835,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         `Прикріпити фото/PDF довідок і свідоцтв (до ${maxFiles} файлів)`,
       filesButton: "Обрати JPG, PNG, WebP або PDF",
       filesHint: (maxFiles) =>
-        `До ${maxFiles} файлів (макс. 4 МБ кожен). ШІ розшифрує старі печатки РАЦС, почерк, графу «національність» і номери актів.`,
+        `До ${maxFiles} файлів (макс. 4 МБ кожен). Ми розшифруємо старі печатки РАЦС, почерк, графу «національність» і номери актів.`,
       filesLimitError: (maxFiles) =>
         `У цьому пакеті можна прикріпити до ${maxFiles} файлів (у пакеті €15 — до 5 файлів).`,
       filesSizeError: "Кожен файл має бути до 4 МБ (формати JPG, PNG, WebP, PDF).",
@@ -856,16 +856,16 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
             "Прямі посилання на OpenList, WikiTree та індексовані архіви",
             "Національність, місця народження та номери архівних справ",
             "Перевірка історичних кордонів 1918–1945 рр.",
-            "ШІ-аналіз прогалин: що перевіряти далі",
+            "Аналіз прогалин: що перевіряти далі",
           ],
         },
         deep_archive: {
           name: "Розширений архівний",
-          tagline: "Глибокий ШІ-пошук в архівах + Листи + розбір до 2 довідок",
+          tagline: "Глибокий пошук в архівах + Листи + розбір до 2 довідок",
           badge: "ПОПУЛЯРНИЙ",
           eta: "30–60 сек глибокий пошук",
           features: [
-            "Прикріпіть до 2 фото/PDF довідок + опишіть сімейні здогадки — ШІ розшифрує печатки й перевірить гіпотези",
+            "Прикріпіть до 2 фото/PDF довідок + опишіть сімейні здогадки — ми розшифруємо печатки й перевіримо гіпотези",
             "Глибокий пошук архівних фондів по містах/селах і доля метричних книг після WWII",
             "Готові персональні листи-запити в потрібні архіви мовою країни (DE / PL / RO / RU)",
             "Усі знайдені записи + 6 готових запитів у закриті бази (Yad Vashem, Arolsen, JewishGen та ін.)",
@@ -873,14 +873,14 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         },
         full_dossier: {
           name: "Повне досьє на громадянство",
-          tagline: "Глибокий правовий ШІ-аудит + План 6–12 міс. + до 5 довідок",
+          tagline: "Поглиблений пошук + правовий аудит + маршрут у PDF + до 5 довідок",
           badge: "МАКСИМУМ",
-          eta: "1–2 хв правовий аудит",
+          eta: "1–2 хв поглиблений аналіз",
           features: [
             "Прикріпіть до 5 довідок/свідоцтв + нотатки — юридичний аудит документів на придатність для консульства",
             "Усе з Розширеного тарифу + листи + закриті бази",
-            "Глибока перевірка законів 2026 року, мовних вимог та юридичних блокерів",
-            "Покрокова дорожня карта на 6–12 міс. + PDF-версія для друку",
+            "Розширені багатоступеневі методи пошуку й перехресна звірка законів 2026 року, мови та обмежень",
+            "Чіткий покроковий маршрут від першого запиту до подачі + PDF-версія для друку",
           ],
         },
       },
@@ -891,7 +891,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
         "Ви можете продовжувати читати безкоштовний звіт нижче. Нові розділи з'являться автоматично одразу після завершення.",
       jobFailedTitle: "Під час глибокого пошуку стався тимчасовий збій",
       retryBtn: "Повторити глибокий пошук",
-      gapAnalysisBadge: "ВИСНОВОК ШІ-АНАЛІТИКА • ЧОГО НЕ ВИСТАЧАЄ ДЛЯ ДОКУМЕНТІВ",
+      gapAnalysisBadge: "ВИСНОВОК ЗА ЗВІТОМ • ЧОГО НЕ ВИСТАЧАЄ ДЛЯ ДОКУМЕНТІВ",
       gapAnalysisTitle: "Чому самих відкритих баз недостатньо — і що з'ясувати далі",
       recommendedNextTitle: "Що саме варто перевірити в глибокому пошуку за вашим деревом:",
       lockedDeepLinksTitle: "Готові запити у закриті архівні бази (відкриються в пакеті €5)",
@@ -928,13 +928,13 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       timelineLabel: "Орієнтовний термін",
       blockersLabel: "Ключові обмеження та блокери",
       documentsLabel: "Необхідний ланцюжок документів",
-      roadmapTitle: "Покрокова дорожня карта на 6–12 місяців",
+      roadmapTitle: "Покроковий маршрут дій",
       warningsTitle: "Важливі ризики та поради експерта",
       citationsTitle: "Перевірені джерела дослідження",
       engineLabel: "Рушій дослідження",
       actionLabel: "Що зробити",
       userContextTitle: "Розбір ваших довідок та сімейних гіпотез",
-      documentsReviewedTitle: "Розшифровка прикріплених довідок (AI Vision)",
+      documentsReviewedTitle: "Розшифровка прикріплених довідок",
       hypothesesCheckedTitle: "Перевірка ваших здогадок і неточностей",
       readinessLabels: {
         ready: "Підходить для подачі",
@@ -949,20 +949,20 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
     },
     unlockModal: {
       badge: "РАЗОВЕ ВІДКРИТТЯ • ВІД €5",
-      title: "Відкрити реальні архівні знахідки та посилання",
+      title: "Відкрити архівні знахідки та посилання",
       subtitle:
         "Покажемо всі перевірені посилання на першоджерела, номери справ, історичні кордони та інструкції щодо запитів в архіви.",
       includes: [
-        "Прямі клікабельні посилання на реальні записи OpenList, WikiTree та європейських архівів",
+        "Прямі клікабельні посилання на записи OpenList, WikiTree та європейських архівів",
         "Витягнута національність, місце народження та реквізити архівних справ (де доступно)",
         "Аналіз історичних кордонів 1918–1945 рр. та програм репатріації",
         "Готові посилання для перевірки в Yad Vashem, Arolsen, JewishGen та інших порталах",
       ],
-      payButton: "Відкрити реальний звіт (Демо — €0)",
+      payButton: "Відкрити звіт (Демо — €0)",
       processing: "Відкриваємо звіт...",
       cancelButton: "Залишити закритим",
       guarantee:
-        "Демо-режим оплати: реальний звіт відкривається одразу без прив'язки картки.",
+        "Демо-режим оплати: звіт відкривається одразу без прив'язки картки.",
     },
     disclaimer:
       "Живий OSINT-пошук об'єднує OpenList, WikiTree, історичні кордони та індексовані відкриті архіви. Для підтвердження спорідненості та права на громадянство звіряйте документи з офіційними архівами.",

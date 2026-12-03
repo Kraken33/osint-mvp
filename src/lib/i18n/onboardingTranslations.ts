@@ -34,6 +34,8 @@ export interface OnboardingTranslations {
       cta: string;
     };
     trustStrip: [string, string, string];
+    sampleResultLabel: string;
+    sampleResultText: string;
     faqToggleLabel: string;
   };
   benefitsQuestion: {
@@ -166,8 +168,20 @@ export interface OnboardingTranslations {
     copiedVariantsBtn: string;
     archiveSpellingsLabel: string;
     moreLeadsNotice: (remaining: number) => string;
+    moreLeadsCta: (remaining: number) => string;
+    pathwayUpgradeCta: string;
     freePortalsTitle: string;
     freePortalsSub: string;
+    lockedPortalsHeading: string;
+    lockedPortalsUnlockBadge: string;
+    emailSaveToggleBtn: string;
+    emailSaveHeading: string;
+    emailSaveHint: string;
+    emailSavePlaceholder: string;
+    emailSaveSubmitBtn: string;
+    emailSaveSendingBtn: string;
+    emailSaveSuccess: string;
+    emailSaveInvalid: string;
     expandQuickTreeTitle: string;
     expandQuickTreeSub: string;
     expandQuickTreeBtn: string;
@@ -187,6 +201,7 @@ export interface OnboardingTranslations {
     yesCopiedLinkBtn: string;
     yesCheckAnotherBtn: string;
     yesExploreDeepBtn: string;
+    yesExploreDeepSub: string;
     docsStepBadge: string;
     docsStepTitle: string;
     docsStepSub: string;
@@ -198,6 +213,7 @@ export interface OnboardingTranslations {
   };
   upgradeScreen: {
     backToReportBtn: string;
+    jumpToPlansBtn: string;
     docsSpotlightBadge: string;
     docsSpotlightTitle: string;
     docsSpotlightSub: string;
@@ -216,20 +232,54 @@ export interface OnboardingTranslations {
       ocr: string;
       roadmap: string;
     };
+    previewSummaries: {
+      letter: string;
+      town: string;
+      ocr: string;
+      roadmap: string;
+    };
+    previewMoreBtn: string;
+    previewLessBtn: string;
     compareTitle: string;
     compareFreeHeader: string;
     compareFreeTag: string;
+    compareDeepLabel: string;
+    compareDossierLabel: string;
     compareRows: Array<{
       label: string;
       free: boolean | string;
       deep: boolean | string;
       dossier: boolean | string;
     }>;
+    priceAnchorTitle: string;
+    priceAnchorText: string;
+    upgradeLaterNote: string;
+    recommendedForCitizenshipBadge: string;
     choosePlanTitle: string;
+    docsOptionalHint: string;
     checkoutBoxTitle: string;
+    guaranteeTitle: string;
+    guaranteeBody: string;
+    currencyRateHint: (currency: "RUB" | "USD") => string;
+    valuePayCta: (
+      tier: "deep_archive" | "full_dossier",
+      eur: number,
+      isGenealogy: boolean,
+      currencySuffix?: string
+    ) => string;
     genealogyTierNames: {
       deep_archive: { name: string; tagline: string };
       full_dossier: { name: string; tagline: string };
+    };
+    tierOutcomes: {
+      citizenship: {
+        deep_archive: string[];
+        full_dossier: string[];
+      };
+      genealogy: {
+        deep_archive: string[];
+        full_dossier: string[];
+      };
     };
   };
 }
@@ -253,7 +303,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         bullets: [
           "Быстрая проверка по 1 предку или пошаговый мастер",
           "Карта исторических границ 1918–1945 гг. и программ ВНЖ",
-          "Реальные открытые архивы + понятные шаги",
+          "Открытые архивы и понятные следующие шаги",
         ],
         cta: "Проверить право на гражданство",
       },
@@ -274,13 +324,16 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Без регистрации и без карты",
         "Живой поиск по открытым архивам",
       ],
+      sampleResultLabel: "Пример бесплатного результата за 20 сек:",
+      sampleResultText:
+        "г. Львов (1932) → Польша (II RP) • карта границ 1918–1945 + 4 архивные записи и варианты фамилии",
       faqToggleLabel: "Как работает поиск и частые вопросы",
     },
     benefitsQuestion: {
       stepLabel: "Гражданство по корням • Шаг 1",
       title: "Знаете ли вы о преимуществах гражданства или ВНЖ по корням?",
       subtitle:
-        "Если вы только изучаете тему, за 30 секунд покажем, какие реальные права и страны открывают корни ваших бабушек и дедушек.",
+        "Если вы только изучаете тему, за 30 секунд покажем, какие права и страны открывают корни ваших бабушек и дедушек.",
       noBtnTitle: "Нет, расскажите подробнее",
       noBtnSub: "Короткий обзор преимуществ и стран за 30 секунд",
       yesBtnTitle: "Да, знаю — сразу к проверке",
@@ -501,10 +554,26 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       copiedVariantsBtn: "Скопировано!",
       archiveSpellingsLabel: "Варианты написания в архивах:",
       moreLeadsNotice: (remaining) =>
-        `В открытых индексах найдено ещё ${remaining} записей — они автоматически войдут в расширенное исследование, если вы решите копнуть глубже.`,
+        `В открытых индексах найдено ещё ${remaining} записей по вашим фамилиям.`,
+      moreLeadsCta: (remaining) =>
+        `Открыть ещё ${remaining} записей + 6 закрытых баз →`,
+      pathwayUpgradeCta:
+        "Получить список нужных справок и готовые письма в архивы по этим странам →",
       freePortalsTitle: "Полезные открытые базы (уже подставлена ваша фамилия)",
       freePortalsSub:
         "Вы можете прямо сейчас бесплатно открыть эти архивы с уже заполненным запросом по вашей фамилии:",
+      lockedPortalsHeading:
+        "Закрытые и профильные архивы (откроются в расширенном пакете от €5):",
+      lockedPortalsUnlockBadge: "В пакете €5",
+      emailSaveToggleBtn: "Отправить на email",
+      emailSaveHeading: "Сохраните этот отчёт себе на почту (бесплатно)",
+      emailSaveHint:
+        "Пришлём постоянную ссылку на карту, найденные источники и варианты написания фамилии.",
+      emailSavePlaceholder: "you@example.com",
+      emailSaveSubmitBtn: "Прислать ссылку",
+      emailSaveSendingBtn: "Отправляем...",
+      emailSaveSuccess: "Готово! Ссылка на отчёт отправлена на вашу почту.",
+      emailSaveInvalid: "Введите корректный адрес в формате you@example.com.",
       expandQuickTreeTitle: "Вы проверили только 1 предка",
       expandQuickTreeSub:
         "Добавьте остальных бабушек, дедушек или родителей бесплатно — часто право на ВНЖ или яркие архивные следы находятся по второй линии семьи.",
@@ -527,7 +596,9 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       yesCopyLinkBtn: "Скопировать ссылку на отчёт",
       yesCopiedLinkBtn: "Ссылка скопирована!",
       yesCheckAnotherBtn: "Проверить другую ветку (бесплатно)",
-      yesExploreDeepBtn: "Нужны письма в архив и пошаговый план →",
+      yesExploreDeepBtn: "Получить официальные письма в архив и план — от €5",
+      yesExploreDeepSub:
+        "Запись в интернете — отличный старт, но консульству нужны справки с печатью. Подготовим точные фонды и запросы на языке архива.",
       docsStepBadge: "Ещё один быстрый вопрос",
       docsStepTitle:
         "Есть ли у вас дома старые документы, справки или семейные догадки о предках?",
@@ -536,26 +607,27 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       docsYesTitle: "Да, есть документы или догадки",
       docsYesSub: "У меня есть фото/сканы справок или семейные версии",
       docsNoTitle: "Нет, только то, что я ввёл(а)",
-      docsNoSub: "Старых бумаг на руках нет — нужно искать с нуля",
+      docsNoSub: "Старых документов на руках нет — нужно искать с нуля",
       backToQuestionBtn: "Назад к вопросу",
     },
     upgradeScreen: {
       backToReportBtn: "Вернуться к бесплатному отчёту",
+      jumpToPlansBtn: "Перейти к выбору пакета (от €5) ↓",
       docsSpotlightBadge: "ВАШЕ ГЛАВНОЕ ПРЕИМУЩЕСТВО В ПЛАТНОМ ПАКЕТЕ",
       docsSpotlightTitle:
-        "Загрузите фото старых справок и семейные догадки — ИИ расшифрует печати и проверит ваши версии",
+        "Загрузите фото старых справок и семейные догадки — мы расшифруем печати и проверим ваши версии",
       docsSpotlightSub:
-        "Раз у вас есть старые бумаги или семейные зацепки, глубокое исследование даст максимальный эффект: наш AI Vision прочитает почерк, 5-ю графу «национальность», штампы ЗАГС и сопоставит это с закрытыми архивными фондами.",
+        "Раз у вас есть старые документы или семейные зацепки, глубокое исследование даст максимальный эффект: мы разберём почерк, 5-ю графу «национальность», штампы ЗАГС и сопоставим это с закрытыми архивными фондами.",
       docsSpotlightBullets: [
         "Прикрепите до 2 фото/PDF в пакете €5 (или до 5 документов в пакете €15) прямо ниже",
-        "ИИ проверит каждую семейную догадку: подтверждается ли она границами и архивами",
+        "Проверим каждую семейную догадку: подтверждается ли она границами и архивами",
         "Новые города и имена из ваших справок автоматически пойдут в поиск архивных фондов и готовые письма",
       ],
       archivesSpotlightBadge: "ГЛУБОКИЙ АРХИВНЫЙ ПОИСК • РАЗОВАЯ ОПЛАТА",
       archivesSpotlightTitle:
         "Даже без старых справок на руках: найдём нужные архивы, метрические книги и напишем письма за вас",
       archivesSpotlightSub:
-        "Открытый интернет индексирует меньше 10% архивов XX века. В расширенном исследовании ИИ-агент выяснит судьбу метрических книг именно по городам ваших предков и подготовит официальные запросы на языке архива.",
+        "Открытый интернет индексирует меньше 10% архивов XX века. В расширенном исследовании мы выясним судьбу метрических книг именно по городам ваших предков и подготовим официальные запросы на языке архива.",
       archivesSpotlightBullets: [
         "Точные областные и зарубежные архивы, куда перевезли книги после войны",
         "Готовые персональные письма-запросы на польском / немецком / румынском / русском — просто скопировать и отправить",
@@ -572,11 +644,23 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         letter: "✉️ Готовое письмо в архив",
         town: "🏛️ Архивы и метрики города",
         ocr: "📄 Разбор справок и догадок",
-        roadmap: "🗺️ План 6–12 мес. (€15)",
+        roadmap: "🗺️ Углублённый поиск и маршрут подачи",
       },
+      previewSummaries: {
+        letter:
+          "Официальный запрос на языке нужного архива (PL/DE/RO/RU) с данными предка — скопировать и отправить.",
+        town: "Точные архивные фонды по городам предков, сохранность метрик + 6 закрытых баз.",
+        ocr: "Разбираем старые печати ЗАГС, почерк и 5-ю графу, проверяем семейные версии и даты.",
+        roadmap:
+          "Многоступенчатый поиск с перекрёстной сверкой источников, аудит законов 2026 и чёткий маршрут до подачи в PDF.",
+      },
+      previewMoreBtn: "Подробнее",
+      previewLessBtn: "Свернуть",
       compareTitle: "Понятное сравнение: что у вас уже есть vs €5 vs €15",
       compareFreeHeader: "Бесплатно",
       compareFreeTag: "Уже открыто",
+      compareDeepLabel: "Архивный + Письма",
+      compareDossierLabel: "Полное досье",
       compareRows: [
         {
           label: "Карта границ, код фамилии и топ-5 открытых находок",
@@ -609,14 +693,39 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           dossier: "До 5 файлов",
         },
         {
-          label: "Полный аудит законов 2026 / план восстановления рода + PDF-досье",
+          label:
+            "Углублённый многоступенчатый поиск, правовой аудит 2026 и маршрут подачи в PDF",
           free: false,
           deep: false,
           dossier: true,
         },
       ],
+      priceAnchorTitle: "Почему это экономит недели и сотни евро",
+      priceAnchorText:
+        "Первичный поиск архивных фондов и составление 1 официального запроса у частного генеалога или юриста по репатриации обычно стоит €150–€350 и занимает 1–2 недели. Здесь вы получаете результат за 60 секунд — разово, без подписок.",
+      upgradeLaterNote:
+        "Можно начать с €5 и позже доплатить только разницу +€10 до Полного досье — вы ничего не переплачиваете.",
+      recommendedForCitizenshipBadge: "ЛУЧШИЙ ВЫБОР ДЛЯ ГРАЖДАНСТВА",
       choosePlanTitle: "1. Выберите глубину исследования",
+      docsOptionalHint:
+        "Необязательно прямо сейчас — можно прикрепить фото справок здесь или добавить позже",
       checkoutBoxTitle: "2. Данные для запуска и получения отчёта",
+      guaranteeTitle: "Честная 7-дневная гарантия качества",
+      guaranteeBody:
+        "Если в отчёте не окажется конкретных архивных фондов и персональных писем именно по вашим данным — напишите на support@rootsradar.cc в течение 7 дней, и мы вернём 100% оплаты.",
+      currencyRateHint: (currency) =>
+        currency === "RUB"
+          ? "оплата в ₽ по курсу Lava.top"
+          : "оплата в $ по курсу Lava.top",
+      valuePayCta: (tier, eur, isGenealogy, currencySuffix) => {
+        const base =
+          tier === "full_dossier"
+            ? isGenealogy
+              ? `Получить полное генеалогическое досье — €${eur}`
+              : `Открыть полное досье и план — €${eur}`
+            : `Получить архивные фонды и письма — €${eur}`;
+        return currencySuffix ? `${base} (${currencySuffix})` : base;
+      },
       genealogyTierNames: {
         deep_archive: {
           name: "Архивный поиск + Письма",
@@ -624,7 +733,36 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         },
         full_dossier: {
           name: "Полное генеалогическое досье",
-          tagline: "Хроника рода + план поиска до XIX века в PDF + до 5 справок",
+          tagline: "Углублённый поиск + хроника рода в PDF + до 5 справок",
+        },
+      },
+      tierOutcomes: {
+        citizenship: {
+          deep_archive: [
+            "Узнаете, в каком именно архиве сегодня хранятся метрические книги по городам предков",
+            "Получите готовые письма-запросы на языке архива (PL / DE / RO / RU) — без ошибок и переводов",
+            "Откроете все найденные записи, 6 закрытых баз и разбор до 2 старых справок",
+          ],
+          full_dossier: [
+            "Всё из пакета «Архивный поиск + Письма» плюс многоступенчатый поиск с перекрёстной сверкой — минимум пробелов и ложных версий",
+            "Заранее поймёте, можно ли пройти по вашей ветке в 2026 году (язык, колено родства, скрытые ограничения) — без трат на тупиковые пути",
+            "Получите чёткий порядок действий до подачи: что запросить в первую очередь, где нужен апостиль и каких ошибок избегать",
+            "Загрузите до 5 семейных документов (свидетельств, справок) — сразу увидите, что примет консульство, а где нужен дубликат или правка фамилии",
+            "Готовое PDF-досье — удобно распечатать, сохранить в папку семьи или сразу показать юристу без платной первичной консультации",
+          ],
+        },
+        genealogy: {
+          deep_archive: [
+            "Узнаете точные областные и зарубежные архивы, куда перевезли метрики по городам семьи",
+            "Получите готовые письма в ЗАГС и архивы на нужном языке — просто подставить контакты и отправить",
+            "Откроете все скрытые находки, 6 профильных баз и разбор до 2 семейных документов",
+          ],
+          full_dossier: [
+            "Всё из пакета «Архивный поиск + Письма» плюс углублённый многоступенчатый поиск и перекрёстная сверка веток",
+            "Получите готовую цепочку актов ЗАГС и метрик, чтобы шаг за шагом углубить дерево до XIX века",
+            "Расшифруете до 5 старых справок, фото и семейных легенд с проверкой несостыковок в датах и фамилиях",
+            "Красивое PDF-досье с хроникой семьи — можно распечатать и передать родным или сохранить как семейный архив",
+          ],
         },
       },
     },
@@ -647,7 +785,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         bullets: [
           "Швидка перевірка по 1 предку або покроковий майстер",
           "Мапа історичних кордонів 1918–1945 рр. і програм ВНЖ",
-          "Реальні відкриті архіви + зрозумілі кроки",
+          "Відкриті архіви та зрозумілі наступні кроки",
         ],
         cta: "Перевірити право на громадянство",
       },
@@ -668,13 +806,16 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Без реєстрації та без картки",
         "Живий пошук у відкритих архівах",
       ],
+      sampleResultLabel: "Приклад безкоштовного результату за 20 сек:",
+      sampleResultText:
+        "м. Львів (1932) → Польща (II RP) • мапа кордонів 1918–1945 + 4 архівні записи й варіанти прізвища",
       faqToggleLabel: "Як працює пошук і часті запитання",
     },
     benefitsQuestion: {
       stepLabel: "Громадянство за корінням • Крок 1",
       title: "Чи знаєте ви про переваги громадянства або ВНЖ за корінням?",
       subtitle:
-        "Якщо ви лише вивчаєте тему, за 30 секунд покажемо, які реальні права й країни відкриває коріння ваших бабусь і дідусів.",
+        "Якщо ви лише вивчаєте тему, за 30 секунд покажемо, які права й країни відкриває коріння ваших бабусь і дідусів.",
       noBtnTitle: "Ні, розкажіть детальніше",
       noBtnSub: "Короткий огляд переваг і країн за 30 секунд",
       yesBtnTitle: "Так, знаю — одразу до перевірки",
@@ -893,10 +1034,26 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       copiedVariantsBtn: "Скопійовано!",
       archiveSpellingsLabel: "Варіанти написання в архівах:",
       moreLeadsNotice: (remaining) =>
-        `У відкритих індексах знайдено ще ${remaining} записів — вони автоматично увійдуть до розширеного дослідження, якщо ви захочете копнути глибше.`,
+        `У відкритих індексах знайдено ще ${remaining} записів за вашими прізвищами.`,
+      moreLeadsCta: (remaining) =>
+        `Відкрити ще ${remaining} записів + 6 закритих баз →`,
+      pathwayUpgradeCta:
+        "Отримати перелік потрібних довідок і готові листи до архівів по цих країнах →",
       freePortalsTitle: "Корисні відкриті бази (прізвище вже підставлено)",
       freePortalsSub:
         "Ви можете вже зараз безкоштовно відкрити ці архіви з підготовленим запитом:",
+      lockedPortalsHeading:
+        "Закриті та профільні архіви (відкриються у розширеному пакеті від €5):",
+      lockedPortalsUnlockBadge: "У пакеті €5",
+      emailSaveToggleBtn: "Надіслати на email",
+      emailSaveHeading: "Збережіть цей звіт собі на пошту (безкоштовно)",
+      emailSaveHint:
+        "Надішлемо постійне посилання на мапу, знайдені джерела та варіанти написання прізвища.",
+      emailSavePlaceholder: "you@example.com",
+      emailSaveSubmitBtn: "Надіслати посилання",
+      emailSaveSendingBtn: "Надсилаємо...",
+      emailSaveSuccess: "Готово! Посилання на звіт надіслано на вашу пошту.",
+      emailSaveInvalid: "Введіть коректний email у форматі you@example.com.",
       expandQuickTreeTitle: "Ви перевірили лише 1 предка",
       expandQuickTreeSub:
         "Додайте інших бабусь, дідусів або батьків безкоштовно — часто підстави або яскраві архівні сліди знаходяться по іншій лінії родини.",
@@ -919,7 +1076,9 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       yesCopyLinkBtn: "Скопіювати посилання на звіт",
       yesCopiedLinkBtn: "Посилання скопійовано!",
       yesCheckAnotherBtn: "Перевірити іншу гілку (безкоштовно)",
-      yesExploreDeepBtn: "Потрібні листи в архів і покроковий план →",
+      yesExploreDeepBtn: "Отримати офіційні листи до архіву й план — від €5",
+      yesExploreDeepSub:
+        "Запис в інтернеті — чудовий старт, але консульству потрібні довідки з печаткою. Підготуємо точні фонди й запити мовою архіву.",
       docsStepBadge: "Ще одне швидке запитання",
       docsStepTitle:
         "Чи є у вас вдома старі документи, довідки або сімейні припущення про предків?",
@@ -928,26 +1087,27 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       docsYesTitle: "Так, є документи або здогадки",
       docsYesSub: "У мене є фото/скани довідок або сімейні версії",
       docsNoTitle: "Ні, лише те, що я ввів(ввела)",
-      docsNoSub: "Старих паперів на руках немає — шукаємо з нуля",
+      docsNoSub: "Старих документів на руках немає — шукаємо з нуля",
       backToQuestionBtn: "Назад до запитання",
     },
     upgradeScreen: {
       backToReportBtn: "Повернутись до безкоштовного звіту",
+      jumpToPlansBtn: "Перейти до вибору пакета (від €5) ↓",
       docsSpotlightBadge: "ВАША ГОЛОВНА ПЕРЕВАГА У ПЛАТНОМУ ПАКЕТІ",
       docsSpotlightTitle:
-        "Завантажте фото старих довідок і сімейні здогадки — ШІ розшифрує печатки та перевірить версії",
+        "Завантажте фото старих довідок і сімейні здогадки — ми розшифруємо печатки та перевіримо версії",
       docsSpotlightSub:
-        "Оскільки у вас є старі документи чи зачіпки, глибоке дослідження дасть максимум користі: AI Vision прочитає почерк, 5-ту графу, штампи РАЦС і зіставить із закритими фондами.",
+        "Оскільки у вас є старі документи чи зачіпки, глибоке дослідження дасть максимум користі: ми розберемо почерк, 5-ту графу, штампи РАЦС і зіставимо їх із закритими фондами.",
       docsSpotlightBullets: [
         "Прикріпіть до 2 фото/PDF у пакеті €5 (або до 5 документів у пакеті €15) просто нижче",
-        "ШІ перевірить кожну сімейну гіпотезу за історичними кордонами й архівами",
+        "Перевіримо кожну сімейну гіпотезу за історичними кордонами й архівами",
         "Нові міста та імена з ваших довідок автоматично потраплять у пошук фондів та готові листи",
       ],
       archivesSpotlightBadge: "ГЛИБОКИЙ АРХІВНИЙ ПОШУК • РАЗОВА ОПЛАТА",
       archivesSpotlightTitle:
         "Навіть без старих довідок на руках: знайдемо потрібні архіви, метричні книги та напишемо листи",
       archivesSpotlightSub:
-        "Відкритий інтернет індексує менше 10% архівів XX століття. У розширеному пакеті ШІ-агент з'ясує долю метричних книг по містах ваших предків і підготує офіційні листи мовою архіву.",
+        "Відкритий інтернет індексує менше 10% архівів XX століття. У розширеному пакеті ми з'ясуємо долю метричних книг по містах ваших предків і підготуємо офіційні листи мовою архіву.",
       archivesSpotlightBullets: [
         "Точні обласні та закордонні архіви, куди перевезли книги після війни",
         "Готові персональні листи-запити польською / німецькою / румунською / українською — просто скопіювати й надіслати",
@@ -964,11 +1124,23 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         letter: "✉️ Готовий лист до архіву",
         town: "🏛️ Архіви та метрики міста",
         ocr: "📄 Розбір довідок і гіпотез",
-        roadmap: "🗺️ План 6–12 міс. (€15)",
+        roadmap: "🗺️ Поглиблений пошук і маршрут подачі",
       },
+      previewSummaries: {
+        letter:
+          "Офіційний запит мовою потрібного архіву (PL/DE/RO/RU) із даними предка — скопіювати й надіслати.",
+        town: "Точні архівні фонди по містах предків, збереженість метрик + 6 закритих баз.",
+        ocr: "Розбираємо старі печатки РАЦС, почерк і 5-ту графу, перевіряємо сімейні версії та дати.",
+        roadmap:
+          "Багатоступеневий пошук із перехресною звіркою джерел, аудит законів 2026 і чіткий маршрут подачі у PDF.",
+      },
+      previewMoreBtn: "Детальніше",
+      previewLessBtn: "Згорнути",
       compareTitle: "Зрозуміле порівняння: що вже є vs €5 vs €15",
       compareFreeHeader: "Безкоштовно",
       compareFreeTag: "Вже відкрито",
+      compareDeepLabel: "Архівний + Листи",
+      compareDossierLabel: "Повне досьє",
       compareRows: [
         {
           label: "Мапа кордонів, код прізвища та топ-5 відкритих знахідок",
@@ -1001,14 +1173,39 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           dossier: "До 5 файлів",
         },
         {
-          label: "Повний аудит законів 2026 / план відновлення роду + PDF-досьє",
+          label:
+            "Поглиблений багатоступеневий пошук, правовий аудит 2026 і маршрут подачі у PDF",
           free: false,
           deep: false,
           dossier: true,
         },
       ],
+      priceAnchorTitle: "Чому це економить тижні та сотні євро",
+      priceAnchorText:
+        "Первинний пошук архівних фондів і складання 1 офіційного запиту у приватного генеалога чи юриста зазвичай коштує €150–€350 і триває 1–2 тижні. Тут ви отримуєте результат за 60 секунд — разово, без підписок.",
+      upgradeLaterNote:
+        "Можна почати з €5 і пізніше доплатити лише різницю +€10 до Повного досьє — жодної переплати.",
+      recommendedForCitizenshipBadge: "НАЙКРАЩИЙ ВИБІР ДЛЯ ГРОМАДЯНСТВА",
       choosePlanTitle: "1. Оберіть глибину дослідження",
+      docsOptionalHint:
+        "Необов'язково просто зараз — можна прикріпити фото довідок тут або додати пізніше",
       checkoutBoxTitle: "2. Дані для запуску та отримання звіту",
+      guaranteeTitle: "Чесна 7-денна гарантія якості",
+      guaranteeBody:
+        "Якщо у звіті не виявиться конкретних архівних фондів і персональних листів саме за вашими даними — напишіть на support@rootsradar.cc протягом 7 днів, і ми повернемо 100% оплати.",
+      currencyRateHint: (currency) =>
+        currency === "RUB"
+          ? "оплата в ₽ за курсом Lava.top"
+          : "оплата в $ за курсом Lava.top",
+      valuePayCta: (tier, eur, isGenealogy, currencySuffix) => {
+        const base =
+          tier === "full_dossier"
+            ? isGenealogy
+              ? `Отримати повне генеалогічне досьє — €${eur}`
+              : `Відкрити повне досьє та план — €${eur}`
+            : `Отримати архівні фонди й листи — €${eur}`;
+        return currencySuffix ? `${base} (${currencySuffix})` : base;
+      },
       genealogyTierNames: {
         deep_archive: {
           name: "Архівний пошук + Листи",
@@ -1016,7 +1213,36 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         },
         full_dossier: {
           name: "Повне генеалогічне досьє",
-          tagline: "Хроніка роду + план пошуку до XIX ст. у PDF + до 5 довідок",
+          tagline: "Поглиблений пошук + хроніка роду у PDF + до 5 довідок",
+        },
+      },
+      tierOutcomes: {
+        citizenship: {
+          deep_archive: [
+            "Дізнаєтесь, у якому саме архіві сьогодні зберігаються метричні книги по містах предків",
+            "Отримаєте готові листи-запити мовою архіву (PL / DE / RO / RU) — без помилок і перекладів",
+            "Відкриєте всі знайдені записи, 6 закритих баз і розбір до 2 старих довідок",
+          ],
+          full_dossier: [
+            "Усе з пакета «Архівний пошук + Листи» плюс багатоступеневий пошук із перехресною звіркою — мінімум прогалин і хибних версій",
+            "Заздалегідь зрозумієте, чи реально пройти за вашою гілкою у 2026 році (мова, коліно, приховані обмеження) — без зайвих витрат",
+            "Отримаєте чіткий порядок дій до подачі: що замовити найперше, де потрібен апостиль і яких помилок уникати",
+            "Завантажите до 5 сімейних документів — одразу побачите, що прийме консульство, а де потрібен дублікат",
+            "Готове PDF-досьє — зручно роздрукувати або одразу показати юристу без платної первинної консультації",
+          ],
+        },
+        genealogy: {
+          deep_archive: [
+            "Дізнаєтесь точні обласні й закордонні архіви, де зберігаються метрики по містах родини",
+            "Отримаєте готові листи до РАЦС та архівів потрібною мовою — просто додати контакти й надіслати",
+            "Відкриєте всі приховані знахідки, 6 профільних баз і розбір до 2 сімейних довідок",
+          ],
+          full_dossier: [
+            "Усе з пакета «Архівний пошук + Листи» плюс поглиблений багатоступеневий пошук і перехресна звірка гілок",
+            "Отримаєте готовий ланцюжок актів РАЦС і метрик, щоб крок за кроком заглибити дерево до XIX ст.",
+            "Розшифруєте до 5 старих довідок і сімейних легенд із перевіркою розбіжностей у датах та прізвищах",
+            "Охайне PDF-досьє з хронікою роду — зручно роздрукувати й передати рідним",
+          ],
         },
       },
     },
@@ -1058,15 +1284,18 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       trustStrip: [
         "Initial live report 100% free",
         "No sign-up or card required",
-        "Real public archives & historical borders",
+        "Public archives & historical borders",
       ],
+      sampleResultLabel: "Example free result in 20 sec:",
+      sampleResultText:
+        "Lviv (1932) → Poland (II RP) • 1918–1945 border map + 4 live archive leads & surname spellings",
       faqToggleLabel: "How it works & frequently asked questions",
     },
     benefitsQuestion: {
       stepLabel: "Citizenship by Roots • Step 1",
       title: "Do you already know the benefits of citizenship or residency by descent?",
       subtitle:
-        "If you're just exploring, we'll show you in 30 seconds what real rights and countries your grandparents' roots can unlock.",
+        "If you're just exploring, we'll show you in 30 seconds what rights and countries your grandparents' roots can unlock.",
       noBtnTitle: "No, show me the benefits",
       noBtnSub: "30-second overview of rights & eligible countries",
       yesBtnTitle: "Yes, I know — start checking",
@@ -1285,10 +1514,26 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       copiedVariantsBtn: "Copied!",
       archiveSpellingsLabel: "Archival spelling variants:",
       moreLeadsNotice: (remaining) =>
-        `${remaining} more indexed archive records were found — they automatically unlock if you decide to dig deeper below.`,
+        `${remaining} more indexed archive records were found for your surnames.`,
+      moreLeadsCta: (remaining) =>
+        `Unlock ${remaining} more records + 6 gated archives →`,
+      pathwayUpgradeCta:
+        "Get required document list & ready-to-send archive letters for these countries →",
       freePortalsTitle: "Free Direct Archive Searches (Pre-Filled)",
       freePortalsSub:
         "Open these public registries right now with your surname pre-filled:",
+      lockedPortalsHeading:
+        "Gated & specialized archives (included in Deep Archive from €5):",
+      lockedPortalsUnlockBadge: "In €5 Pack",
+      emailSaveToggleBtn: "Email report",
+      emailSaveHeading: "Email this free report to yourself",
+      emailSaveHint:
+        "We'll send your permanent report link, map, and archival surname spellings.",
+      emailSavePlaceholder: "you@example.com",
+      emailSaveSubmitBtn: "Send link",
+      emailSaveSendingBtn: "Sending...",
+      emailSaveSuccess: "Sent! Check your inbox for your saved report link.",
+      emailSaveInvalid: "Enter a valid email address in the format you@example.com.",
       expandQuickTreeTitle: "You only checked 1 ancestor",
       expandQuickTreeSub:
         "Add more grandparents or parents for free — citizenship eligibility or strong archival leads often show up on the other side of the family.",
@@ -1311,7 +1556,9 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       yesCopyLinkBtn: "Copy report link",
       yesCopiedLinkBtn: "Link copied!",
       yesCheckAnotherBtn: "Check another branch (free)",
-      yesExploreDeepBtn: "Need archive letters & a step-by-step plan →",
+      yesExploreDeepBtn: "Get official archive request letters & plan — from €5",
+      yesExploreDeepSub:
+        "An online match is a great start, but consulates require stamped official extracts. We locate exact archive fonds and draft letters in the archive's language.",
       docsStepBadge: "One quick question",
       docsStepTitle:
         "Do you have any old certificates, photos, or family guesses about your ancestors?",
@@ -1320,26 +1567,27 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       docsYesTitle: "Yes, I have documents or guesses",
       docsYesSub: "I have certificate photos/scans or family theories",
       docsNoTitle: "No, only what I entered",
-      docsNoSub: "No old papers on hand — searching from scratch",
+      docsNoSub: "No old documents on hand — searching from scratch",
       backToQuestionBtn: "Back to question",
     },
     upgradeScreen: {
       backToReportBtn: "Back to free report",
+      jumpToPlansBtn: "Jump to packages (from €5) ↓",
       docsSpotlightBadge: "YOUR BIGGEST ADVANTAGE IN DEEP RESEARCH",
       docsSpotlightTitle:
-        "Upload your old certificates & family guesses — AI reads stamps and verifies your theories",
+        "Upload your old certificates & family guesses — we decode stamps and check your theories",
       docsSpotlightSub:
-        "Because you have old documents or family clues, Deep Research delivers maximum value: AI Vision transcribes old handwriting, ethnicity lines, and archive stamps, then cross-checks them against regional archives.",
+        "Because you have old documents or family clues, Deep Research delivers maximum value: we transcribe faded handwriting, ethnicity lines, and archive stamps, then cross-check them against regional archives.",
       docsSpotlightBullets: [
         "Attach up to 2 JPG/PNG/PDF files in €5 (or up to 5 files in €15) directly below",
-        "AI evaluates every family hypothesis against historical borders and archives",
+        "We evaluate every family hypothesis against historical borders and archives",
         "Newly discovered towns and spellings are automatically queried & inserted into your archive letters",
       ],
       archivesSpotlightBadge: "DEEP ARCHIVE RESEARCH • ONE-TIME PAYMENT",
       archivesSpotlightTitle:
-        "Even with zero papers on hand: we locate surviving metric books & write archive letters for you",
+        "Even with zero documents on hand: we locate surviving metric books & write archive letters for you",
       archivesSpotlightSub:
-        "Open web search indexes less than 10% of 20th-century archives. Our deep AI researcher traces where metric books for your ancestors' towns are stored today and writes ready-to-send inquiries in the archive's official language.",
+        "Open web search indexes less than 10% of 20th-century archives. In Deep Research, we trace where metric books for your ancestors' towns are stored today and write ready-to-send inquiries in the archive's official language.",
       archivesSpotlightBullets: [
         "Exact regional & foreign archives holding post-WWII vital and parish books",
         "Personalized ready-to-send inquiry letters in Polish / German / Romanian / Russian",
@@ -1355,12 +1603,24 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       previewTabs: {
         letter: "✉️ Ready Archive Letter",
         town: "🏛️ Town Archives & Metric Books",
-        ocr: "📄 Certificate OCR & Hypotheses",
-        roadmap: "🗺️ 6–12 Mo Roadmap (€15)",
+        ocr: "📄 Certificate & Hypothesis Review",
+        roadmap: "🗺️ Deeper Search & Filing Roadmap",
       },
+      previewSummaries: {
+        letter:
+          "Formal archive request in PL / DE / RO / RU pre-filled with your ancestor's details.",
+        town: "Exact surviving metric-book fonds for ancestral towns + 6 gated archive portals.",
+        ocr: "We read faded stamps, handwriting & ethnicity lines, and check your family theories.",
+        roadmap:
+          "Multi-stage cross-checked search, 2026 legal eligibility audit & clear step-by-step PDF roadmap.",
+      },
+      previewMoreBtn: "Details",
+      previewLessBtn: "Hide",
       compareTitle: "Clear comparison: Free (yours now) vs €5 vs €15",
       compareFreeHeader: "Free",
       compareFreeTag: "Already unlocked",
+      compareDeepLabel: "Deep Archive",
+      compareDossierLabel: "Full Dossier",
       compareRows: [
         {
           label: "Interactive border map, surname code & top 5 open leads",
@@ -1393,22 +1653,76 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           dossier: "Up to 5 files",
         },
         {
-          label: "Full 2026 legal audit / genealogy roadmap + printable PDF dossier",
+          label:
+            "Multi-stage cross-checked search, 2026 legal audit & printable PDF roadmap",
           free: false,
           deep: false,
           dossier: true,
         },
       ],
+      priceAnchorTitle: "Why this saves weeks and hundreds of euros",
+      priceAnchorText:
+        "Hiring a private genealogist or citizenship lawyer for initial archive research and 1 formal foreign-language request typically costs €150–€350 and takes 1–2 weeks. Here you get it in 60 seconds — one-time payment, no subscriptions.",
+      upgradeLaterNote:
+        "You can start with €5 and upgrade to Full Dossier later by paying only the +€10 difference — never paying twice.",
+      recommendedForCitizenshipBadge: "BEST FOR CITIZENSHIP",
       choosePlanTitle: "1. Choose your research depth",
+      docsOptionalHint:
+        "Optional right now — attach certificate photos here or upload later",
       checkoutBoxTitle: "2. Delivery & payment details",
+      guaranteeTitle: "Honest 7-day quality guarantee",
+      guaranteeBody:
+        "If your deep report does not include concrete regional archive fonds and personalized archive letters for your data, email support@rootsradar.cc within 7 days for a full 100% refund.",
+      currencyRateHint: (currency) =>
+        currency === "RUB"
+          ? "charged in ₽ at Lava.top rate"
+          : "charged in $ at Lava.top rate",
+      valuePayCta: (tier, eur, isGenealogy, currencySuffix) => {
+        const base =
+          tier === "full_dossier"
+            ? isGenealogy
+              ? `Get Full Genealogy Dossier — €${eur}`
+              : `Unlock Full Dossier & Roadmap — €${eur}`
+            : `Get Archive Fonds & Letters — €${eur}`;
+        return currencySuffix ? `${base} (${currencySuffix})` : base;
+      },
       genealogyTierNames: {
         deep_archive: {
           name: "Deep Archive + Letters",
-          tagline: "Exact archive fonds + ZAGS/parish letters + up to 2 docs OCR",
+          tagline: "Exact archive fonds + ZAGS/parish letters + review of up to 2 docs",
         },
         full_dossier: {
           name: "Full Genealogy Dossier",
-          tagline: "Family chronicle + 19th-century search plan PDF + up to 5 docs",
+          tagline: "Deeper multi-stage search + printable PDF chronicle + up to 5 docs",
+        },
+      },
+      tierOutcomes: {
+        citizenship: {
+          deep_archive: [
+            "Pinpoint the exact archive holding surviving metric books for your ancestors' towns today",
+            "Send ready-to-copy inquiry letters in the archive's official language (PL / DE / RO / RU)",
+            "Unlock all remaining leads, 6 gated archive portals & review of up to 2 old certificates",
+          ],
+          full_dossier: [
+            "Everything in Deep Archive + expanded multi-stage cross-checked search — fewer blind spots and dead ends",
+            "Know upfront whether your branch qualifies under 2026 rules (language, generation limits, hidden blockers) before spending time or money",
+            "Get a clear step-by-step order of actions to filing: what to request first, where apostilles go & pitfalls that cause rejections",
+            "Upload up to 5 family documents (certificates, extracts) — see immediately which consulates accept and which need duplicates or spelling fixes",
+            "Download a structured PDF dossier — ready to print, keep in your family folder, or hand straight to a lawyer without paying for an intro consult",
+          ],
+        },
+        genealogy: {
+          deep_archive: [
+            "Locate the exact regional & foreign archives holding your family's metric and vital books",
+            "Send ready-to-copy inquiries in the archive's language without translation guesswork",
+            "Unlock all hidden records, 6 specialized portals & review for up to 2 old documents",
+          ],
+          full_dossier: [
+            "Everything in Deep Archive + deeper multi-stage search and cross-verification across branches",
+            "Get a clear chronological chain of civil & parish books to extend your tree back toward the 19th century",
+            "Decode up to 5 old certificates and family stories with date & spelling discrepancy checks",
+            "Save a clean printable PDF family chronicle to share with relatives",
+          ],
         },
       },
     },

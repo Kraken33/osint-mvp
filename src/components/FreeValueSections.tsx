@@ -3,6 +3,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import {
+  ArrowRight,
   Award,
   BookOpen,
   Check,
@@ -75,11 +76,13 @@ export function RootsMapSection({
 interface PathwaysBenefitsSectionProps {
   locale: Locale;
   pathways: FreePathwayPreview[];
+  onExploreDeep?: () => void;
 }
 
 export function PathwaysBenefitsSection({
   locale,
   pathways,
+  onExploreDeep,
 }: PathwaysBenefitsSectionProps) {
   if (pathways.length === 0) return null;
   const fv = ONBOARDING_TRANSLATIONS[locale].freeValue;
@@ -181,6 +184,22 @@ export function PathwaysBenefitsSection({
           );
         })}
       </div>
+
+      {onExploreDeep && (
+        <div className="pt-1 print:hidden">
+          <button
+            type="button"
+            onClick={onExploreDeep}
+            className="inline-flex w-full items-center justify-between gap-2 rounded-xl border border-[#B8873B]/45 bg-[#FDF8EE] px-4 py-3 text-left text-xs font-bold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-white sm:text-sm"
+          >
+            <span>{fv.pathwayUpgradeCta}</span>
+            <ArrowRight
+              className="h-4 w-4 shrink-0 text-[#8A6120]"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

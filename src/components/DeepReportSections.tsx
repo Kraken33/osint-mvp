@@ -974,10 +974,10 @@ export function DeepReportSections({
                         ? "Відкрийте всі знахідки, архіви та готові листи"
                         : "Unlock all leads, archive fonds & ready letters"
                     : locale === "ru"
-                      ? "Полный правовой аудит 2026 и план на 6–12 мес."
+                      ? "Углублённый поиск, правовой аудит 2026 и маршрут подачи в PDF"
                       : locale === "uk"
-                        ? "Повний правовий аудит 2026 і план на 6–12 міс."
-                        : "Full 2026 legal audit & 6–12 month PDF roadmap"}
+                        ? "Поглиблений пошук, правовий аудит 2026 і маршрут подачі у PDF"
+                        : "Deeper multi-stage search, 2026 legal audit & PDF roadmap"}
                 </span>
               </div>
               <p className="mt-0.5 truncate text-[11px] text-slate-500">

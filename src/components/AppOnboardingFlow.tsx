@@ -42,6 +42,46 @@ type OnboardingStep =
   | "quick_2"
   | "quick_3";
 
+const STEP_TO_URL_PARAM: Record<OnboardingStep, string | null> = {
+  goal: null,
+  benefits_ask: "benefits",
+  benefits_show: "benefits-info",
+  entry_mode: "mode",
+  quick_1: "quick-1",
+  quick_2: "quick-2",
+  quick_3: "quick-3",
+};
+
+const URL_PARAM_TO_STEP: Record<string, OnboardingStep> = {
+  benefits: "benefits_ask",
+  "benefits-info": "benefits_show",
+  mode: "entry_mode",
+  "quick-1": "quick_1",
+  "quick-2": "quick_2",
+  "quick-3": "quick_3",
+};
+
+function readOnboardingStepFromUrl(): OnboardingStep {
+  if (typeof window === "undefined") return "goal";
+  const raw = new URLSearchParams(window.location.search).get("step");
+  if (raw && raw in URL_PARAM_TO_STEP) {
+    return URL_PARAM_TO_STEP[raw];
+  }
+  return "goal";
+}
+
+function buildOnboardingUrl(nextStep: OnboardingStep): string {
+  const params = new URLSearchParams(window.location.search);
+  const slug = STEP_TO_URL_PARAM[nextStep];
+  if (slug) {
+    params.set("step", slug);
+  } else {
+    params.delete("step");
+  }
+  const qs = params.toString();
+  return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+}
+
 const BENEFIT_ICONS = [Globe2, Plane, GraduationCap, ShieldCheck] as const;
 
 interface AppOnboardingFlowProps {
@@ -71,6 +111,55 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
   const lastNameInputRef = useRef<HTMLInputElement | null>(null);
   const patronymicInputRef = useRef<HTMLInputElement | null>(null);
   const placeInputRef = useRef<HTMLInputElement | null>(null);
+  const historyDepthRef = useRef(0);
+
+  // Hydrate initial step from URL (?step=...) & sync with browser Back/Forward
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const urlStep = readOnboardingStepFromUrl();
+      setStepError(null);
+      setStep(urlStep);
+    };
+
+    syncFromUrl();
+    const onPopState = () => {
+      historyDepthRef.current = Math.max(0, historyDepthRef.current - 1);
+      syncFromUrl();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const navigateToStep = (nextStep: OnboardingStep) => {
+    setStepError(null);
+    if (typeof window !== "undefined") {
+      const nextUrl = buildOnboardingUrl(nextStep);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        window.history.pushState({ rrOnboardingStep: nextStep }, "", nextUrl);
+        historyDepthRef.current += 1;
+      }
+    }
+    setStep(nextStep);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const navigateBackTo = (fallbackStep: OnboardingStep) => {
+    setStepError(null);
+    if (typeof window !== "undefined" && historyDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
+    if (typeof window !== "undefined") {
+      const nextUrl = buildOnboardingUrl(fallbackStep);
+      window.history.replaceState(
+        { rrOnboardingStep: fallbackStep },
+        "",
+        nextUrl
+      );
+    }
+    setStep(fallbackStep);
+  };
 
   // Manage focus smoothly on step transitions (WCAG multi-step best practice)
   useEffect(() => {
@@ -110,7 +199,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
       locale,
       intent: "citizenship",
     });
-    setStep("benefits_ask");
+    navigateToStep("benefits_ask");
   };
 
   const handleChooseGenealogy = () => {
@@ -128,10 +217,10 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
       knowsBenefits: knows,
     });
     if (knows) {
-      setStep("entry_mode");
+      navigateToStep("entry_mode");
     } else {
       trackEvent("citizenship_benefits_viewed", { locale });
-      setStep("benefits_show");
+      navigateToStep("benefits_show");
     }
   };
 
@@ -142,8 +231,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
       knowsBenefits,
     });
     if (mode === "quick") {
-      setStepError(null);
-      setStep("quick_1");
+      navigateToStep("quick_1");
     } else {
       const params = new URLSearchParams({
         intent: "citizenship",
@@ -163,7 +251,6 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
       lastNameInputRef.current?.focus();
       return;
     }
-    setStepError(null);
     trackEvent("quick_step_completed", {
       locale,
       step: 1,
@@ -171,7 +258,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
       hasLastName: Boolean(quickLastName.trim()),
       hasFirstName: Boolean(quickFirstName.trim()),
     });
-    setStep("quick_2");
+    navigateToStep("quick_2");
   };
 
   const handleQuickStep2Next = (skipped = false) => {
@@ -183,7 +270,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
       hasPatronymic: Boolean(val),
       skipped,
     });
-    setStep("quick_3");
+    navigateToStep("quick_3");
   };
 
   const launchQuickSearch = (skipPlaceAndYear = false) => {
@@ -227,8 +314,53 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
   const quickStepNumber =
     step === "quick_1" ? 1 : step === "quick_2" ? 2 : step === "quick_3" ? 3 : 0;
 
+  const endowedProgressPct =
+    step === "benefits_ask"
+      ? 25
+      : step === "benefits_show"
+        ? 38
+        : step === "entry_mode"
+          ? 52
+          : step === "quick_1"
+            ? 68
+            : step === "quick_2"
+              ? 84
+              : step === "quick_3"
+                ? 95
+                : 0;
+
+  const progressAriaLabel =
+    locale === "ru"
+      ? `Прогресс проверки корней: ${endowedProgressPct}%`
+      : locale === "uk"
+        ? `Прогрес перевірки коріння: ${endowedProgressPct}%`
+        : `Roots check progress: ${endowedProgressPct}%`;
+
   return (
     <div className="mx-auto w-full max-w-4xl space-y-8">
+      {/* Endowed Progress Bar for Guided Citizenship Flow */}
+      {step !== "goal" && (
+        <div className="mx-auto max-w-2xl space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>
+              {locale === "ru"
+                ? "Подготовка проверки корней"
+                : locale === "uk"
+                  ? "Підготовка перевірки коріння"
+                  : "Preparing your roots check"}
+            </span>
+            <span className="font-mono text-[#172B4D]">
+              {endowedProgressPct}%
+            </span>
+          </div>
+          <progress
+            className="roots-progress block h-1.5 w-full"
+            max={100}
+            value={endowedProgressPct}
+            aria-label={progressAriaLabel}
+          />
+        </div>
+      )}
       {/* STEP 1: APP WELCOME — 2 CLEAR ROOT GOALS */}
       {step === "goal" && (
         <section className="space-y-6">
@@ -358,6 +490,20 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
             ))}
           </ul>
 
+          {/* Concrete 5-Second Free Result Example Strip */}
+          <div className="mx-auto flex max-w-2xl items-start gap-2.5 rounded-xl border border-[#2A6F4E]/25 bg-white/90 px-4 py-3 text-xs shadow-2xs sm:items-center">
+            <MapPin
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#2A6F4E] sm:mt-0"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed text-slate-600">
+              <strong className="font-bold text-[#172B4D]">
+                {t.welcome.sampleResultLabel}{" "}
+              </strong>
+              <span>{t.welcome.sampleResultText}</span>
+            </p>
+          </div>
+
           {/* Collapsible FAQ via native <details> (Content-First Noise Reduction) */}
           <div className="mx-auto max-w-2xl pt-2">
             <details className="group rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 shadow-2xs sm:px-5">
@@ -393,7 +539,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
         <section className="mx-auto max-w-2xl rounded-2xl border border-stone-200 bg-white p-5 shadow-lg shadow-stone-900/5 sm:p-8">
           <button
             type="button"
-            onClick={() => setStep("goal")}
+            onClick={() => navigateBackTo("goal")}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -459,7 +605,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
         <section className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-lg shadow-stone-900/5 sm:p-8">
           <button
             type="button"
-            onClick={() => setStep("benefits_ask")}
+            onClick={() => navigateBackTo("benefits_ask")}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -545,7 +691,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
 
           <button
             type="button"
-            onClick={() => setStep("entry_mode")}
+            onClick={() => navigateToStep("entry_mode")}
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] sm:text-base"
           >
             <span>{t.benefitsShowcase.cta}</span>
@@ -560,7 +706,9 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
           <button
             type="button"
             onClick={() =>
-              setStep(knowsBenefits === false ? "benefits_show" : "benefits_ask")
+              navigateBackTo(
+                knowsBenefits === false ? "benefits_show" : "benefits_ask"
+              )
             }
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
           >
@@ -650,10 +798,9 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
               <button
                 type="button"
                 onClick={() => {
-                  setStepError(null);
-                  if (step === "quick_1") setStep("entry_mode");
-                  else if (step === "quick_2") setStep("quick_1");
-                  else if (step === "quick_3") setStep("quick_2");
+                  if (step === "quick_1") navigateBackTo("entry_mode");
+                  else if (step === "quick_2") navigateBackTo("quick_1");
+                  else if (step === "quick_3") navigateBackTo("quick_2");
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
               >
