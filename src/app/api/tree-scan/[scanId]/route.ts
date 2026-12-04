@@ -69,9 +69,7 @@ export async function GET(
     deepJob: sanitizeDeepJobForClient(entry.deepJob),
     fullReport: {
       ...entry.fullReport,
-      leads: hasPaidDeepTier
-        ? entry.fullReport.leads
-        : entry.fullReport.leads.slice(0, 5),
+      leads: entry.fullReport.leads,
       archiveGuides: hasPaidDeepTier ? entry.fullReport.archiveGuides : [],
       deepLinks: hasPaidDeepTier ? entry.fullReport.deepLinks : freeLinks,
     },

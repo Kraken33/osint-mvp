@@ -219,11 +219,16 @@ async function fetchOpenListPageDetails(
   return map;
 }
 
-async function queryAllPagesRaw(
+async function queryAllPagesWithCount(
   prefix: string,
   limit = 10
-): Promise<Array<{ pageid: number; title: string }>> {
-  if (!prefix || prefix.trim().length < 2) return [];
+): Promise<{
+  pages: Array<{ pageid: number; title: string }>;
+  hasMore: boolean;
+}> {
+  if (!prefix || prefix.trim().length < 2) {
+    return { pages: [], hasMore: false };
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
 
@@ -246,12 +251,16 @@ async function queryAllPagesRaw(
         severity: "warning",
         throttleMs: 120_000,
       });
-      return [];
+      return { pages: [], hasMore: false };
     }
     const listJson = (await listRes.json()) as {
+      continue?: { apcontinue?: string };
       query?: { allpages?: Array<{ pageid: number; title: string }> };
     };
-    return listJson.query?.allpages ?? [];
+    return {
+      pages: listJson.query?.allpages ?? [],
+      hasMore: Boolean(listJson.continue?.apcontinue),
+    };
   } catch (err) {
     clearTimeout(timer);
     reportApiFailure({
@@ -261,57 +270,105 @@ async function queryAllPagesRaw(
       severity: "warning",
       throttleMs: 120_000,
     });
-    return [];
+    return { pages: [], hasMore: false };
   }
 }
 
-async function fetchOpenListPrefix(
-  cyrillicSurname: string,
-  firstNamePrefix?: string
-): Promise<OpenListRecord[]> {
-  if (!cyrillicSurname) return [];
+async function queryAllPagesRaw(
+  prefix: string,
+  limit = 10
+): Promise<Array<{ pageid: number; title: string }>> {
+  const res = await queryAllPagesWithCount(prefix, limit);
+  return res.pages;
+}
 
-  let pages: Array<{ pageid: number; title: string }> = [];
-  if (firstNamePrefix && firstNamePrefix.length >= 2) {
-    pages = await queryAllPagesRaw(`${cyrillicSurname} ${firstNamePrefix}`, 6);
+const openListPagesListCache = new Map<
+  string,
+  {
+    pages: Array<{ pageid: number; title: string }>;
+    hasMore: boolean;
+    expiresAt: number;
+  }
+>();
+
+async function fetchOpenListAllPagesForSurname(
+  cyrillicSurname: string
+): Promise<{
+  pages: Array<{ pageid: number; title: string }>;
+  hasMore: boolean;
+}> {
+  const key = cyrillicSurname.trim().toLowerCase();
+  const cached = openListPagesListCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { pages: cached.pages, hasMore: cached.hasMore };
   }
 
-  if (pages.length < 3) {
-    const broad = await queryAllPagesRaw(`${cyrillicSurname} `, 8);
-    const seen = new Set(pages.map((p) => p.pageid));
-    for (const p of broad) {
-      if (!seen.has(p.pageid)) {
-        pages.push(p);
-        seen.add(p.pageid);
-      }
-    }
-  }
-
+  const initial = await queryAllPagesWithCount(`${cyrillicSurname} `, 500);
+  const pages = [...initial.pages];
+  let hasMore = initial.hasMore;
   if (pages.length < 2) {
-    const widest = await queryAllPagesRaw(cyrillicSurname, 8);
+    const broad = await queryAllPagesWithCount(cyrillicSurname, 200);
     const seen = new Set(pages.map((p) => p.pageid));
-    for (const p of widest) {
+    for (const p of broad.pages) {
       if (!seen.has(p.pageid)) {
         pages.push(p);
         seen.add(p.pageid);
       }
     }
+    hasMore = hasMore || broad.hasMore;
   }
 
-  const filtered = pages
-    .filter(
-      (p) =>
-        p.title.toLowerCase() !== cyrillicSurname.toLowerCase() &&
-        p.title.trim() !== `${cyrillicSurname} -` &&
-        p.title.length > cyrillicSurname.length + 2
-    )
-    .slice(0, 6);
-
-  const detailsMap = await fetchOpenListPageDetails(
-    filtered.map((p) => p.pageid)
+  const filtered = pages.filter(
+    (p) =>
+      p.title.toLowerCase() !== cyrillicSurname.toLowerCase() &&
+      p.title.trim() !== `${cyrillicSurname} -` &&
+      p.title.length > cyrillicSurname.length + 2
   );
 
-  return filtered.map((p) => {
+  setBoundedMapEntry(
+    openListPagesListCache,
+    key,
+    {
+      pages: filtered,
+      hasMore,
+      expiresAt: Date.now() + 1000 * 60 * 30,
+    },
+    300
+  );
+
+  return { pages: filtered, hasMore };
+}
+
+export async function queryOpenListBySurnamePage(
+  cyrillicSurname: string,
+  offset = 0,
+  limit = 6
+): Promise<{
+  totalFound: number;
+  isEstimatePlus: boolean;
+  records: OpenListRecord[];
+}> {
+  if (!cyrillicSurname || cyrillicSurname.trim().length < 2) {
+    return { totalFound: 0, isEstimatePlus: false, records: [] };
+  }
+
+  const { pages, hasMore } = await fetchOpenListAllPagesForSurname(
+    cyrillicSurname.trim()
+  );
+  const safeOffset = Math.max(0, Math.floor(offset));
+  const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
+  const slice = pages.slice(safeOffset, safeOffset + safeLimit);
+  if (slice.length === 0) {
+    return {
+      totalFound: pages.length,
+      isEstimatePlus: hasMore,
+      records: [],
+    };
+  }
+
+  const detailsMap = await fetchOpenListPageDetails(slice.map((p) => p.pageid));
+
+  const records: OpenListRecord[] = slice.map((p) => {
     const details = detailsMap.get(p.pageid);
     const birthYear = extractBirthYearFromTitle(p.title);
     const countrySet = new Set<CountryCode>([
@@ -323,7 +380,8 @@ async function fetchOpenListPrefix(
     return {
       pageId: p.pageid,
       title: p.title,
-      birthDate: details?.birthDate || (birthYear ? String(birthYear) : undefined),
+      birthDate:
+        details?.birthDate || (birthYear ? String(birthYear) : undefined),
       birthPlace: details?.birthPlace,
       nationality: details?.nationality,
       residence: details?.residence,
@@ -335,6 +393,84 @@ async function fetchOpenListPrefix(
       )}`,
     };
   });
+
+  return {
+    totalFound: pages.length,
+    isEstimatePlus: hasMore,
+    records,
+  };
+}
+
+async function fetchOpenListPrefix(
+  cyrillicSurname: string,
+  firstNamePrefix?: string
+): Promise<{
+  totalFound: number;
+  isEstimatePlus: boolean;
+  records: OpenListRecord[];
+}> {
+  if (!cyrillicSurname) {
+    return { totalFound: 0, isEstimatePlus: false, records: [] };
+  }
+
+  if (firstNamePrefix && firstNamePrefix.length >= 2) {
+    const exactPages = await queryAllPagesRaw(
+      `${cyrillicSurname} ${firstNamePrefix}`,
+      6
+    );
+    const broad = await fetchOpenListAllPagesForSurname(cyrillicSurname);
+    const seen = new Set(exactPages.map((p) => p.pageid));
+    const combined = [...exactPages];
+    for (const p of broad.pages) {
+      if (!seen.has(p.pageid)) {
+        combined.push(p);
+        seen.add(p.pageid);
+      }
+      if (combined.length >= 6) break;
+    }
+    const filtered = combined
+      .filter(
+        (p) =>
+          p.title.toLowerCase() !== cyrillicSurname.toLowerCase() &&
+          p.title.trim() !== `${cyrillicSurname} -` &&
+          p.title.length > cyrillicSurname.length + 2
+      )
+      .slice(0, 6);
+    const detailsMap = await fetchOpenListPageDetails(
+      filtered.map((p) => p.pageid)
+    );
+    const records: OpenListRecord[] = filtered.map((p) => {
+      const details = detailsMap.get(p.pageid);
+      const birthYear = extractBirthYearFromTitle(p.title);
+      const countrySet = new Set<CountryCode>([
+        ...detectCountriesFromTitle(p.title),
+        ...detectCountriesFromNationality(details?.nationality),
+        ...detectCountriesFromNationality(details?.sentence),
+      ]);
+      return {
+        pageId: p.pageid,
+        title: p.title,
+        birthDate:
+          details?.birthDate || (birthYear ? String(birthYear) : undefined),
+        birthPlace: details?.birthPlace,
+        nationality: details?.nationality,
+        residence: details?.residence,
+        sentence: details?.sentence,
+        archiveRef: details?.archiveRef,
+        detectedCountries: Array.from(countrySet),
+        url: `https://ru.openlist.wiki/${encodeURIComponent(
+          p.title.replace(/ /g, "_")
+        )}`,
+      };
+    });
+    return {
+      totalFound: Math.max(broad.pages.length, records.length),
+      isEstimatePlus: broad.hasMore,
+      records,
+    };
+  }
+
+  return queryOpenListBySurnamePage(cyrillicSurname, 0, 6);
 }
 
 export async function searchOpenList(
@@ -363,7 +499,9 @@ export async function searchOpenList(
   const results = await Promise.all(
     prefixes.map((p) => fetchOpenListPrefix(p))
   );
-  const flat = results.flat();
+  const flat = results.flatMap((r) => r.records);
+  const totalFromPrefixes = results.reduce((acc, r) => acc + r.totalFound, 0);
+  const isEstimatePlus = results.some((r) => r.isEstimatePlus);
 
   const uniqueMap = new Map<number, OpenListRecord>();
   for (const rec of flat) {
@@ -400,7 +538,8 @@ export async function searchOpenList(
   }
 
   const summary: OpenListSummary = {
-    totalFound: records.length,
+    totalFound: Math.max(totalFromPrefixes, records.length),
+    isEstimatePlus,
     ethnicityMentions,
     detectedCountries: Array.from(countrySet),
     records,

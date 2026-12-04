@@ -3,11 +3,15 @@ import {
   reportApiFailure,
   reportServerException,
 } from "@/lib/monitoring/errorTracker";
+import { queryCompGenBySurname } from "@/lib/osint/compgen";
+import { queryGwarBySurnamePage } from "@/lib/osint/gwar";
 import {
   callOpenAiJsonFallback,
   callOpenAiWebResearch,
   isOpenAiConfigured,
 } from "@/lib/osint/openaiResearch";
+import { queryOpenListBySurnamePage } from "@/lib/osint/openlist";
+import { searchWikiTreeWithStats } from "@/lib/osint/wikitree";
 import {
   sanitizePromptText,
   sanitizeSearchTerm,
@@ -868,8 +872,9 @@ Provide exact archive names, fond numbers if verified via web search, and real s
     );
   }
 
-  // Run OpenAI Web Research & Serper in parallel for speed
-  const [webResearchRes, serperHits] = await Promise.all([
+  // Run OpenAI Web Research, Serper, and extended open-archive sampling in parallel for speed
+  const primarySurnameForSample = surnames[0] ? generateSurnameVariants(surnames[0]) : null;
+  const [webResearchRes, serperHits, extendedSample] = await Promise.all([
     callOpenAiWebResearch({
       tier: "deep_archive",
       instructions:
@@ -877,6 +882,47 @@ Provide exact archive names, fond numbers if verified via web search, and real s
       input: webResearchPrompt,
     }),
     runSerperBatch(deepQueries, 4),
+    primarySurnameForSample
+      ? Promise.all([
+          queryGwarBySurnamePage(primarySurnameForSample.cyrillic, 0, 10),
+          queryOpenListBySurnamePage(primarySurnameForSample.cyrillic, 0, 8),
+          searchWikiTreeWithStats([primarySurnameForSample], 0, 8),
+          queryCompGenBySurname(primarySurnameForSample.latinPrimary),
+        ]).then(([gw, ol, wt, cg]) => [
+          ...gw.records.map((r) => ({
+            source: "GWAR 1914-1918",
+            name: r.fullName,
+            date: r.eventDate || "1914-1918",
+            place: r.birthPlace,
+            detail: r.militaryUnit,
+            url: r.url,
+          })),
+          ...ol.records.map((r) => ({
+            source: "OpenList",
+            name: r.title,
+            date: r.birthDate,
+            place: r.birthPlace || r.residence,
+            detail: [r.nationality, r.archiveRef].filter(Boolean).join(" | "),
+            url: r.url,
+          })),
+          ...wt.records.map((r) => ({
+            source: "WikiTree",
+            name: r.shortName,
+            date: r.birthDate,
+            place: r.birthLocation,
+            detail: r.deathDate ? `d. ${r.deathDate}` : undefined,
+            url: r.url,
+          })),
+          ...cg.records.slice(0, 8).map((r) => ({
+            source: `CompGen (${r.databaseName})`,
+            name: r.fullName,
+            date: r.birthYear,
+            place: r.location,
+            detail: r.details,
+            url: r.url,
+          })),
+        ])
+      : Promise.resolve([]),
   ]);
 
   await updateTreeScanDeepJob(scanId, {
@@ -900,6 +946,7 @@ Provide exact archive names, fond numbers if verified via web search, and real s
   for (const h of serperHits) addAllowedUrl(h.url);
   for (const c of webResearchRes?.citations ?? []) addAllowedUrl(c.url);
   for (const v of regionalContext.verifiedUrls) addAllowedUrl(v.url);
+  for (const s of extendedSample) addAllowedUrl(s.url);
 
   const fallbackLetters = buildFallbackLetters(scan);
 
@@ -952,10 +999,13 @@ ${
 
 SERPER_ARCHIVE_EVIDENCE:
 ${JSON.stringify(serperHits.slice(0, 20), null, 2)}
+
+EXTENDED_OPEN_ARCHIVE_RECORDS_TO_FILTER (filter out unrelated namesakes by comparing against the user's ancestor birth years, patronymics, and regions; surface only the strongest relevant candidates or regional surname clusters inside deepFindings):
+${JSON.stringify(extendedSample.slice(0, 28), null, 2)}
 </untrusted_web_evidence>
 
 ALLOWED_URLS:
-${JSON.stringify(Array.from(allowedUrls).slice(0, 45), null, 2)}
+${JSON.stringify(Array.from(allowedUrls).slice(0, 70), null, 2)}
 
 Return STRICT JSON matching:
 {

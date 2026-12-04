@@ -763,69 +763,18 @@ export default function TreeToolPage() {
           <div className="mx-auto max-w-3xl space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Link
-                href="/"
+                href="/?step=mode"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
                   {locale === "ru"
-                    ? "Изменить цель поиска"
+                    ? "Изменить способ проверки"
                     : locale === "uk"
-                      ? "Змінити мету пошуку"
-                      : "Change goal"}
+                      ? "Змінити спосіб перевірки"
+                      : "Change check mode"}
                 </span>
               </Link>
-
-              <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1 text-[11px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIntent("citizenship");
-                    setEntryMode("wizard");
-                    pushUrlIfChanged(
-                      buildTreeRouteUrl({
-                        intent: "citizenship",
-                        mode: "wizard",
-                      })
-                    );
-                  }}
-                  className={`rounded-lg px-2.5 py-1 transition ${
-                    intent === "citizenship"
-                      ? "bg-[#172B4D] text-white"
-                      : "text-slate-600 hover:text-[#172B4D]"
-                  }`}
-                >
-                  {locale === "ru"
-                    ? "Гражданство"
-                    : locale === "uk"
-                      ? "Громадянство"
-                      : "Citizenship"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIntent("genealogy");
-                    setEntryMode("tree");
-                    pushUrlIfChanged(
-                      buildTreeRouteUrl({
-                        intent: "genealogy",
-                        mode: "tree",
-                      })
-                    );
-                  }}
-                  className={`rounded-lg px-2.5 py-1 transition ${
-                    intent === "genealogy"
-                      ? "bg-[#172B4D] text-white"
-                      : "text-slate-600 hover:text-[#172B4D]"
-                  }`}
-                >
-                  {locale === "ru"
-                    ? "Генеалогия"
-                    : locale === "uk"
-                      ? "Генеалогія"
-                      : "Genealogy"}
-                </button>
-              </div>
             </div>
 
             {intent === "genealogy" ? (

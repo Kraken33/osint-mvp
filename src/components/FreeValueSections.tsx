@@ -13,6 +13,7 @@ import {
   Globe2,
   Landmark,
   Languages,
+  Lock,
   MapPin,
   Sparkles,
 } from "lucide-react";
@@ -200,6 +201,97 @@ export function PathwaysBenefitsSection({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+const KEY_PASSPORT_COUNTRIES: CountryCode[] = [
+  "DE",
+  "PL",
+  "IL",
+  "RO",
+  "LV",
+  "LT",
+];
+
+interface PassportCoverageHookCardProps {
+  locale: Locale;
+  matchedCountries: CountryCode[];
+  onCheckClosedArchives: (selectedCountry?: CountryCode) => void;
+}
+
+export function PassportCoverageHookCard({
+  locale,
+  matchedCountries,
+  onCheckClosedArchives,
+}: PassportCoverageHookCardProps) {
+  const fv = ONBOARDING_TRANSLATIONS[locale].freeValue;
+
+  const matchedReadable = matchedCountries
+    .map((c) => `${COUNTRY_META[c].flag} ${COUNTRY_META[c].names[locale]}`)
+    .join(", ");
+
+  const otherCountries = KEY_PASSPORT_COUNTRIES.filter(
+    (c) => !matchedCountries.includes(c)
+  );
+  const lockedList =
+    otherCountries.length > 0 ? otherCountries : KEY_PASSPORT_COUNTRIES;
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-[#B8873B]/45 bg-[#FDF8EE]/75 p-5 shadow-sm print:hidden">
+      <div className="space-y-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-white px-3 py-1 text-[11px] font-bold text-[#8A6120]">
+          <Award className="h-3.5 w-3.5" aria-hidden="true" />
+          {fv.passportHookBadge}
+        </span>
+
+        <h3 className="text-base font-extrabold leading-snug text-[#172B4D] sm:text-lg">
+          {matchedCountries.length > 0
+            ? fv.passportHookTitleFound(matchedReadable)
+            : fv.passportHookTitleNone}
+        </h3>
+
+        <p className="text-xs leading-relaxed text-[#5C4115] sm:text-sm">
+          {fv.passportHookBody}
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#8A6120]">
+          <Lock className="h-3 w-3" aria-hidden="true" />
+          <span>{fv.passportHookLockedLabel}</span>
+        </p>
+
+        <div className="flex flex-wrap gap-1.5">
+          {lockedList.map((code) => {
+            const meta = COUNTRY_META[code];
+            return (
+              <button
+                key={code}
+                type="button"
+                onClick={() => onCheckClosedArchives(code)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B4D] transition hover:border-[#172B4D] hover:bg-[#172B4D] hover:text-white"
+              >
+                <Lock className="h-3 w-3 opacity-65" aria-hidden="true" />
+                <span>{meta.flag}</span>
+                <span>{meta.names[locale]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pt-0.5">
+        <button
+          type="button"
+          onClick={() => onCheckClosedArchives()}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1E3A68] sm:w-auto sm:text-sm"
+        >
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{fv.passportHookCta}</span>
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

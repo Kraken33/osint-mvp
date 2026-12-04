@@ -344,7 +344,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
             "Upload up to 2 old certificates (JPG/PDF) + write family guesses — we decode stamps & check hypotheses",
             "Deep archival investigation per town & decade + surviving metric-book fonds",
             "Personalized ready-to-send archive request letters in DE / PL / RO / RU",
-            "All found leads + pre-filled gated archive portals (Yad Vashem, Pamyat Naroda, Arolsen, JewishGen)",
+            "6 pre-filled gated archive portals (Yad Vashem, Pamyat Naroda, Arolsen, JewishGen, CompGen)",
           ],
         },
         full_dossier: {
@@ -606,7 +606,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
             "Прикрепите до 2 фото/PDF справок + опишите семейные догадки — мы расшифруем печати и проверим гипотезы",
             "Глубокий поиск архивных фондов по городам/сёлам и судьба метрических книг после WWII",
             "Готовые персональные письма-запросы в нужные архивы на языке страны (DE / PL / RO / RU)",
-            "Все найденные записи + 6 готовых запросов в закрытые базы (Память народа, Yad Vashem, Arolsen, JewishGen)",
+            "6 готовых запросов в закрытые архивные базы (Память народа, Yad Vashem, Arolsen, JewishGen, CompGen)",
           ],
         },
         full_dossier: {
@@ -868,7 +868,7 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
             "Прикріпіть до 2 фото/PDF довідок + опишіть сімейні здогадки — ми розшифруємо печатки й перевіримо гіпотези",
             "Глибокий пошук архівних фондів по містах/селах і доля метричних книг після WWII",
             "Готові персональні листи-запити в потрібні архіви мовою країни (DE / PL / RO / RU)",
-            "Усі знайдені записи + 6 готових запитів у закриті бази (Yad Vashem, Arolsen, JewishGen та ін.)",
+            "6 готових запитів у закриті архівні бази (Yad Vashem, Arolsen, JewishGen, CompGen та ін.)",
           ],
         },
         full_dossier: {

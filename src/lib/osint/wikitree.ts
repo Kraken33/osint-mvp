@@ -10,7 +10,7 @@ import type {
 
 const wikiTreeCache = new Map<
   string,
-  { value: WikiTreeRecord[]; expiresAt: number }
+  { value: { totalFound: number; records: WikiTreeRecord[] }; expiresAt: number }
 >();
 
 const wikiTreeCandidateCache = new Map<
@@ -29,9 +29,11 @@ interface RawWikiTreeMatch {
 
 async function queryWikiTreeRaw(
   lastName: string,
-  firstName?: string
-): Promise<RawWikiTreeMatch[]> {
-  if (!lastName || lastName.length < 2) return [];
+  firstName?: string,
+  start = 0,
+  limit = 6
+): Promise<{ total: number; matches: RawWikiTreeMatch[] }> {
+  if (!lastName || lastName.length < 2) return { total: 0, matches: [] };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
 
@@ -39,7 +41,8 @@ async function queryWikiTreeRaw(
     const params = new URLSearchParams({
       action: "searchPerson",
       LastName: lastName,
-      limit: "6",
+      limit: String(Math.max(1, Math.min(20, Math.floor(limit)))),
+      start: String(Math.max(0, Math.min(200, Math.floor(start)))),
     });
     if (firstName && firstName.length >= 2) {
       params.set("FirstName", firstName);
@@ -60,10 +63,18 @@ async function queryWikiTreeRaw(
         severity: "warning",
         throttleMs: 120_000,
       });
-      return [];
+      return { total: 0, matches: [] };
     }
-    const data = (await res.json()) as Array<{ matches?: RawWikiTreeMatch[] }>;
-    return data?.[0]?.matches ?? [];
+    const data = (await res.json()) as Array<{
+      total?: number;
+      matches?: RawWikiTreeMatch[];
+    }>;
+    const matches = data?.[0]?.matches ?? [];
+    const total =
+      typeof data?.[0]?.total === "number" && Number.isFinite(data[0].total)
+        ? data[0].total
+        : matches.length;
+    return { total, matches };
   } catch (err) {
     clearTimeout(timer);
     reportApiFailure({
@@ -73,61 +84,82 @@ async function queryWikiTreeRaw(
       severity: "warning",
       throttleMs: 120_000,
     });
-    return [];
+    return { total: 0, matches: [] };
   }
 }
 
-export async function searchWikiTree(
-  variantGroups: SurnameVariantGroup[]
-): Promise<WikiTreeRecord[]> {
+export async function searchWikiTreeWithStats(
+  variantGroups: SurnameVariantGroup[],
+  start = 0,
+  limit = 6
+): Promise<{ totalFound: number; records: WikiTreeRecord[] }> {
   const latinTargets = Array.from(
     new Set(
       variantGroups.map((g) => g.latinPrimary).filter((v) => v.length >= 2)
     )
   ).slice(0, 2);
 
-  if (latinTargets.length === 0) return [];
+  if (latinTargets.length === 0) return { totalFound: 0, records: [] };
 
-  const cacheKey = latinTargets.join("|").toLowerCase();
+  const cacheKey = `${latinTargets.join("|").toLowerCase()}:${start}:${limit}`;
   const cached = wikiTreeCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
   }
 
   const results = await Promise.all(
-    latinTargets.map((t) => queryWikiTreeRaw(t))
+    latinTargets.map((t) => queryWikiTreeRaw(t, undefined, start, limit))
   );
 
   const uniqueMap = new Map<string, WikiTreeRecord>();
-  for (const m of results.flat()) {
-    if (!m.Name || !m.ShortName) continue;
-    if (!uniqueMap.has(m.Name)) {
-      uniqueMap.set(m.Name, {
-        id: m.Id ?? Math.floor(Math.random() * 1_000_000),
-        wikiId: m.Name,
-        shortName: m.ShortName,
-        birthDate:
-          m.BirthDate && m.BirthDate !== "0000-00-00" ? m.BirthDate : undefined,
-        deathDate:
-          m.DeathDate && m.DeathDate !== "0000-00-00" ? m.DeathDate : undefined,
-        birthLocation: m.BirthLocation || undefined,
-        url: `https://www.wikitree.com/wiki/${encodeURIComponent(m.Name)}`,
-      });
+  let totalFound = 0;
+  for (const batch of results) {
+    totalFound += batch.total;
+    for (const m of batch.matches) {
+      if (!m.Name || !m.ShortName) continue;
+      if (!uniqueMap.has(m.Name)) {
+        uniqueMap.set(m.Name, {
+          id: m.Id ?? Math.floor(Math.random() * 1_000_000),
+          wikiId: m.Name,
+          shortName: m.ShortName,
+          birthDate:
+            m.BirthDate && m.BirthDate !== "0000-00-00"
+              ? m.BirthDate
+              : undefined,
+          deathDate:
+            m.DeathDate && m.DeathDate !== "0000-00-00"
+              ? m.DeathDate
+              : undefined,
+          birthLocation: m.BirthLocation || undefined,
+          url: `https://www.wikitree.com/wiki/${encodeURIComponent(m.Name)}`,
+        });
+      }
     }
   }
 
-  const records = Array.from(uniqueMap.values()).slice(0, 6);
+  const records = Array.from(uniqueMap.values()).slice(0, limit);
+  const summary = {
+    totalFound: Math.max(totalFound, records.length),
+    records,
+  };
   setBoundedMapEntry(
     wikiTreeCache,
     cacheKey,
     {
-      value: records,
+      value: summary,
       expiresAt: Date.now() + 1000 * 60 * 30,
     },
     400
   );
 
-  return records;
+  return summary;
+}
+
+export async function searchWikiTree(
+  variantGroups: SurnameVariantGroup[]
+): Promise<WikiTreeRecord[]> {
+  const res = await searchWikiTreeWithStats(variantGroups, 0, 6);
+  return res.records;
 }
 
 function extractYear(birthDate?: string): number | undefined {
@@ -186,12 +218,12 @@ export async function searchWikiTreeCandidates(
 
   if (latFirst.length >= 2) {
     const exact = await queryWikiTreeRaw(latLast, latFirst);
-    pushMatches(exact, "exact_name");
+    pushMatches(exact.matches, "exact_name");
   }
 
   if (candidates.length < 3) {
     const broad = await queryWikiTreeRaw(latLast);
-    pushMatches(broad, "surname_branch");
+    pushMatches(broad.matches, "surname_branch");
   }
 
   const trimmed = candidates.slice(0, 6);

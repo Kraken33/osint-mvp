@@ -167,13 +167,40 @@ export interface OnboardingTranslations {
     copyVariantsBtn: string;
     copiedVariantsBtn: string;
     archiveSpellingsLabel: string;
-    moreLeadsNotice: (remaining: number) => string;
-    moreLeadsCta: (remaining: number) => string;
+    closedArchivesPromptTitle: string;
+    noOpenLeadsPromptTitle: string;
+    closedArchivesPromptSub: string;
+    closedArchivesPromptCta: string;
     pathwayUpgradeCta: string;
     freePortalsTitle: string;
     freePortalsSub: string;
-    lockedPortalsHeading: string;
+    lockedPortalsTitle: string;
+    lockedPortalsSub: string;
+    lockedPortalsListLabel: string;
     lockedPortalsUnlockBadge: string;
+    lockedPortalsCta: string;
+    lockedPortalsCtaHint: string;
+    openMatchesHeading: (count: string) => string;
+    showMoreLeadsBtn: (count: number) => string;
+    showMoreRemainingBtn: (remaining: string) => string;
+    loadingMoreLeadsBtn: string;
+    limitDialogBadge: string;
+    limitDialogTitle: (shown: number, total: string) => string;
+    limitDialogSub: string;
+    limitDialogDatabasesLabel: string;
+    limitDialogCta: string;
+    limitDialogCtaHint: string;
+    limitDialogManualTitle: string;
+    limitDialogManualSub: string;
+    limitDialogCloseLabel: string;
+    limitDialogBackBtn: string;
+    rareLeadsClosedLink: string;
+    passportHookBadge: string;
+    passportHookTitleFound: (countries: string) => string;
+    passportHookTitleNone: string;
+    passportHookBody: string;
+    passportHookLockedLabel: string;
+    passportHookCta: string;
     emailSaveToggleBtn: string;
     emailSaveHeading: string;
     emailSaveHint: string;
@@ -553,18 +580,58 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       copyVariantsBtn: "Скопировать варианты",
       copiedVariantsBtn: "Скопировано!",
       archiveSpellingsLabel: "Варианты написания в архивах:",
-      moreLeadsNotice: (remaining) =>
-        `В открытых индексах найдено ещё ${remaining} записей по вашим фамилиям.`,
-      moreLeadsCta: (remaining) =>
-        `Открыть ещё ${remaining} записей + 6 закрытых баз →`,
+      closedArchivesPromptTitle:
+        "Не нашли нужного человека среди открытых записей?",
+      noOpenLeadsPromptTitle:
+        "В открытых базах по этой фамилии пока нет прямых записей",
+      closedArchivesPromptSub:
+        "В открытом интернете оцифровано меньше 10% архивов XX века. Если вашей семьи здесь нет — проверьте 6 закрытых архивных баз и точные областные фонды метрических книг.",
+      closedArchivesPromptCta: "Поискать в закрытых архивах →",
       pathwayUpgradeCta:
         "Получить список нужных справок и готовые письма в архивы по этим странам →",
-      freePortalsTitle: "Полезные открытые базы (уже подставлена ваша фамилия)",
+      freePortalsTitle:
+        "Открытые базы для самостоятельного поиска (фамилия уже подставлена)",
       freePortalsSub:
-        "Вы можете прямо сейчас бесплатно открыть эти архивы с уже заполненным запросом по вашей фамилии:",
-      lockedPortalsHeading:
-        "Закрытые и профильные архивы (откроются в расширенном пакете от €5):",
-      lockedPortalsUnlockBadge: "В пакете €5",
+        "Для частых фамилий в открытых базах могут быть сотни однофамильцев — просмотр вручную занимает время:",
+      lockedPortalsTitle:
+        "Нет времени перебирать однофамильцев или нужного человека там нет?",
+      lockedPortalsSub:
+        "В пакете «Архивный поиск + Письма» (€5) мы сами найдём точные областные архивы и метрические книги по городам предков, подготовим письма-запросы на языке архива и откроем готовые запросы в 7 закрытых и профильных базах.",
+      lockedPortalsListLabel: "Какие базы добавятся в пакете €5:",
+      lockedPortalsUnlockBadge: "Пакет €5",
+      lockedPortalsCta: "Найти нужные архивы и открыть 7 баз — €5",
+      lockedPortalsCtaHint: "Разовая оплата • Без подписок • Готово за 30–60 секунд",
+      openMatchesHeading: (count) =>
+        `В открытых архивах найдено ${count} записей по вашей фамилии`,
+      showMoreLeadsBtn: (count) => `Показать ещё (${count})`,
+      showMoreRemainingBtn: (remaining) =>
+        `Показать ещё (осталось ${remaining})`,
+      loadingMoreLeadsBtn: "Загружаем ещё записи...",
+      limitDialogBadge: "Лимит бесплатного просмотра",
+      limitDialogTitle: (shown, total) =>
+        `Вы просмотрели ${shown} из ${total} записей внутри сайта`,
+      limitDialogSub:
+        "Чтобы не перебирать сотни однофамильцев вручную, в пакете «Архивный поиск + Письма» (€5) мы автоматически отсеем однофамильцев по вашим датам и городам, найдём точные областные архивы и метрические книги, подготовим письма-запросы и откроем готовые запросы ещё в 7 базах.",
+      limitDialogDatabasesLabel: "Дополнительные базы в пакете €5:",
+      limitDialogCta: "Автоматический разбор + 7 баз — €5",
+      limitDialogCtaHint: "Разовая оплата • Без подписок • Готово за 30–60 секунд",
+      limitDialogManualTitle:
+        "Или продолжите поиск вручную на сайтах открытых архивов",
+      limitDialogManualSub:
+        "Ваша фамилия уже подставлена в ссылки — откроются в новой вкладке:",
+      limitDialogCloseLabel: "Закрыть окно",
+      limitDialogBackBtn: "Вернуться к отчёту",
+      rareLeadsClosedLink:
+        "Не нашли нужного предка? Проверить 7 закрытых баз и областные архивы (€5) →",
+      passportHookBadge: "Предварительная оценка по открытым базам",
+      passportHookTitleFound: (countries) =>
+        `По открытым источникам предварительно видно направление: ${countries}`,
+      passportHookTitleNone:
+        "Открытых баз пока недостаточно, чтобы определить все доступные паспорта",
+      passportHookBody:
+        "В открытом интернете обычно хранится лишь около 10% всех архивных данных. Если вы рассчитывали на другой паспорт или хотите узнать, какие ещё страны может открыть ваша фамилия — проверьте закрытые базы, областные архивы и 5-ю графу.",
+      passportHookLockedLabel: "Другие страны для проверки в закрытых базах:",
+      passportHookCta: "Проверить по закрытым базам",
       emailSaveToggleBtn: "Отправить на email",
       emailSaveHeading: "Сохраните этот отчёт себе на почту (бесплатно)",
       emailSaveHint:
@@ -631,7 +698,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       archivesSpotlightBullets: [
         "Точные областные и зарубежные архивы, куда перевезли книги после войны",
         "Готовые персональные письма-запросы на польском / немецком / румынском / русском — просто скопировать и отправить",
-        "Все скрытые находки + 6 закрытых баз (Yad Vashem, Arolsen, JewishGen, CompGen, Память Народа)",
+        "6 закрытых архивных баз с готовыми запросами (Yad Vashem, Arolsen, JewishGen, CompGen, Память Народа)",
       ],
       genealogySpotlightTitle:
         "Расширьте дерево на 1–2 поколения глубже: точные архивные фонды, письма и хроника рода",
@@ -663,13 +730,13 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       compareDossierLabel: "Полное досье",
       compareRows: [
         {
-          label: "Карта границ, код фамилии и топ-5 открытых находок",
+          label: "Карта границ, код фамилии и все найденные открытые записи",
           free: true,
           deep: true,
           dossier: true,
         },
         {
-          label: "Все оставшиеся найденные записи + все 6 закрытых архивных баз",
+          label: "6 закрытых архивных баз с предзаполненными запросами",
           free: false,
           deep: true,
           dossier: true,
@@ -741,7 +808,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Узнаете, в каком именно архиве сегодня хранятся метрические книги по городам предков",
             "Получите готовые письма-запросы на языке архива (PL / DE / RO / RU) — без ошибок и переводов",
-            "Откроете все найденные записи, 6 закрытых баз и разбор до 2 старых справок",
+            "Откроете 6 закрытых архивных баз с готовыми запросами и разбор до 2 старых справок",
           ],
           full_dossier: [
             "Всё из пакета «Архивный поиск + Письма» плюс многоступенчатый поиск с перекрёстной сверкой — минимум пробелов и ложных версий",
@@ -755,7 +822,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Узнаете точные областные и зарубежные архивы, куда перевезли метрики по городам семьи",
             "Получите готовые письма в ЗАГС и архивы на нужном языке — просто подставить контакты и отправить",
-            "Откроете все скрытые находки, 6 профильных баз и разбор до 2 семейных документов",
+            "Откроете 6 закрытых профильных баз и разбор до 2 семейных документов",
           ],
           full_dossier: [
             "Всё из пакета «Архивный поиск + Письма» плюс углублённый многоступенчатый поиск и перекрёстная сверка веток",
@@ -1033,18 +1100,58 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       copyVariantsBtn: "Скопіювати варіанти",
       copiedVariantsBtn: "Скопійовано!",
       archiveSpellingsLabel: "Варіанти написання в архівах:",
-      moreLeadsNotice: (remaining) =>
-        `У відкритих індексах знайдено ще ${remaining} записів за вашими прізвищами.`,
-      moreLeadsCta: (remaining) =>
-        `Відкрити ще ${remaining} записів + 6 закритих баз →`,
+      closedArchivesPromptTitle:
+        "Не знайшли потрібну людину серед відкритих записів?",
+      noOpenLeadsPromptTitle:
+        "У відкритих базах за цим прізвищем поки немає прямих записів",
+      closedArchivesPromptSub:
+        "У відкритому інтернеті оцифровано менше 10% архівів XX століття. Якщо вашої родини тут немає — перевірте 6 закритих архівних баз і точні обласні фонди метричних книг.",
+      closedArchivesPromptCta: "Пошукати в закритих архівах →",
       pathwayUpgradeCta:
         "Отримати перелік потрібних довідок і готові листи до архівів по цих країнах →",
-      freePortalsTitle: "Корисні відкриті бази (прізвище вже підставлено)",
+      freePortalsTitle:
+        "Відкриті бази для самостійного пошуку (прізвище вже підставлено)",
       freePortalsSub:
-        "Ви можете вже зараз безкоштовно відкрити ці архіви з підготовленим запитом:",
-      lockedPortalsHeading:
-        "Закриті та профільні архіви (відкриються у розширеному пакеті від €5):",
-      lockedPortalsUnlockBadge: "У пакеті €5",
+        "Для поширених прізвищ у відкритих базах можуть бути сотні однофамільців — перегляд вручну забирає час:",
+      lockedPortalsTitle:
+        "Немає часу перебирати однофамільців або потрібної людини там немає?",
+      lockedPortalsSub:
+        "У пакеті «Архівний пошук + Листи» (€5) ми самі знайдемо точні обласні архіви й метричні книги по містах предків, підготуємо листи-запити мовою архіву та відкриємо готові запити у 7 закритих і профільних базах.",
+      lockedPortalsListLabel: "Які бази додадуться у пакеті €5:",
+      lockedPortalsUnlockBadge: "Пакет €5",
+      lockedPortalsCta: "Знайти потрібні архіви й відкрити 7 баз — €5",
+      lockedPortalsCtaHint: "Разова оплата • Без підписок • Готово за 30–60 секунд",
+      openMatchesHeading: (count) =>
+        `У відкритих архівах знайдено ${count} записів за вашим прізвищем`,
+      showMoreLeadsBtn: (count) => `Показати ще (${count})`,
+      showMoreRemainingBtn: (remaining) =>
+        `Показати ще (залишилось ${remaining})`,
+      loadingMoreLeadsBtn: "Завантажуємо ще записи...",
+      limitDialogBadge: "Ліміт безкоштовного перегляду",
+      limitDialogTitle: (shown, total) =>
+        `Ви переглянули ${shown} із ${total} записів на сайті`,
+      limitDialogSub:
+        "Щоб не перебирати сотні однофамільців вручну, у пакеті «Архівний пошук + Листи» (€5) ми автоматично відсіємо однофамільців за вашими датами й містами, знайдемо точні обласні архіви та метричні книги, підготуємо листи-запити й відкриємо готові запити ще у 7 базах.",
+      limitDialogDatabasesLabel: "Додаткові бази у пакеті €5:",
+      limitDialogCta: "Автоматичний розбір + 7 баз — €5",
+      limitDialogCtaHint: "Разова оплата • Без підписок • Готово за 30–60 секунд",
+      limitDialogManualTitle:
+        "Або продовжіть пошук вручну на сайтах відкритих архівів",
+      limitDialogManualSub:
+        "Ваше прізвище вже підставлено у посилання — відкриються в новій вкладці:",
+      limitDialogCloseLabel: "Закрити вікно",
+      limitDialogBackBtn: "Повернутися до звіту",
+      rareLeadsClosedLink:
+        "Не знайшли потрібного предка? Перевірити 7 закритих баз і обласні архіви (€5) →",
+      passportHookBadge: "Попередня оцінка за відкритими базами",
+      passportHookTitleFound: (countries) =>
+        `За відкритими джерелами попередньо видно напрямок: ${countries}`,
+      passportHookTitleNone:
+        "Відкритих баз поки недостатньо, щоб визначити всі доступні паспорти",
+      passportHookBody:
+        "У відкритому інтернеті зазвичай зберігається лише близько 10% усіх архівних даних. Якщо ви розраховували на інший паспорт або хочете дізнатися, які ще країни може відкрити ваше прізвище — перевірте закриті бази, обласні архіви та 5-ту графу.",
+      passportHookLockedLabel: "Інші країни для перевірки у закритих базах:",
+      passportHookCta: "Перевірити у закритих базах",
       emailSaveToggleBtn: "Надіслати на email",
       emailSaveHeading: "Збережіть цей звіт собі на пошту (безкоштовно)",
       emailSaveHint:
@@ -1111,7 +1218,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       archivesSpotlightBullets: [
         "Точні обласні та закордонні архіви, куди перевезли книги після війни",
         "Готові персональні листи-запити польською / німецькою / румунською / українською — просто скопіювати й надіслати",
-        "Усі приховані знахідки + 6 закритих баз (Yad Vashem, Arolsen, JewishGen, CompGen тощо)",
+        "6 закритих архівних баз із готовими запитами (Yad Vashem, Arolsen, JewishGen, CompGen тощо)",
       ],
       genealogySpotlightTitle:
         "Розширте дерево на 1–2 покоління глибше: точні архівні фонди, листи та хроніка роду",
@@ -1143,13 +1250,13 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       compareDossierLabel: "Повне досьє",
       compareRows: [
         {
-          label: "Мапа кордонів, код прізвища та топ-5 відкритих знахідок",
+          label: "Мапа кордонів, код прізвища та всі знайдені відкриті записи",
           free: true,
           deep: true,
           dossier: true,
         },
         {
-          label: "Усі решта знайдених записів + усі 6 закритих архівних баз",
+          label: "6 закритих архівних баз із підготовленими запитами",
           free: false,
           deep: true,
           dossier: true,
@@ -1221,7 +1328,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Дізнаєтесь, у якому саме архіві сьогодні зберігаються метричні книги по містах предків",
             "Отримаєте готові листи-запити мовою архіву (PL / DE / RO / RU) — без помилок і перекладів",
-            "Відкриєте всі знайдені записи, 6 закритих баз і розбір до 2 старих довідок",
+            "Відкриєте 6 закритих архівних баз із готовими запитами та розбір до 2 старих довідок",
           ],
           full_dossier: [
             "Усе з пакета «Архівний пошук + Листи» плюс багатоступеневий пошук із перехресною звіркою — мінімум прогалин і хибних версій",
@@ -1235,7 +1342,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Дізнаєтесь точні обласні й закордонні архіви, де зберігаються метрики по містах родини",
             "Отримаєте готові листи до РАЦС та архівів потрібною мовою — просто додати контакти й надіслати",
-            "Відкриєте всі приховані знахідки, 6 профільних баз і розбір до 2 сімейних довідок",
+            "Відкриєте 6 закритих профільних баз і розбір до 2 сімейних довідок",
           ],
           full_dossier: [
             "Усе з пакета «Архівний пошук + Листи» плюс поглиблений багатоступеневий пошук і перехресна звірка гілок",
@@ -1513,18 +1620,58 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       copyVariantsBtn: "Copy spellings",
       copiedVariantsBtn: "Copied!",
       archiveSpellingsLabel: "Archival spelling variants:",
-      moreLeadsNotice: (remaining) =>
-        `${remaining} more indexed archive records were found for your surnames.`,
-      moreLeadsCta: (remaining) =>
-        `Unlock ${remaining} more records + 6 gated archives →`,
+      closedArchivesPromptTitle:
+        "Didn’t find your ancestor in the open records?",
+      noOpenLeadsPromptTitle:
+        "No direct matches found in public open archives yet",
+      closedArchivesPromptSub:
+        "Less than 10% of 20th-century archives are indexed publicly online. If your family isn’t listed here, check 6 gated archive databases and regional metric-book fonds.",
+      closedArchivesPromptCta: "Search gated archives →",
       pathwayUpgradeCta:
         "Get required document list & ready-to-send archive letters for these countries →",
-      freePortalsTitle: "Free Direct Archive Searches (Pre-Filled)",
+      freePortalsTitle:
+        "Open databases for manual search (your surname is pre-filled)",
       freePortalsSub:
-        "Open these public registries right now with your surname pre-filled:",
-      lockedPortalsHeading:
-        "Gated & specialized archives (included in Deep Archive from €5):",
-      lockedPortalsUnlockBadge: "In €5 Pack",
+        "Common surnames can return hundreds of unrelated matches across public registries:",
+      lockedPortalsTitle:
+        "Short on time to sift through matches, or didn’t find your ancestor?",
+      lockedPortalsSub:
+        "With Deep Archive + Letters (€5), we locate the exact regional archives and surviving metric books for your ancestors’ towns, draft ready-to-send inquiry letters, and unlock pre-filled queries across 7 gated and specialized databases.",
+      lockedPortalsListLabel: "Databases added in the €5 package:",
+      lockedPortalsUnlockBadge: "€5 Pack",
+      lockedPortalsCta: "Find exact archives & unlock 7 databases — €5",
+      lockedPortalsCtaHint: "One-time payment • No subscription • Ready in 30–60 seconds",
+      openMatchesHeading: (count) =>
+        `${count} open-archive records found for your surname`,
+      showMoreLeadsBtn: (count) => `Show more (${count})`,
+      showMoreRemainingBtn: (remaining) =>
+        `Show more (${remaining} remaining)`,
+      loadingMoreLeadsBtn: "Loading more records...",
+      limitDialogBadge: "Free browsing limit reached",
+      limitDialogTitle: (shown, total) =>
+        `You’ve viewed ${shown} of ${total} records inside the app`,
+      limitDialogSub:
+        "Skip sifting through hundreds of unrelated namesakes: Deep Archive + Letters (€5) automatically filters matches by your ancestors’ years and towns, locates exact regional metric books, drafts archive letters, and unlocks pre-filled queries across 7 more databases.",
+      limitDialogDatabasesLabel: "Additional databases unlocked in €5:",
+      limitDialogCta: "Run automatic review + 7 databases — €5",
+      limitDialogCtaHint: "One-time payment • No subscription • Ready in 30–60 seconds",
+      limitDialogManualTitle:
+        "Or continue searching manually on the open archive sites",
+      limitDialogManualSub:
+        "Your surname is pre-filled in each link (opens in a new tab):",
+      limitDialogCloseLabel: "Close dialog",
+      limitDialogBackBtn: "Back to report",
+      rareLeadsClosedLink:
+        "Didn’t find your ancestor? Search 7 gated databases & regional archives (€5) →",
+      passportHookBadge: "Preliminary check from open records",
+      passportHookTitleFound: (countries) =>
+        `Initial open-archive signal points to: ${countries}`,
+      passportHookTitleNone:
+        "Open archives alone don’t show all citizenship pathways yet",
+      passportHookBody:
+        "Publicly indexed sources usually hold only about 10% of archival records. If you were hoping for a different passport or want to see which other countries your surname and family lines can unlock, run a check across gated archives, regional fonds, and ethnicity records.",
+      passportHookLockedLabel: "Other countries to verify in gated archives:",
+      passportHookCta: "Check gated archives",
       emailSaveToggleBtn: "Email report",
       emailSaveHeading: "Email this free report to yourself",
       emailSaveHint:
@@ -1591,7 +1738,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       archivesSpotlightBullets: [
         "Exact regional & foreign archives holding post-WWII vital and parish books",
         "Personalized ready-to-send inquiry letters in Polish / German / Romanian / Russian",
-        "All remaining leads + 6 pre-filled gated portals (Yad Vashem, Arolsen, JewishGen, CompGen, Pamyat Naroda)",
+        "6 pre-filled gated archive portals (Yad Vashem, Arolsen, JewishGen, CompGen, Pamyat Naroda)",
       ],
       genealogySpotlightTitle:
         "Extend your family tree 1–2 generations deeper: exact archive fonds, letters & family chronicle",
@@ -1623,13 +1770,13 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       compareDossierLabel: "Full Dossier",
       compareRows: [
         {
-          label: "Interactive border map, surname code & top 5 open leads",
+          label: "Interactive border map, surname code & all open archive leads",
           free: true,
           deep: true,
           dossier: true,
         },
         {
-          label: "All remaining archive leads + all 6 gated archive portals",
+          label: "All 6 gated & specialized archive portals with pre-filled queries",
           free: false,
           deep: true,
           dossier: true,
@@ -1701,7 +1848,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Pinpoint the exact archive holding surviving metric books for your ancestors' towns today",
             "Send ready-to-copy inquiry letters in the archive's official language (PL / DE / RO / RU)",
-            "Unlock all remaining leads, 6 gated archive portals & review of up to 2 old certificates",
+            "Unlock 6 gated archive portals with pre-filled queries & review of up to 2 old certificates",
           ],
           full_dossier: [
             "Everything in Deep Archive + expanded multi-stage cross-checked search — fewer blind spots and dead ends",
@@ -1715,7 +1862,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Locate the exact regional & foreign archives holding your family's metric and vital books",
             "Send ready-to-copy inquiries in the archive's language without translation guesswork",
-            "Unlock all hidden records, 6 specialized portals & review for up to 2 old documents",
+            "Unlock 6 specialized gated portals & review for up to 2 old documents",
           ],
           full_dossier: [
             "Everything in Deep Archive + deeper multi-stage search and cross-verification across branches",

@@ -48,9 +48,9 @@ const GWAR_CARD_PAGES = new Set([
 
 const gwarCache = new Map<
   string,
-  { value: GwarRecord[]; expiresAt: number }
+  { value: { totalFound: number; records: GwarRecord[] }; expiresAt: number }
 >();
-const MAX_GWAR_CACHE = 250;
+const MAX_GWAR_CACHE = 300;
 
 let cachedCaBundle: string[] | null = null;
 
@@ -118,12 +118,25 @@ interface RawGwarHit {
 interface RawGwarResponse {
   response?: {
     hits?: {
+      total?: number | { value?: number };
       hits?: RawGwarHit[];
     };
   };
   hits?: {
+    total?: number | { value?: number };
     hits?: RawGwarHit[];
   };
+}
+
+function extractGwarTotal(
+  total: number | { value?: number } | undefined,
+  fallback: number
+): number {
+  if (typeof total === "number" && Number.isFinite(total)) return total;
+  if (total && typeof total === "object" && typeof total.value === "number") {
+    return total.value;
+  }
+  return fallback;
 }
 
 function postGwarJson(
@@ -200,14 +213,17 @@ function postGwarJson(
   });
 }
 
-async function queryGwarBySurname(
+export async function queryGwarBySurnamePage(
   cyrillicSurname: string,
+  offset = 0,
   maxRecords = 5
-): Promise<GwarRecord[]> {
+): Promise<{ totalFound: number; records: GwarRecord[] }> {
   const clean = sanitizeSearchTerm(masculineCyrillicSurname(cyrillicSurname), 50);
-  if (!clean || !/[а-яёіїє]/i.test(clean)) return [];
+  if (!clean || !/[а-яёіїє]/i.test(clean)) return { totalFound: 0, records: [] };
 
-  const cacheKey = clean.toLowerCase();
+  const safeOffset = Math.max(0, Math.min(200, Math.floor(offset)));
+  const safeSize = Math.max(1, Math.min(20, Math.floor(maxRecords)));
+  const cacheKey = `${clean.toLowerCase()}:${safeOffset}:${safeSize}`;
   const cached = gwarCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
@@ -219,12 +235,12 @@ async function queryGwarBySurname(
     queryFields: { last_name: clean },
     filterFields: {},
     facetField: null,
-    from: 0,
-    size: maxRecords,
+    from: safeOffset,
+    size: safeSize,
     builderType: "Heroes",
   });
 
-  if (!raw) return [];
+  if (!raw) return { totalFound: 0, records: [] };
 
   const box = raw.response?.hits ?? raw.hits;
   const hits = Array.isArray(box?.hits) ? box.hits : [];
@@ -275,17 +291,22 @@ async function queryGwarBySurname(
     });
   }
 
+  const result = {
+    totalFound: extractGwarTotal(box?.total, records.length),
+    records,
+  };
+
   setBoundedMapEntry(
     gwarCache,
     cacheKey,
     {
-      value: records,
+      value: result,
       expiresAt: Date.now() + 1000 * 60 * 60 * 6, // 6h cache
     },
     MAX_GWAR_CACHE
   );
 
-  return records;
+  return result;
 }
 
 /**
@@ -311,17 +332,21 @@ export async function searchGwarWwi(
 
   try {
     const batches = await Promise.all(
-      cyrillicQueries.map((s) => queryGwarBySurname(s, 5))
+      cyrillicQueries.map((s) => queryGwarBySurnamePage(s, 0, 5))
     );
     const merged: GwarRecord[] = [];
     const seen = new Set<string>();
-    for (const rec of batches.flat()) {
-      if (seen.has(rec.id)) continue;
-      seen.add(rec.id);
-      merged.push(rec);
+    let totalFound = 0;
+    for (const batch of batches) {
+      totalFound += batch.totalFound;
+      for (const rec of batch.records) {
+        if (seen.has(rec.id)) continue;
+        seen.add(rec.id);
+        merged.push(rec);
+      }
     }
     return {
-      totalFound: merged.length,
+      totalFound: Math.max(totalFound, merged.length),
       records: merged.slice(0, 8),
     };
   } catch (err) {

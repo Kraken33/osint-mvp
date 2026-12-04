@@ -8,6 +8,8 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Download,
   ExternalLink,
@@ -26,12 +28,13 @@ import {
   ShieldCheck,
   Sparkles,
   ThumbsUp,
+  X,
 } from "lucide-react";
 import { DeepReportSections } from "@/components/DeepReportSections";
 import { DeepUpgradeView } from "@/components/DeepUpgradeView";
 import {
   GenealogyTimelineSection,
-  PathwaysBenefitsSection,
+  PassportCoverageHookCard,
   RootsMapSection,
   SurnameCodeSection,
 } from "@/components/FreeValueSections";
@@ -52,6 +55,7 @@ import type {
   FullDossierAddon,
   LeadMatchStrength,
   PaidReportTier,
+  RealTreeLead,
   ReportTier,
   SourceTrustClass,
   TreeScanFullReport,
@@ -173,34 +177,86 @@ const SOURCE_CLASS_META: Record<
 
 const LOCKED_PORTAL_PREVIEWS: Array<{
   id: string;
+  deepLinkId: string;
   portal: string;
+  queryMode: "latin" | "cyrillic" | "dm";
   description: Record<Locale, string>;
 }> = [
   {
     id: "locked-arolsen",
+    deepLinkId: "arolsen_archives",
     portal: "Arolsen Archives",
+    queryMode: "latin",
     description: {
-      ru: "Картотеки депортаций, эвакуации и принудительных работ в Европе 1939–1950 гг.",
-      uk: "Картотеки депортацій, евакуації та примусових робіт у Європі 1939–1950 рр.",
+      ru: "Картотеки депортаций, эвакуации и принудительных работ в Европе 1939–1950.",
+      uk: "Картотеки депортацій, евакуації та примусових робіт у Європі 1939–1950.",
       en: "WWII deportation, displaced-person & forced-labor registries across Europe.",
     },
   },
   {
     id: "locked-yadvashem",
-    portal: "Yad Vashem / JewishGen",
+    deepLinkId: "yad_vashem",
+    portal: "Yad Vashem",
+    queryMode: "latin",
     description: {
-      ru: "Листы свидетельских показаний, списки эвакуации и поиск по коду Daitch-Mokotoff.",
-      uk: "Аркуші свідчень, списки евакуації та пошук за кодом Daitch-Mokotoff.",
-      en: "Pages of Testimony, evacuation rolls & Daitch-Mokotoff phonetic matching.",
+      ru: "Листы свидетельских показаний и списки эвакуации 1941–1945.",
+      uk: "Аркуші свідчень та списки евакуації 1941–1945.",
+      en: "Pages of Testimony & WWII evacuation rolls.",
+    },
+  },
+  {
+    id: "locked-jewishgen",
+    deepLinkId: "jewishgen",
+    portal: "JewishGen",
+    queryMode: "dm",
+    description: {
+      ru: "Метрические книги и списки ЧГК с фонетическим кодом Daitch-Mokotoff.",
+      uk: "Метричні книги й списки НДК з фонетичним кодом Daitch-Mokotoff.",
+      en: "Eastern European vital books & lists matched by Daitch-Mokotoff code.",
+    },
+  },
+  {
+    id: "locked-yandex",
+    deepLinkId: "yandex_archive",
+    portal: "Яндекс Поиск по архивам",
+    queryMode: "cyrillic",
+    description: {
+      ru: "Полнотекстовый поиск по оцифрованным рукописным метрикам и переписям.",
+      uk: "Повнотекстовий пошук по оцифрованих рукописних метриках і переписах.",
+      en: "Full-text handwriting search across millions of digitized metric books.",
+    },
+  },
+  {
+    id: "locked-compgen",
+    deepLinkId: "compgen_1890",
+    portal: "CompGen 1890",
+    queryMode: "latin",
+    description: {
+      ru: "Историческая карта фамилии по округам Германии и Пруссии 1890 г.",
+      uk: "Історична карта прізвища по округах Німеччини й Пруссії 1890 р.",
+      en: "1890 German Empire surname density map to pinpoint ancestral districts.",
     },
   },
   {
     id: "locked-pamyat",
-    portal: "Память Народа / CompGen",
+    deepLinkId: "pamyat_naroda",
+    portal: "Память Народа",
+    queryMode: "cyrillic",
     description: {
-      ru: "Военные донесения 1941–1945 гг. (места призыва и сёла) + немецкие архивы 1890–1945.",
-      uk: "Військові архіви 1941–1945 рр. (місця призову й села) + німецькі архіви 1890–1945.",
-      en: "WWII military service records (exact home villages) & German archive indexes.",
+      ru: "Военные карточки 1941–1945 с графой «национальность» и местом рождения.",
+      uk: "Військові картки 1941–1945 з графою «національність» і місцем народження.",
+      en: "WWII military service cards with Soviet nationality & exact home villages.",
+    },
+  },
+  {
+    id: "locked-familio",
+    deepLinkId: "familio_search",
+    portal: "Familio + Указатель метрик",
+    queryMode: "cyrillic",
+    description: {
+      ru: "Исчезнувшие деревни, приходы и сводная карта оцифрованных архивов.",
+      uk: "Зниклі села, парафії та зведена карта оцифрованих архівів.",
+      en: "Vanished villages, parishes & regional metric-book archive directory.",
     },
   },
 ];
@@ -238,6 +294,16 @@ export function RootsResultsView({
     deepJob.status === "queued" || deepJob.status === "running";
 
   const [linkCopied, setLinkCopied] = useState(false);
+  const [expandedLeadsScanKey, setExpandedLeadsScanKey] = useState<string | null>(
+    null
+  );
+  const [extraLeadsState, setExtraLeadsState] = useState<{
+    scanKey: string;
+    leads: RealTreeLead[];
+  }>({ scanKey: "", leads: [] });
+  const [isLoadingMoreLeads, setIsLoadingMoreLeads] = useState(false);
+  const limitDialogRef = useRef<HTMLDialogElement | null>(null);
+  const limitDialogTitleId = useId();
   const [screenMode, setScreenMode] = useState<ResultsScreenMode>("report");
   const [feedbackStep, setFeedbackStep] = useState<FeedbackStep>("ask_found");
   const [hasDocsOrGuesses, setHasDocsOrGuesses] = useState(false);
@@ -267,6 +333,46 @@ export function RootsResultsView({
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  // Safari fallback for <dialog closedby="any"> light-dismiss (modern-web-guidance)
+  useEffect(() => {
+    const dialog = limitDialogRef.current;
+    if (!dialog) return;
+    if (
+      typeof HTMLDialogElement === "undefined" ||
+      "closedBy" in HTMLDialogElement.prototype
+    ) {
+      return;
+    }
+
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener("pointerdown", onPointerDown);
+    dialog.addEventListener("pointerup", onPointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", onPointerDown);
+      dialog.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [screenMode]);
 
   const navigateFeedbackStep = (nextFb: FeedbackStep) => {
     if (typeof window !== "undefined") {
@@ -404,6 +510,23 @@ export function RootsResultsView({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleLockedPortalUpgrade = (portalTag: string) => {
+    trackEvent("locked_portal_clicked", {
+      locale,
+      scanId,
+      intent,
+      portal: portalTag,
+    });
+    if (onConfirmUnlock) {
+      openInlineUpgrade({
+        hasDocs: false,
+        preferred: "deep_archive",
+      });
+    } else {
+      onOpenUnlock("deep_archive");
+    }
+  };
+
   const handleCopyReportLink = async () => {
     if (!scanId) return;
     try {
@@ -449,10 +572,180 @@ export function RootsResultsView({
     .map((c) => COUNTRY_META[c].names[locale])
     .join(", ");
 
-  const remainingHiddenLeads =
-    !isPaidTier && fullReport
-      ? Math.max(0, teaser.totalLeads - fullReport.leads.length)
-      : 0;
+  const INITIAL_VISIBLE_LEADS = 3;
+  const FREE_EXPANDED_LEADS_LIMIT = 10;
+  const currentLeadsScanKey = scanId ?? "__local__";
+  const hasExpandedOnce = expandedLeadsScanKey === currentLeadsScanKey;
+  const extraLeadsForScan =
+    extraLeadsState.scanKey === currentLeadsScanKey
+      ? extraLeadsState.leads
+      : [];
+  const allOpenLeads = fullReport
+    ? [...fullReport.leads, ...extraLeadsForScan]
+    : [];
+  const visibleLeadCap = isPaidTier
+    ? hasExpandedOnce
+      ? allOpenLeads.length
+      : INITIAL_VISIBLE_LEADS
+    : hasExpandedOnce
+      ? FREE_EXPANDED_LEADS_LIMIT
+      : INITIAL_VISIBLE_LEADS;
+  const shownOpenLeadsCount = Math.min(allOpenLeads.length, visibleLeadCap);
+  const totalOpenMatches = Math.max(
+    fullReport?.totalOpenArchiveMatches ?? 0,
+    allOpenLeads.length
+  );
+  const totalOpenMatchesPlus = Boolean(fullReport?.totalOpenArchiveMatchesPlus);
+  const numberLocale = locale === "en" ? "en-US" : "ru-RU";
+  const formattedTotalMatches = `${totalOpenMatches.toLocaleString(numberLocale)}${
+    totalOpenMatchesPlus ? "+" : ""
+  }`;
+  const remainingMatchesCount = Math.max(
+    0,
+    totalOpenMatches - shownOpenLeadsCount
+  );
+  const formattedRemainingMatches = `${remainingMatchesCount.toLocaleString(
+    numberLocale
+  )}${totalOpenMatchesPlus ? "+" : ""}`;
+
+  const canExpandFirstClick =
+    !hasExpandedOnce &&
+    (allOpenLeads.length > INITIAL_VISIBLE_LEADS ||
+      totalOpenMatches > INITIAL_VISIBLE_LEADS);
+  const hasMoreBeyondFreeLimit =
+    !isPaidTier &&
+    hasExpandedOnce &&
+    (totalOpenMatches > shownOpenLeadsCount ||
+      allOpenLeads.length > shownOpenLeadsCount);
+  const firstClickPreviewAddCount = Math.max(
+    1,
+    Math.min(
+      FREE_EXPANDED_LEADS_LIMIT - INITIAL_VISIBLE_LEADS,
+      totalOpenMatches - INITIAL_VISIBLE_LEADS
+    )
+  );
+
+  const openArchiveStats = fullReport?.openArchiveStats ?? [];
+
+  const handleOpenLeadsShowMore = async () => {
+    if (isPaidTier) {
+      setExpandedLeadsScanKey(hasExpandedOnce ? null : currentLeadsScanKey);
+      return;
+    }
+
+    if (!hasExpandedOnce) {
+      setExpandedLeadsScanKey(currentLeadsScanKey);
+      trackEvent("open_leads_load_more", {
+        locale,
+        scanId,
+        intent,
+        clickNumber: 1,
+        totalMatches: totalOpenMatches,
+      });
+
+      const missingToCap = FREE_EXPANDED_LEADS_LIMIT - allOpenLeads.length;
+      if (
+        missingToCap > 0 &&
+        totalOpenMatches > allOpenLeads.length &&
+        scanId &&
+        !isLoadingMoreLeads
+      ) {
+        setIsLoadingMoreLeads(true);
+        try {
+          const res = await fetch("/api/archive-more", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              scanId,
+              locale,
+              limit: missingToCap,
+              existingUrls: allOpenLeads.map((l) => l.sourceUrl),
+            }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as { leads?: RealTreeLead[] };
+            const incoming = Array.isArray(data.leads) ? data.leads : [];
+            if (incoming.length > 0) {
+              setExtraLeadsState((prev) => {
+                const base =
+                  prev.scanKey === currentLeadsScanKey ? prev.leads : [];
+                const seen = new Set(
+                  [...allOpenLeads, ...base].map((l) =>
+                    l.sourceUrl.toLowerCase()
+                  )
+                );
+                const merged = [...base];
+                for (const item of incoming) {
+                  const key = item.sourceUrl.toLowerCase();
+                  if (seen.has(key)) continue;
+                  seen.add(key);
+                  merged.push(item);
+                }
+                return { scanKey: currentLeadsScanKey, leads: merged };
+              });
+            }
+          }
+        } catch {
+          // Graceful fallback: already-loaded leads remain visible
+        } finally {
+          setIsLoadingMoreLeads(false);
+        }
+      }
+      return;
+    }
+
+    // 2nd click on free tier -> open native <dialog> Usage Limit Paywall
+    trackEvent("archive_limit_dialog_opened", {
+      locale,
+      scanId,
+      intent,
+      shownCount: shownOpenLeadsCount,
+      totalMatches: totalOpenMatches,
+    });
+    limitDialogRef.current?.showModal();
+  };
+
+  const freeDeepLinkIds = new Set(
+    (fullReport?.deepLinks ?? []).map((l) => l.id)
+  );
+  const lockedPortalItems = LOCKED_PORTAL_PREVIEWS.filter(
+    (item) => !freeDeepLinkIds.has(item.deepLinkId)
+  ).slice(0, 6);
+  const primarySurnameVariant = fullReport?.surnameVariants?.[0];
+  const fallbackPreviewSurname =
+    teaser.surnamesAnalyzed[0] ||
+    (locale === "en" ? "Kowalski" : "Ковальский");
+  const lockedLatinPreview =
+    primarySurnameVariant?.latinPrimary || fallbackPreviewSurname;
+  const lockedCyrillicPreview =
+    primarySurnameVariant?.cyrillic || fallbackPreviewSurname;
+  const lockedDmPreview = primarySurnameVariant?.dmSoundex
+    ? `DM: ${primarySurnameVariant.dmSoundex}`
+    : lockedLatinPreview;
+
+  const manualFallbackLinks = (() => {
+    const base = [...(fullReport?.deepLinks ?? [])];
+    if (
+      lockedLatinPreview &&
+      !base.some((l) => l.id === "compgen_meta" || l.id === "compgen_1890")
+    ) {
+      base.push({
+        id: "compgen_meta",
+        portal: "CompGen Meta-Suche (DE)",
+        countryFocus: ["DE", "PL"],
+        queryUsed: lockedLatinPreview,
+        url: `https://meta.genealogy.net/search?lastname=${encodeURIComponent(
+          lockedLatinPreview
+        )}`,
+        description: {
+          ru: "Метапоиск по немецким базам GEDBAS, OFB и спискам потерь 1914–1918.",
+          uk: "Метапошук по німецьких базах GEDBAS, OFB та списках втрат 1914–1918.",
+          en: "Meta-search across German GEDBAS, OFB & WWI casualty lists.",
+        },
+      });
+    }
+    return base;
+  })();
 
   return (
     <section className="space-y-6">
@@ -694,7 +987,9 @@ export function RootsResultsView({
         <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
           <div className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-2.5 text-center sm:p-4">
             <div className="text-xl font-bold text-[#2A6F4E] sm:text-2xl">
-              {teaser.totalLeads}
+              {openArchiveStats.length > 0
+                ? formattedTotalMatches
+                : teaser.totalLeads}
             </div>
             <div className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
               {t.statRelatives}
@@ -719,77 +1014,55 @@ export function RootsResultsView({
         </div>
       </div>
 
-      {/* 3. INTERACTIVE LIGHT MAP (Entered Ancestors + Geocoded Open-Archive Locations) */}
-      {unlocked &&
-        fullReport?.geocodedPlaces &&
-        fullReport.geocodedPlaces.length > 0 && (
-          <RootsMapSection
-            locale={locale}
-            places={fullReport.geocodedPlaces}
-            intent={intent}
-          />
-        )}
-
-      {/* 4. INTENT-SPECIFIC CORE INSIGHT */}
+      {/* 3+. CORE REPORT SECTIONS IN HIGH-CONVERSION ORDER */}
       {unlocked && fullReport && (
         <>
-          {!isGenealogy &&
-            fullReport.freePathwayPreviews &&
-            fullReport.freePathwayPreviews.length > 0 && (
-              <PathwaysBenefitsSection
-                locale={locale}
-                pathways={fullReport.freePathwayPreviews}
-                onExploreDeep={
-                  !isPaidTier && !isJobActive
-                    ? () => {
-                        trackEvent("pathway_upgrade_clicked", {
-                          locale,
-                          scanId,
-                          intent,
-                        });
-                        if (onConfirmUnlock) {
-                          openInlineUpgrade({ hasDocs: false });
-                        } else {
-                          onOpenUnlock("full_dossier");
-                        }
-                      }
-                    : undefined
-                }
-              />
-            )}
+          {/* 3. UNIFIED OPEN-ARCHIVE RECORDS (real total counter + 3 -> 10 -> Usage Limit dialog) */}
+          {allOpenLeads.length > 0 && (
+            <div className="space-y-3.5">
+              <div className="space-y-2">
+                <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-[#172B4D] sm:text-lg">
+                  <Archive className="h-4 w-4 text-[#2A6F4E]" aria-hidden="true" />
+                  <span>
+                    {openArchiveStats.length > 0
+                      ? fv.openMatchesHeading(formattedTotalMatches)
+                      : t.leadsSectionTitle}
+                  </span>
+                  {openArchiveStats.length === 0 && (
+                    <span className="rounded-full border border-stone-200 bg-stone-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
+                      {allOpenLeads.length}
+                    </span>
+                  )}
+                </h3>
 
-          {isGenealogy && (
-            <GenealogyTimelineSection
-              locale={locale}
-              townContexts={fullReport.townContexts ?? []}
-              leads={fullReport.leads}
-              borderFindings={fullReport.borderFindings}
-              matchedCountries={teaser.matchedCountries}
-            />
-          )}
-
-          {/* 5. SURNAME CODE: ONOMASTICS + ARCHIVAL SPELLING VARIANTS */}
-          <SurnameCodeSection
-            locale={locale}
-            surnameSignals={fullReport.surnameSignals}
-            surnameVariants={fullReport.surnameVariants ?? []}
-          />
-
-          {/* 6. REAL OPEN-ARCHIVE LEADS (Up to 5 free!) */}
-          {fullReport.leads.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D] sm:text-lg">
-                <Archive className="h-4 w-4 text-[#2A6F4E]" aria-hidden="true" />
-                <span>{t.leadsSectionTitle}</span>
-              </h3>
+                {openArchiveStats.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {openArchiveStats.map((stat) => (
+                      <span
+                        key={stat.sourceId}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-2xs"
+                      >
+                        <span>{stat.sourceName}</span>
+                        <span className="font-mono font-bold text-[#172B4D]">
+                          {stat.totalFound.toLocaleString(numberLocale)}
+                          {stat.isEstimatePlus ? "+" : ""}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                {fullReport.leads.map((lead) => {
+                {allOpenLeads.map((lead, idx) => {
                   const meta = COUNTRY_META[lead.country];
+                  const isCollapsedLead = idx >= visibleLeadCap;
                   return (
                     <article
                       key={lead.id}
-                      className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+                      className={`${
+                        isCollapsedLead ? "hidden print:flex" : "flex"
+                      } flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-sm`}
                     >
                       <div>
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -939,36 +1212,160 @@ export function RootsResultsView({
                 })}
               </div>
 
-              {remainingHiddenLeads > 0 && (
-                <div className="flex flex-col items-center justify-between gap-2.5 rounded-xl border border-[#B8873B]/40 bg-[#FDF8EE] px-4 py-3 sm:flex-row print:hidden">
-                  <p className="text-xs font-medium text-[#5C4115]">
-                    {fv.moreLeadsNotice(remainingHiddenLeads)}
-                  </p>
+              {(canExpandFirstClick ||
+                hasMoreBeyondFreeLimit ||
+                (isPaidTier &&
+                  hasExpandedOnce &&
+                  allOpenLeads.length > INITIAL_VISIBLE_LEADS)) && (
+                <div className="flex justify-center pt-1 print:hidden">
                   <button
                     type="button"
-                    onClick={() => {
-                      trackEvent("more_leads_clicked", {
-                        locale,
-                        scanId,
-                        intent,
-                        remaining: remainingHiddenLeads,
-                      });
-                      if (onConfirmUnlock) {
-                        openInlineUpgrade({ hasDocs: false });
-                      } else {
-                        onOpenUnlock("deep_archive");
-                      }
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#172B4D] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#1E3A68]"
+                    disabled={isLoadingMoreLeads}
+                    onClick={handleOpenLeadsShowMore}
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-xs font-bold text-[#172B4D] shadow-xs transition hover:border-[#172B4D] hover:bg-[#F8F7F4] disabled:opacity-60 sm:w-auto sm:text-sm"
                   >
-                    <span>{fv.moreLeadsCta(remainingHiddenLeads)}</span>
+                    {isLoadingMoreLeads ? (
+                      <>
+                        <Loader2
+                          className="h-4 w-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                        <span>{fv.loadingMoreLeadsBtn}</span>
+                      </>
+                    ) : isPaidTier && hasExpandedOnce ? (
+                      <>
+                        <span>
+                          {locale === "ru"
+                            ? "Свернуть"
+                            : locale === "uk"
+                              ? "Згорнути"
+                              : "Show less"}
+                        </span>
+                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      </>
+                    ) : hasMoreBeyondFreeLimit ? (
+                      <>
+                        <span>
+                          {fv.showMoreRemainingBtn(formattedRemainingMatches)}
+                        </span>
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          {fv.showMoreLeadsBtn(firstClickPreviewAddCount)}
+                        </span>
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      </>
+                    )}
                   </button>
+                </div>
+              )}
+
+              {!isPaidTier &&
+                !canExpandFirstClick &&
+                !hasMoreBeyondFreeLimit && (
+                  <div className="flex justify-center pt-1 print:hidden">
+                    <button
+                      type="button"
+                      onClick={() => handleLockedPortalUpgrade("rare_surname_closed_link")}
+                      className="text-xs font-semibold text-[#8A6120] underline-offset-2 transition hover:text-[#172B4D] hover:underline"
+                    >
+                      {fv.rareLeadsClosedLink}
+                    </button>
+                  </div>
+                )}
+            </div>
+          )}
+
+          {allOpenLeads.length === 0 && !isPaidTier && (
+            <div className="space-y-3 rounded-2xl border border-[#B8873B]/40 bg-[#FDF8EE] p-5 print:hidden">
+              <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-[#172B4D]">
+                    {fv.noOpenLeadsPromptTitle}
+                  </p>
+                  <p className="text-xs leading-relaxed text-[#5C4115]">
+                    {fv.closedArchivesPromptSub}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleLockedPortalUpgrade("no_open_leads_5eur_cta")
+                  }
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#172B4D] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1E3A68]"
+                >
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{fv.closedArchivesPromptCta}</span>
+                </button>
+              </div>
+              {manualFallbackLinks.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#B8873B]/25 pt-3">
+                  <span className="text-[11px] font-medium text-[#6B4D1E]">
+                    {fv.limitDialogManualSub}
+                  </span>
+                  {manualFallbackLinks.map((link) => {
+                    const safeHref = sanitizeExternalUrl(link.url);
+                    if (!safeHref) return null;
+                    return (
+                      <a
+                        key={link.id}
+                        href={safeHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          trackEvent("deep_link_clicked", {
+                            locale,
+                            scanId,
+                            portal: link.portal,
+                            tier,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172B4D] transition hover:border-[#172B4D]"
+                      >
+                        <span>{link.portal}</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
 
-          {/* 7. DETAILED HISTORICAL BORDER MATCHES (for citizenship mode) */}
+          {/* 4. COMPACT PASSPORT COVERAGE HOOK (~10% open sources -> check gated archives) */}
+          {!isGenealogy && !isPaidTier && !isJobActive && (
+            <PassportCoverageHookCard
+              locale={locale}
+              matchedCountries={teaser.matchedCountries}
+              onCheckClosedArchives={(selectedCountry) => {
+                trackEvent("pathway_upgrade_clicked", {
+                  locale,
+                  scanId,
+                  intent,
+                  country: selectedCountry,
+                });
+                if (onConfirmUnlock) {
+                  openInlineUpgrade({ hasDocs: false });
+                } else {
+                  onOpenUnlock("full_dossier");
+                }
+              }}
+            />
+          )}
+
+          {/* 5. INTERACTIVE LIGHT MAP (Entered Ancestors + Geocoded Open-Archive Locations) */}
+          {fullReport.geocodedPlaces &&
+            fullReport.geocodedPlaces.length > 0 && (
+              <RootsMapSection
+                locale={locale}
+                places={fullReport.geocodedPlaces}
+                intent={intent}
+              />
+            )}
+
+          {/* 6. DETAILED HISTORICAL BORDER MATCHES (directly below the map) */}
           {!isGenealogy && fullReport.borderFindings.length > 0 && (
             <div className="space-y-3">
               <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D] sm:text-lg">
@@ -1006,6 +1403,23 @@ export function RootsResultsView({
               </div>
             </div>
           )}
+
+          {isGenealogy && (
+            <GenealogyTimelineSection
+              locale={locale}
+              townContexts={fullReport.townContexts ?? []}
+              leads={fullReport.leads}
+              borderFindings={fullReport.borderFindings}
+              matchedCountries={teaser.matchedCountries}
+            />
+          )}
+
+          {/* 7. SURNAME CODE: ONOMASTICS + ARCHIVAL SPELLING VARIANTS */}
+          <SurnameCodeSection
+            locale={locale}
+            surnameSignals={fullReport.surnameSignals}
+            surnameVariants={fullReport.surnameVariants ?? []}
+          />
 
           {/* 8. PAID ARCHIVE GUIDES (only shown when unlocked on paid tier) */}
           {fullReport.archiveGuides.length > 0 && (
@@ -1075,21 +1489,19 @@ export function RootsResultsView({
             </div>
           )}
 
-          {/* 9. FREE DIRECT PRE-FILLED ARCHIVE LINKS (2 free on basic, all 6 on paid) */}
-          {fullReport.deepLinks.length > 0 && (
-            <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          {/* 9. ALL UNLOCKED ARCHIVE PORTALS (shown in full on paid tiers; free tier uses unified Section 6 + Usage Limit dialog) */}
+          {isPaidTier && fullReport.deepLinks.length > 0 && (
+            <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
               <div>
                 <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D]">
                   <Compass
                     className="h-4 w-4 text-[#2A6F4E]"
                     aria-hidden="true"
                   />
-                  <span>
-                    {isPaidTier ? t.deepLinksSectionTitle : fv.freePortalsTitle}
-                  </span>
+                  <span>{t.deepLinksSectionTitle}</span>
                 </h3>
-                <p className="mt-1 text-xs text-slate-600">
-                  {isPaidTier ? t.deepLinksSectionSub : fv.freePortalsSub}
+                <p className="mt-1 text-xs text-slate-500">
+                  {t.deepLinksSectionSub}
                 </p>
               </div>
 
@@ -1134,94 +1546,10 @@ export function RootsResultsView({
                   );
                 })}
               </div>
-
-              {/* Show, Don't Just Tell: Locked Gated Archive Previews for Free Tier */}
-              {!isPaidTier && !isJobActive && (
-                <div className="border-t border-stone-200 pt-4 print:hidden">
-                  <p className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-[#8A6120]">
-                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{fv.lockedPortalsHeading}</span>
-                  </p>
-                  <div className="grid gap-2.5 sm:grid-cols-3">
-                    {LOCKED_PORTAL_PREVIEWS.map((item) => {
-                      const previewSurname =
-                        teaser.surnamesAnalyzed[0] ||
-                        (locale === "en" ? "Kowalska" : "Ковальская");
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            trackEvent("locked_portal_clicked", {
-                              locale,
-                              scanId,
-                              intent,
-                              portal: item.portal,
-                            });
-                            if (onConfirmUnlock) {
-                              openInlineUpgrade({
-                                hasDocs: false,
-                                preferred: "deep_archive",
-                              });
-                            } else {
-                              onOpenUnlock("deep_archive");
-                            }
-                          }}
-                          className="group flex flex-col justify-between rounded-xl border border-dashed border-[#B8873B]/45 bg-[#FDF8EE]/45 p-3.5 text-left transition hover:border-[#172B4D] hover:bg-white"
-                        >
-                          <div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-[#172B4D]">
-                                {item.portal}
-                              </span>
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#8A6120] border border-[#B8873B]/35">
-                                <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                                {fv.lockedPortalsUnlockBadge}
-                              </span>
-                            </div>
-                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
-                              {item.description[locale]}
-                            </p>
-                          </div>
-                          <div className="mt-2.5 flex items-center justify-between gap-2 rounded bg-white/90 px-2 py-1 font-mono text-[11px] text-slate-500">
-                            <span className="truncate">{previewSurname}</span>
-                            <ArrowRight
-                              className="h-3 w-3 shrink-0 text-[#8A6120] transition-transform group-hover:translate-x-0.5"
-                              aria-hidden="true"
-                            />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
-          {/* 10. QUICK-MODE PROMPT TO ADD MORE ANCESTORS (helps collect fuller trees!) */}
-          {isQuickMode && teaser.enteredPeopleCount <= 1 && !isPaidTier && (
-            <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#2A6F4E]/25 bg-[#EEF7F2]/60 p-5 sm:flex-row sm:items-center print:hidden">
-              <div className="space-y-1">
-                <h3 className="text-sm font-bold text-[#172B4D] sm:text-base">
-                  {fv.expandQuickTreeTitle}
-                </h3>
-                <p className="text-xs leading-relaxed text-slate-600">
-                  {fv.expandQuickTreeSub}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onEditTree}
-                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#172B4D] bg-white px-4 py-2.5 text-xs font-bold text-[#172B4D] transition hover:bg-[#172B4D] hover:text-white sm:w-auto"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{fv.expandQuickTreeBtn}</span>
-              </button>
-            </div>
-          )}
-
-          {/* 11. CONVERSATIONAL APP-STYLE DECISION CARD AT BOTTOM (ONLY ON FREE TIER) */}
+          {/* 10. CONVERSATIONAL APP-STYLE DECISION CARD (ONLY ON FREE TIER) */}
           {!isPaidTier && !isJobActive && (
             <div
               ref={bridgeRef}
@@ -1463,6 +1791,28 @@ export function RootsResultsView({
               )}
             </div>
           )}
+
+          {/* 11. QUICK-MODE ESCAPE HATCH: ADD MORE ANCESTORS FREE (placed after decision bridge) */}
+          {isQuickMode && teaser.enteredPeopleCount <= 1 && !isPaidTier && (
+            <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#2A6F4E]/25 bg-[#EEF7F2]/60 p-5 sm:flex-row sm:items-center print:hidden">
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-[#172B4D] sm:text-base">
+                  {fv.expandQuickTreeTitle}
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  {fv.expandQuickTreeSub}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onEditTree}
+                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#172B4D] bg-white px-4 py-2.5 text-xs font-bold text-[#172B4D] transition hover:bg-[#172B4D] hover:text-white sm:w-auto"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{fv.expandQuickTreeBtn}</span>
+              </button>
+            </div>
+          )}
         </>
       )}
 
@@ -1511,6 +1861,160 @@ export function RootsResultsView({
           <span>{t.newTreeBtn}</span>
         </button>
       </div>
+
+      {/* Native <dialog> Usage Limit Paywall (opened on 2nd "Show more" click on free tier) */}
+      <dialog
+        ref={limitDialogRef}
+        aria-labelledby={limitDialogTitleId}
+        {...({ closedby: "any" } as Record<string, string>)}
+        className="m-auto max-h-[90dvh] w-[min(94vw,38rem)] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white p-0 text-left shadow-2xl"
+      >
+        {/* Fixed header so close button always stays visible while scrolling */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-3.5 sm:px-6">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/40 bg-[#FDF8EE] px-3 py-1 text-[11px] font-bold text-[#8A6120]">
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            {fv.limitDialogBadge}
+          </span>
+          <form method="dialog">
+            <button
+              type="submit"
+              aria-label={fv.limitDialogCloseLabel}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-stone-200 bg-white text-slate-600 transition hover:border-stone-400 hover:bg-[#F8F7F4] hover:text-[#172B4D]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+        </div>
+
+        {/* Scrollable body */}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
+          <div className="space-y-2">
+            <h1
+              id={limitDialogTitleId}
+              className="text-lg font-extrabold leading-snug text-[#172B4D] sm:text-xl"
+            >
+              {fv.limitDialogTitle(shownOpenLeadsCount, formattedTotalMatches)}
+            </h1>
+            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {fv.limitDialogSub}
+            </p>
+          </div>
+
+          {/* Primary Path: €5 Deep Archive + Automatic Filtering + 7 Databases */}
+          <div className="space-y-3 rounded-xl border border-[#B8873B]/45 bg-[#FDF8EE]/75 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#8A6120]">
+              {fv.limitDialogDatabasesLabel}
+            </p>
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {lockedPortalItems.map((item) => {
+                const queryBadge =
+                  item.queryMode === "dm"
+                    ? lockedDmPreview
+                    : item.queryMode === "cyrillic"
+                      ? lockedCyrillicPreview
+                      : lockedLatinPreview;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#B8873B]/25 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    <span className="truncate font-semibold text-[#172B4D]">
+                      {item.portal}
+                    </span>
+                    <span className="shrink-0 rounded bg-[#F8F7F4] px-1.5 py-0.5 font-mono text-[10px] text-[#7A541C]">
+                      {queryBadge}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                limitDialogRef.current?.close();
+                trackEvent("archive_limit_dialog_cta_clicked", {
+                  locale,
+                  scanId,
+                  intent,
+                  totalMatches: totalOpenMatches,
+                });
+                if (onConfirmUnlock) {
+                  openInlineUpgrade({
+                    hasDocs: false,
+                    preferred: "deep_archive",
+                  });
+                } else {
+                  onOpenUnlock("deep_archive");
+                }
+              }}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68]"
+            >
+              <span>{fv.limitDialogCta}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <p className="text-center text-[11px] font-medium text-[#6B4D1E]">
+              {fv.limitDialogCtaHint}
+            </p>
+          </div>
+
+          {/* Honest Escape Hatch: Continue Manually on Open Archive Websites */}
+          {manualFallbackLinks.length > 0 && (
+            <div className="space-y-2 border-t border-stone-200 pt-3.5">
+              <div>
+                <p className="text-xs font-bold text-[#172B4D]">
+                  {fv.limitDialogManualTitle}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {fv.limitDialogManualSub}
+                </p>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {manualFallbackLinks.map((link) => {
+                  const safeHref = sanitizeExternalUrl(link.url);
+                  if (!safeHref) return null;
+                  return (
+                    <a
+                      key={link.id}
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() =>
+                        trackEvent("archive_limit_manual_clicked", {
+                          locale,
+                          scanId,
+                          intent,
+                          portal: link.portal,
+                        })
+                      }
+                      className="group flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-[#F8F7F4] px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#172B4D] hover:bg-white hover:text-[#172B4D]"
+                    >
+                      <span className="truncate">{link.portal}</span>
+                      <ExternalLink
+                        className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-[#172B4D]"
+                        aria-hidden="true"
+                      />
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Bottom close button so user can easily dismiss after scrolling */}
+          <form method="dialog" className="pt-1">
+            <button
+              type="submit"
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-[#172B4D] hover:bg-[#F8F7F4] hover:text-[#172B4D] sm:text-sm"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>{fv.limitDialogBackBtn}</span>
+            </button>
+          </form>
+        </div>
+      </dialog>
     </section>
   );
 }

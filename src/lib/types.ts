@@ -128,6 +128,7 @@ export interface OpenListRecord {
 
 export interface OpenListSummary {
   totalFound: number;
+  isEstimatePlus?: boolean;
   ethnicityMentions: number;
   detectedCountries: CountryCode[];
   records: OpenListRecord[];

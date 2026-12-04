@@ -1,6 +1,7 @@
 import { matchHistoricalBorders } from "@/lib/borders/historicalBorders";
 import { reportApiFailure } from "@/lib/monitoring/errorTracker";
 import { analyzeSurnames } from "@/lib/onomastics/surnameSignals";
+import { searchCompGen, type CompGenRecord } from "@/lib/osint/compgen";
 import { buildDeepHuntLinks } from "@/lib/osint/deepLinks";
 import { geocodeBirthplace } from "@/lib/osint/geocode";
 import { searchGwarWwi, type GwarRecord } from "@/lib/osint/gwar";
@@ -9,7 +10,7 @@ import {
   runSerperOsintSearch,
   type SerperEvidenceItem,
 } from "@/lib/osint/serper";
-import { searchWikiTree } from "@/lib/osint/wikitree";
+import { searchWikiTreeWithStats } from "@/lib/osint/wikitree";
 import { evaluateEligibility } from "@/lib/rules/eligibilityEngine";
 import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
 import { generateSurnameVariants } from "@/lib/translit/variants";
@@ -22,6 +23,7 @@ import {
   type GeocodedMapPlace,
   type LeadMatchStrength,
   type OnboardingEntryMode,
+  type OpenArchiveSourceStat,
   type RealArchiveGuide,
   type RealBorderFinding,
   type RealTreeLead,
@@ -264,7 +266,7 @@ function parseBirthYear(raw?: string): number | undefined {
 
 interface UnifiedEvidence {
   evidenceId: string;
-  sourceType: "OpenList" | "WikiTree" | "GWAR" | "WebArchive";
+  sourceType: "OpenList" | "WikiTree" | "GWAR" | "CompGen" | "WebArchive";
   sourceClass: SourceTrustClass;
   sourceName: string;
   title: string;
@@ -283,7 +285,7 @@ export function classifySourceTrustClass(
   url: string
 ): SourceTrustClass {
   if (sourceType === "GWAR") return "A";
-  if (sourceType === "OpenList") return "B";
+  if (sourceType === "OpenList" || sourceType === "CompGen") return "B";
   if (sourceType === "WikiTree") return "C";
   const lower = url.toLowerCase();
   if (
@@ -474,6 +476,7 @@ function buildUnifiedEvidence(params: {
   openListRecords: OpenListRecord[];
   wikiTreeRecords: WikiTreeRecord[];
   gwarRecords: GwarRecord[];
+  compGenRecords: CompGenRecord[];
   serperEvidence: SerperEvidenceItem[];
   defaultAncestorLabel: string;
 }): UnifiedEvidence[] {
@@ -540,6 +543,27 @@ function buildUnifiedEvidence(params: {
         details ||
         `Soviet political repression / ethnic deportation index entry: ${rec.title}`,
       detectedCountries: rec.detectedCountries,
+      linkedAncestorName: params.defaultAncestorLabel,
+    });
+  }
+
+  for (const cg of params.compGenRecords.slice(0, 6)) {
+    const safeUrl = sanitizeExternalUrl(cg.url);
+    if (!safeUrl || seenUrls.has(safeUrl)) continue;
+    seenUrls.add(safeUrl);
+    items.push({
+      evidenceId: `E${counter++}`,
+      sourceType: "CompGen",
+      sourceClass: "B",
+      sourceName: `CompGen (${cg.databaseName})`,
+      title: cg.fullName,
+      url: safeUrl,
+      era: cg.birthYear || "1850–1945",
+      location: cg.location,
+      snippet:
+        cg.details ||
+        `CompGen German archival/genealogy index entry (${cg.databaseName}): ${cg.fullName}`,
+      detectedCountries: cg.detectedCountries,
       linkedAncestorName: params.defaultAncestorLabel,
     });
   }
@@ -731,6 +755,7 @@ export async function runDiyMiniResearch(
     cyrillic: vg.cyrillic,
     latinPrimary: vg.latinPrimary,
     variants: vg.variants.slice(0, 5),
+    dmSoundex: vg.dmSoundex,
   }));
   const surnameSignals = analyzeSurnames(uniqueSurnames);
 
@@ -827,20 +852,68 @@ export async function runDiyMiniResearch(
     for (const c of s.countries) initialCountrySet.add(c);
   }
 
-  // 2. Run LIVE OpenList + WikiTree + GWAR (WWI 1914–1918) + Serper OSINT queries in parallel
-  const [openListSummary, wikiTreeRecords, gwarSummary, serperResult] =
-    await Promise.all([
-      searchOpenList(variantGroups, 3),
-      searchWikiTree(variantGroups),
-      searchGwarWwi(variantGroups, 2),
-      runSerperOsintSearch({
-        people: filledPeople,
-        surnameSignals,
-        matchedCountries: Array.from(initialCountrySet),
-        intent,
-        genealogyFocus,
-      }),
-    ]);
+  // 2. Run LIVE OpenList + WikiTree + GWAR (WWI 1914–1918) + CompGen (DE) + Serper OSINT queries in parallel
+  const [
+    openListSummary,
+    wikiTreeSummary,
+    gwarSummary,
+    compGenSummary,
+    serperResult,
+  ] = await Promise.all([
+    searchOpenList(variantGroups, 3),
+    searchWikiTreeWithStats(variantGroups, 0, 6),
+    searchGwarWwi(variantGroups, 2),
+    searchCompGen(variantGroups, 2),
+    runSerperOsintSearch({
+      people: filledPeople,
+      surnameSignals,
+      matchedCountries: Array.from(initialCountrySet),
+      intent,
+      genealogyFocus,
+    }),
+  ]);
+
+  const wikiTreeRecords = wikiTreeSummary.records;
+
+  const openArchiveStats: OpenArchiveSourceStat[] = [];
+  if (gwarSummary.totalFound > 0) {
+    openArchiveStats.push({
+      sourceId: "gwar",
+      sourceName: "GWAR 1914–1918",
+      totalFound: gwarSummary.totalFound,
+    });
+  }
+  if (openListSummary.totalFound > 0) {
+    openArchiveStats.push({
+      sourceId: "openlist",
+      sourceName: "OpenList",
+      totalFound: openListSummary.totalFound,
+      isEstimatePlus: openListSummary.isEstimatePlus,
+    });
+  }
+  if (wikiTreeSummary.totalFound > 0) {
+    openArchiveStats.push({
+      sourceId: "wikitree",
+      sourceName: "WikiTree",
+      totalFound: wikiTreeSummary.totalFound,
+    });
+  }
+  if (compGenSummary.totalFound > 0) {
+    openArchiveStats.push({
+      sourceId: "compgen",
+      sourceName: "CompGen (DE)",
+      totalFound: compGenSummary.totalFound,
+      isEstimatePlus: compGenSummary.isEstimatePlus,
+    });
+  }
+
+  const totalOpenArchiveMatches = openArchiveStats.reduce(
+    (sum, s) => sum + s.totalFound,
+    0
+  );
+  const totalOpenArchiveMatchesPlus = openArchiveStats.some(
+    (s) => s.isEstimatePlus
+  );
 
   const primaryAncestor =
     filledPeople.find((p) => p.generation >= 1) ?? filledPeople[0];
@@ -852,6 +925,7 @@ export async function runDiyMiniResearch(
     openListRecords: openListSummary.records,
     wikiTreeRecords,
     gwarRecords: gwarSummary.records,
+    compGenRecords: compGenSummary.records,
     serperEvidence: serperResult.evidence,
     defaultAncestorLabel,
   });
@@ -1414,6 +1488,11 @@ ${JSON.stringify(
     recommendedDeepActions,
     matchedCountries,
     leads,
+    openArchiveStats:
+      openArchiveStats.length > 0 ? openArchiveStats : undefined,
+    totalOpenArchiveMatches:
+      totalOpenArchiveMatches > 0 ? totalOpenArchiveMatches : undefined,
+    totalOpenArchiveMatchesPlus: totalOpenArchiveMatchesPlus || undefined,
     borderFindings,
     archiveGuides,
     deepLinks,

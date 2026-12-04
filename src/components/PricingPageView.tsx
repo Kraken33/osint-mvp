@@ -58,7 +58,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         description:
           "Run a live archival & pre-1945 border scan for 1 ancestor or up to 4 generations.",
         features: [
-          "Top 2 verified live leads with clickable archive URLs",
+          "All found open-archive leads with clickable archive URLs",
           "Pre-1945 historical border matching (PL, DE, RO, LV, LT, IL)",
           "Gap analysis & next-step preview",
           "Shareable permanent report link (/report/[id])",
@@ -72,9 +72,8 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         price: "€5",
         billingNote: "One-time payment • Incl. taxes where applicable",
         description:
-          "Unlock every archival lead, exact fond/metric-book pointers, and ready-to-send archive letters.",
+          "Search 6 gated archives, pinpoint surviving metric-book fonds, and get ready-to-send archive letters.",
         features: [
-          "All remaining verified leads & clickable source links",
           "6 pre-filled deep-links for gated archives (Yad Vashem, Arolsen, JewishGen, CompGen, Pamyat Naroda)",
           "Deep town & metric-book archival investigation",
           "Personalized archive inquiry letters (DE / PL / RO / RU)",
@@ -124,7 +123,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         description:
           "Живой поиск по открытым архивам и границам до 1945 года по 1 предку или дереву до 4 поколений.",
         features: [
-          "Топ-2 проверенные находки с кликабельными ссылками на источники",
+          "Все найденные записи из открытых архивов с кликабельными ссылками",
           "Сверка с историческими границами до 1945 г. (PL, DE, RO, LV, LT, IL)",
           "Разбор пробелов в родословной",
           "Постоянная ссылка на отчёт (/report/[id])",
@@ -138,9 +137,8 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         price: "€5",
         billingNote: "Разовая оплата • Без автопродления",
         description:
-          "Полный список находок, точные ориентиры фондов и метрических книг + готовые письма в архивы.",
+          "Поиск по 6 закрытым архивам, точные ориентиры фондов и метрических книг + готовые письма в архивы.",
         features: [
-          "Все оставшиеся проверенные находки и ссылки на источники",
           "6 предзаполненных ссылок в закрытые архивы (Yad Vashem, Arolsen, JewishGen, CompGen, Память Народа)",
           "Глубокий поиск по населённому пункту и метрическим книгам",
           "Персональные шаблоны писем в архивы (DE / PL / RO / RU)",
@@ -190,7 +188,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         description:
           "Живий пошук за відкритими архівами та кордонами до 1945 року для 1 предка або дерева до 4 поколінь.",
         features: [
-          "Топ-2 перевірені знахідки з активними посиланнями",
+          "Усі знайдені записи з відкритих архівів з активними посиланнями",
           "Звірка з історичними кордонами до 1945 р. (PL, DE, RO, LV, LT, IL)",
           "Аналіз прогалин у родоводі",
           "Постійне посилання на звіт (/report/[id])",
@@ -204,9 +202,8 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         price: "€5",
         billingNote: "Разова оплата • Без автоподовження",
         description:
-          "Усі знахідки, орієнтири фондів та метричних книг + готові листи до архівів.",
+          "Пошук у 6 закритих архівах, орієнтири фондів та метричних книг + готові листи до архівів.",
         features: [
-          "Усі перевірені знахідки та джерела",
           "6 підготовлених посилань у закриті архіви (Yad Vashem, Arolsen, JewishGen, CompGen тощо)",
           "Глибокий пошук за населеним пунктом і метричними книгами",
           "Шаблони запитів до архівів (DE / PL / RO / RU)",

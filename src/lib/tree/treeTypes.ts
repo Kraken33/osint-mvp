@@ -47,6 +47,7 @@ export interface SurnameVariantPreview {
   cyrillic: string;
   latinPrimary: string;
   variants: string[];
+  dmSoundex?: string;
 }
 
 export interface TownHistoricalContext {
@@ -161,6 +162,13 @@ export interface TreeScanTeaser {
   }>;
 }
 
+export interface OpenArchiveSourceStat {
+  sourceId: "gwar" | "openlist" | "wikitree" | "compgen";
+  sourceName: string;
+  totalFound: number;
+  isEstimatePlus?: boolean;
+}
+
 export interface TreeScanFullReport {
   intent?: UserIntent;
   entryMode?: OnboardingEntryMode;
@@ -170,6 +178,9 @@ export interface TreeScanFullReport {
   recommendedDeepActions?: string[];
   matchedCountries: CountryCode[];
   leads: RealTreeLead[];
+  openArchiveStats?: OpenArchiveSourceStat[];
+  totalOpenArchiveMatches?: number;
+  totalOpenArchiveMatchesPlus?: boolean;
   borderFindings: RealBorderFinding[];
   archiveGuides: RealArchiveGuide[];
   deepLinks: DeepHuntLink[];

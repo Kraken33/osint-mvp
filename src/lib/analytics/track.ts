@@ -37,7 +37,11 @@ export type FunnelEventName =
   | "locked_portal_clicked"
   | "more_leads_clicked"
   | "pathway_upgrade_clicked"
-  | "free_report_emailed";
+  | "free_report_emailed"
+  | "open_leads_load_more"
+  | "archive_limit_dialog_opened"
+  | "archive_limit_dialog_cta_clicked"
+  | "archive_limit_manual_clicked";
 
 export type AnalyticsProps = Record<
   string,
