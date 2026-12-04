@@ -332,10 +332,10 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Выберите цель — приложение подстроит вопросы, поиск по архивам и формат отчёта именно под вашу задачу.",
       questionLabel: "С какой целью вы пришли?",
       citizenshipCard: {
-        badge: "Паспорт ЕС / ВНЖ / Репатриация",
-        title: "Гражданство и ВНЖ по корням",
+        badge: "Паспорт ЕС / ВНЖ / Репатриация • Бесплатный старт",
+        title: "Узнайте за 60 секунд, дают ли корни предков право на паспорт ЕС или ВНЖ",
         description:
-          "Проверим, дают ли ваши предки право на гражданство Польши, Германии, Румынии, Латвии, Литвы или Израиля.",
+          "Введите фамилию или город предка до 1945 г. — проверим исторические границы, открытые архивы и программы Польши, Германии, Румынии, Латвии, Литвы и Израиля.",
         bullets: [
           "Быстрая проверка по 1 предку или пошаговый мастер",
           "Карта исторических границ 1918–1945 гг. и программ ВНЖ",
@@ -445,15 +445,15 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         { id: "mother", label: "Мама" },
         { id: "father", label: "Папа" },
       ],
-      step1Title: "Введите фамилию и имя предка",
+      step1Title: "Укажите известные данные о предке",
       step1Sub:
-        "Если проверяете бабушку или прабабушку — лучше указать её девичью фамилию.",
+        "Все поля необязательны — заполните только то, что помните (достаточно фамилии, имени или города). Для бабушек и прабабушек лучше указать девичью фамилию.",
       lastNameLabel: "Фамилия (или девичья фамилия)",
       lastNamePlaceholder: "напр. Ковальская, Шнайдер, Мельник",
       lastNameHint: "Кириллицей или латиницей — мы сами подберём архивные варианты",
       firstNameLabel: "Имя (необязательно)",
       firstNamePlaceholder: "напр. Мария, Иван",
-      step1Error: "Введите хотя бы фамилию или имя предка, чтобы продолжить.",
+      step1Error: "Введите хотя бы фамилию, имя или город рождения предка, чтобы запустить поиск.",
       step2Title: "Знаете ли вы отчество этого предка?",
       step2Sub:
         "Отчество помогает отличить вашего предка от однофамильцев и найти имя его отца (прадеда) в архивах OpenList.",
@@ -594,7 +594,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       noOpenLeadsPromptTitle:
         "В открытых базах по этой фамилии пока нет прямых записей",
       closedArchivesPromptSub:
-        "В открытом интернете оцифровано меньше 10% архивов XX века. Если вашей семьи здесь нет — проверьте 6 закрытых архивных баз и точные областные фонды метрических книг.",
+        "В открытом интернете оцифровано меньше 10% архивов XX века. Если вашей семьи здесь нет — проверьте 7 закрытых и профильных баз и точные областные фонды метрических книг.",
       closedArchivesPromptCta: "Поискать в закрытых архивах →",
       pathwayUpgradeCta:
         "Получить список нужных справок и готовые письма в архивы по этим странам →",
@@ -610,8 +610,8 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       lockedPortalsUnlockBadge: "Пакет €5",
       lockedPortalsCta: "Найти нужные архивы и открыть 7 баз — €5",
       lockedPortalsCtaHint: "Разовая оплата • Без подписок • Готово за 30–60 секунд",
-      openMatchesHeading: (count) =>
-        `В открытых архивах найдено ${count} записей по вашей фамилии`,
+      openMatchesHeading: (countWithUnit) =>
+        `Открытые архивы: ${countWithUnit} по вашей фамилии`,
       showMoreLeadsBtn: (count) => `Показать ещё (${count})`,
       showMoreRemainingBtn: (remaining) =>
         `Показать ещё (осталось ${remaining})`,
@@ -707,7 +707,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       archivesSpotlightBullets: [
         "Точные областные и зарубежные архивы, куда перевезли книги после войны",
         "Готовые персональные письма-запросы на польском / немецком / румынском / русском — просто скопировать и отправить",
-        "6 закрытых архивных баз с готовыми запросами (Yad Vashem, Arolsen, JewishGen, CompGen, Память Народа)",
+        "7 закрытых и профильных баз с готовыми запросами (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архив, Память Народа, Familio)",
       ],
       passportsSpotlightBadge: (targetCountry) =>
         targetCountry
@@ -770,7 +770,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           dossier: true,
         },
         {
-          label: "6 закрытых архивных баз с предзаполненными запросами",
+          label: "7 закрытых и профильных баз с предзаполненными запросами",
           free: false,
           deep: true,
           dossier: true,
@@ -809,11 +809,11 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       recommendedForCitizenshipBadge: "ЛУЧШИЙ ВЫБОР ДЛЯ ГРАЖДАНСТВА",
       choosePlanTitle: "1. Выберите глубину исследования",
       docsOptionalHint:
-        "Необязательно прямо сейчас — можно прикрепить фото справок здесь или добавить позже",
+        "Необязательно — можно прикрепить фото справок сейчас для AI-расшифровки (OCR) или запустить поиск без файлов",
       checkoutBoxTitle: "2. Данные для запуска и получения отчёта",
-      guaranteeTitle: "Честная 7-дневная гарантия качества",
+      guaranteeTitle: "Честная 14-дневная гарантия качества",
       guaranteeBody:
-        "Если в отчёте не окажется конкретных архивных фондов и персональных писем именно по вашим данным — напишите на support@rootsradar.cc в течение 7 дней, и мы вернём 100% оплаты.",
+        "Если в отчёте не окажется конкретных архивных фондов и персональных писем именно по вашим данным или возникнет технический сбой — напишите на support@rootsradar.cc в течение 14 дней, и мы вернём 100% оплаты.",
       currencyRateHint: (currency) =>
         currency === "RUB"
           ? "оплата в ₽ по курсу Lava.top"
@@ -842,7 +842,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Узнаете, в каком именно архиве сегодня хранятся метрические книги по городам предков",
             "Получите готовые письма-запросы на языке архива (PL / DE / RO / RU) — без ошибок и переводов",
-            "Откроете 6 закрытых архивных баз с готовыми запросами и разбор до 2 старых справок",
+            "Откроете 7 закрытых и профильных баз с готовыми запросами и разбор до 2 старых справок",
           ],
           full_dossier: [
             "Всё из пакета «Архивный поиск + Письма» плюс многоступенчатый поиск с перекрёстной сверкой — минимум пробелов и ложных версий",
@@ -856,7 +856,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Узнаете точные областные и зарубежные архивы, куда перевезли метрики по городам семьи",
             "Получите готовые письма в ЗАГС и архивы на нужном языке — просто подставить контакты и отправить",
-            "Откроете 6 закрытых профильных баз и разбор до 2 семейных документов",
+            "Откроете 7 закрытых и профильных баз и разбор до 2 семейных документов",
           ],
           full_dossier: [
             "Всё из пакета «Архивный поиск + Письма» плюс углублённый многоступенчатый поиск и перекрёстная сверка веток",
@@ -879,10 +879,10 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Оберіть мету — застосунок підлаштує запитання, пошук в архівах та формат звіту саме під вашу задачу.",
       questionLabel: "З якою метою ви прийшли?",
       citizenshipCard: {
-        badge: "Паспорт ЄС / ПМП / Репатріація",
-        title: "Громадянство та ВНЖ за корінням",
+        badge: "Паспорт ЄС / ПМП / Репатріація • Безкоштовний старт",
+        title: "Дізнайтесь за 60 секунд, чи дає коріння предків право на паспорт ЄС або ПМП",
         description:
-          "Перевіримо, чи дають ваші предки право на громадянство Польщі, Німеччини, Румунії, Латвії, Литви чи Ізраїлю.",
+          "Введіть прізвище чи місто предка до 1945 р. — перевіримо історичні кордони, відкриті архіви й програми Польщі, Німеччини, Румунії, Латвії, Литви та Ізраїлю.",
         bullets: [
           "Швидка перевірка по 1 предку або покроковий майстер",
           "Мапа історичних кордонів 1918–1945 рр. і програм ВНЖ",
@@ -992,15 +992,15 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         { id: "mother", label: "Мама" },
         { id: "father", label: "Тато" },
       ],
-      step1Title: "Введіть прізвище та ім'я предка",
+      step1Title: "Вкажіть відомі дані про предка",
       step1Sub:
-        "Якщо перевіряєте бабусю або прабабусю — краще вказати її дівоче прізвище.",
+        "Усі поля необов'язкові — заповніть лише те, що пам'ятаєте (достатньо прізвища, імені або міста). Для бабусь і прабабусь краще вказати дівоче прізвище.",
       lastNameLabel: "Прізвище (або дівоче прізвище)",
       lastNamePlaceholder: "напр. Ковальська, Шнайдер, Мельник",
       lastNameHint: "Кирилицею або латиницею — ми самі підберемо архівні варіанти",
       firstNameLabel: "Ім'я (необов'язково)",
       firstNamePlaceholder: "напр. Марія, Іван",
-      step1Error: "Введіть хоча б прізвище або ім'я предка, щоб продовжити.",
+      step1Error: "Введіть хоча б прізвище, ім'я або місто народження предка, щоб запустити пошук.",
       step2Title: "Чи знаєте ви по батькові цього предка?",
       step2Sub:
         "По батькові допомагає відрізнити вашого предка від однофамільців і знайти ім'я його батька в архівах.",
@@ -1139,7 +1139,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       noOpenLeadsPromptTitle:
         "У відкритих базах за цим прізвищем поки немає прямих записів",
       closedArchivesPromptSub:
-        "У відкритому інтернеті оцифровано менше 10% архівів XX століття. Якщо вашої родини тут немає — перевірте 6 закритих архівних баз і точні обласні фонди метричних книг.",
+        "У відкритому інтернеті оцифровано менше 10% архівів XX століття. Якщо вашої родини тут немає — перевірте 7 закритих і профільних баз і точні обласні фонди метричних книг.",
       closedArchivesPromptCta: "Пошукати в закритих архівах →",
       pathwayUpgradeCta:
         "Отримати перелік потрібних довідок і готові листи до архівів по цих країнах →",
@@ -1155,8 +1155,8 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       lockedPortalsUnlockBadge: "Пакет €5",
       lockedPortalsCta: "Знайти потрібні архіви й відкрити 7 баз — €5",
       lockedPortalsCtaHint: "Разова оплата • Без підписок • Готово за 30–60 секунд",
-      openMatchesHeading: (count) =>
-        `У відкритих архівах знайдено ${count} записів за вашим прізвищем`,
+      openMatchesHeading: (countWithUnit) =>
+        `Відкриті архіви: ${countWithUnit} за вашим прізвищем`,
       showMoreLeadsBtn: (count) => `Показати ще (${count})`,
       showMoreRemainingBtn: (remaining) =>
         `Показати ще (залишилось ${remaining})`,
@@ -1252,7 +1252,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       archivesSpotlightBullets: [
         "Точні обласні та закордонні архіви, куди перевезли книги після війни",
         "Готові персональні листи-запити польською / німецькою / румунською / українською — просто скопіювати й надіслати",
-        "6 закритих архівних баз із готовими запитами (Yad Vashem, Arolsen, JewishGen, CompGen тощо)",
+        "7 закритих і профільних баз із готовими запитами (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архів, Пам'ять Народу, Familio)",
       ],
       passportsSpotlightBadge: (targetCountry) =>
         targetCountry
@@ -1315,7 +1315,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           dossier: true,
         },
         {
-          label: "6 закритих архівних баз із підготовленими запитами",
+          label: "7 закритих і профільних баз із підготовленими запитами",
           free: false,
           deep: true,
           dossier: true,
@@ -1354,11 +1354,11 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       recommendedForCitizenshipBadge: "НАЙКРАЩИЙ ВИБІР ДЛЯ ГРОМАДЯНСТВА",
       choosePlanTitle: "1. Оберіть глибину дослідження",
       docsOptionalHint:
-        "Необов'язково просто зараз — можна прикріпити фото довідок тут або додати пізніше",
+        "Необов'язково — можна прикріпити фото довідок зараз для AI-розшифровки (OCR) або запустити пошук без файлів",
       checkoutBoxTitle: "2. Дані для запуску та отримання звіту",
-      guaranteeTitle: "Чесна 7-денна гарантія якості",
+      guaranteeTitle: "Чесна 14-денна гарантія якості",
       guaranteeBody:
-        "Якщо у звіті не виявиться конкретних архівних фондів і персональних листів саме за вашими даними — напишіть на support@rootsradar.cc протягом 7 днів, і ми повернемо 100% оплати.",
+        "Якщо у звіті не виявиться конкретних архівних фондів і персональних листів саме за вашими даними або станеться технічний збій — напишіть на support@rootsradar.cc протягом 14 днів, і ми повернемо 100% оплати.",
       currencyRateHint: (currency) =>
         currency === "RUB"
           ? "оплата в ₽ за курсом Lava.top"
@@ -1387,7 +1387,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Дізнаєтесь, у якому саме архіві сьогодні зберігаються метричні книги по містах предків",
             "Отримаєте готові листи-запити мовою архіву (PL / DE / RO / RU) — без помилок і перекладів",
-            "Відкриєте 6 закритих архівних баз із готовими запитами та розбір до 2 старих довідок",
+            "Відкриєте 7 закритих і профільних баз із готовими запитами та розбір до 2 старих довідок",
           ],
           full_dossier: [
             "Усе з пакета «Архівний пошук + Листи» плюс багатоступеневий пошук із перехресною звіркою — мінімум прогалин і хибних версій",
@@ -1401,7 +1401,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Дізнаєтесь точні обласні й закордонні архіви, де зберігаються метрики по містах родини",
             "Отримаєте готові листи до РАЦС та архівів потрібною мовою — просто додати контакти й надіслати",
-            "Відкриєте 6 закритих профільних баз і розбір до 2 сімейних довідок",
+            "Відкриєте 7 закритих і профільних баз і розбір до 2 сімейних довідок",
           ],
           full_dossier: [
             "Усе з пакета «Архівний пошук + Листи» плюс поглиблений багатоступеневий пошук і перехресна звірка гілок",
@@ -1424,10 +1424,10 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Choose your goal — the app adapts its questions, live archive search, and report layout specifically to what you need.",
       questionLabel: "What brings you here today?",
       citizenshipCard: {
-        badge: "EU Passport / Residency / Repatriation",
-        title: "Citizenship & Residency by Roots",
+        badge: "EU Passport / Residency / Repatriation • Free Start",
+        title: "Check in 60 seconds if your ancestors' roots qualify you for an EU passport or residency",
         description:
-          "Check if your ancestors qualify you for Poland, Germany, Romania, Latvia, Lithuania, or Israel citizenship or residency.",
+          "Enter a pre-1945 ancestor's surname or town — we check historical borders, live public archives, and programs in Poland, Germany, Romania, Latvia, Lithuania, and Israel.",
         bullets: [
           "Quick 1-ancestor check or step-by-step family wizard",
           "Interactive 1918–1945 border map & eligible programs",
@@ -1537,15 +1537,15 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         { id: "mother", label: "Mother" },
         { id: "father", label: "Father" },
       ],
-      step1Title: "Enter your ancestor's surname & first name",
+      step1Title: "Enter what you know about your ancestor",
       step1Sub:
-        "For grandmothers or great-grandmothers, maiden surnames produce the strongest archival matches.",
+        "Every field is optional — fill in only what you remember (a surname, first name, or birthplace is enough). For grandmothers, maiden surnames produce the strongest matches.",
       lastNameLabel: "Last name (or maiden name)",
       lastNamePlaceholder: "e.g. Kowalska, Schneider, Melnik",
       lastNameHint: "Latin or Cyrillic — we automatically generate archive spelling variants",
       firstNameLabel: "First name (optional)",
       firstNamePlaceholder: "e.g. Maria, Ivan",
-      step1Error: "Please enter at least a surname or first name to continue.",
+      step1Error: "Please enter at least a surname, first name, or birthplace to start the search.",
       step2Title: "Do you know their patronymic / middle name?",
       step2Sub:
         "A patronymic helps separate your ancestor from people with the same surname and reveals their father's name in Eastern European archives.",
@@ -1684,7 +1684,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       noOpenLeadsPromptTitle:
         "No direct matches found in public open archives yet",
       closedArchivesPromptSub:
-        "Less than 10% of 20th-century archives are indexed publicly online. If your family isn’t listed here, check 6 gated archive databases and regional metric-book fonds.",
+        "Less than 10% of 20th-century archives are indexed publicly online. If your family isn’t listed here, check 7 gated archive databases and regional metric-book fonds.",
       closedArchivesPromptCta: "Search gated archives →",
       pathwayUpgradeCta:
         "Get required document list & ready-to-send archive letters for these countries →",
@@ -1700,8 +1700,8 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       lockedPortalsUnlockBadge: "€5 Pack",
       lockedPortalsCta: "Find exact archives & unlock 7 databases — €5",
       lockedPortalsCtaHint: "One-time payment • No subscription • Ready in 30–60 seconds",
-      openMatchesHeading: (count) =>
-        `${count} open-archive records found for your surname`,
+      openMatchesHeading: (countWithUnit) =>
+        `Public archives: ${countWithUnit} for your surname`,
       showMoreLeadsBtn: (count) => `Show more (${count})`,
       showMoreRemainingBtn: (remaining) =>
         `Show more (${remaining} remaining)`,
@@ -1797,7 +1797,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       archivesSpotlightBullets: [
         "Exact regional & foreign archives holding post-WWII vital and parish books",
         "Personalized ready-to-send inquiry letters in Polish / German / Romanian / Russian",
-        "6 pre-filled gated archive portals (Yad Vashem, Arolsen, JewishGen, CompGen, Pamyat Naroda)",
+        "7 pre-filled gated archive portals (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Yandex Archive, Pamyat Naroda, Familio)",
       ],
       passportsSpotlightBadge: (targetCountry) =>
         targetCountry
@@ -1860,7 +1860,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           dossier: true,
         },
         {
-          label: "All 6 gated & specialized archive portals with pre-filled queries",
+          label: "All 7 gated & specialized archive portals with pre-filled queries",
           free: false,
           deep: true,
           dossier: true,
@@ -1899,11 +1899,11 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
       recommendedForCitizenshipBadge: "BEST FOR CITIZENSHIP",
       choosePlanTitle: "1. Choose your research depth",
       docsOptionalHint:
-        "Optional right now — attach certificate photos here or upload later",
+        "Optional — attach certificate photos now for AI OCR analysis, or run Deep Research from your tree alone",
       checkoutBoxTitle: "2. Delivery & payment details",
-      guaranteeTitle: "Honest 7-day quality guarantee",
+      guaranteeTitle: "Honest 14-day quality guarantee",
       guaranteeBody:
-        "If your deep report does not include concrete regional archive fonds and personalized archive letters for your data, email support@rootsradar.cc within 7 days for a full 100% refund.",
+        "If your deep report does not include concrete regional archive fonds and personalized archive letters for your data, or fails technically, email support@rootsradar.cc within 14 days for a full 100% refund.",
       currencyRateHint: (currency) =>
         currency === "RUB"
           ? "charged in ₽ at Lava.top rate"
@@ -1932,7 +1932,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Pinpoint the exact archive holding surviving metric books for your ancestors' towns today",
             "Send ready-to-copy inquiry letters in the archive's official language (PL / DE / RO / RU)",
-            "Unlock 6 gated archive portals with pre-filled queries & review of up to 2 old certificates",
+            "Unlock 7 gated & specialized archive portals with pre-filled queries & review of up to 2 old certificates",
           ],
           full_dossier: [
             "Everything in Deep Archive + expanded multi-stage cross-checked search — fewer blind spots and dead ends",
@@ -1946,7 +1946,7 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
           deep_archive: [
             "Locate the exact regional & foreign archives holding your family's metric and vital books",
             "Send ready-to-copy inquiries in the archive's language without translation guesswork",
-            "Unlock 6 specialized gated portals & review for up to 2 old documents",
+            "Unlock 7 specialized gated portals & review for up to 2 old documents",
           ],
           full_dossier: [
             "Everything in Deep Archive + deeper multi-stage search and cross-verification across branches",

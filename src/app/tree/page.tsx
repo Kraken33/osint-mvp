@@ -13,6 +13,7 @@ import { SimulatedSearchView } from "@/components/SimulatedSearchView";
 import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
 import { trackEvent } from "@/lib/analytics/track";
+import { createDemoReportBundle } from "@/lib/demo/createDemoReport";
 import { ONBOARDING_TRANSLATIONS } from "@/lib/i18n/onboardingTranslations";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type {
@@ -161,10 +162,20 @@ export default function TreeToolPage() {
     useState<PaidReportTier>("deep_archive");
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [demoViewTier, setDemoViewTier] = useState<"basic" | "full_dossier">(
+    "basic"
+  );
+
+  const demoBundle = useMemo(
+    () => (isDemoMode ? createDemoReportBundle(locale) : null),
+    [isDemoMode, locale]
+  );
 
   const t = TREE_TRANSLATIONS[locale];
   const ot = ONBOARDING_TRANSLATIONS[locale];
   const quickTriggeredRef = useRef(false);
+  const localeRef = useRef(locale);
   const scanDataRef = useRef<TreeScanApiResponse | null>(null);
   const runLiveScanRef = useRef<
     | ((
@@ -224,6 +235,7 @@ export default function TreeToolPage() {
         hasBirthYear,
       });
 
+      setIsDemoMode(false);
       setSearchError(null);
       setQuotaLimitInfo(null);
       setScanData(null);
@@ -329,6 +341,10 @@ export default function TreeToolPage() {
   );
 
   useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
+
+  useEffect(() => {
     runLiveScanRef.current = runLiveScan;
   }, [runLiveScan]);
 
@@ -392,6 +408,23 @@ export default function TreeToolPage() {
       setIntent(urlIntent);
       setEntryMode(urlMode);
       if (typeof urlKnows === "boolean") setKnowsBenefits(urlKnows);
+
+      const isDemo = searchParams.get("demo") === "1";
+      if (isDemo) {
+        if (quickTriggeredRef.current) return;
+        quickTriggeredRef.current = true;
+
+        const activeLocale = localeRef.current;
+        trackEvent("tree_example_used", {
+          locale: activeLocale,
+          mode: "prefilled_demo",
+        });
+        setIsDemoMode(true);
+        setDemoViewTier("basic");
+        setPhase("results");
+        window.scrollTo({ top: 0, behavior: "instant" });
+        return;
+      }
 
       const isQuick = searchParams.get("quick") === "1";
       const quickSurname = searchParams.get("surname")?.trim() ?? "";
@@ -458,6 +491,12 @@ export default function TreeToolPage() {
     const onPopState = () => {
       if (window.location.pathname !== "/tree") return;
       const params = new URLSearchParams(window.location.search);
+      if (params.get("demo") === "1") {
+        setIsDemoMode(true);
+        setPhase("results");
+        return;
+      }
+      setIsDemoMode(false);
       const urlScanId = params.get("scanId")?.trim();
       if (urlScanId) {
         void restoreScanById(urlScanId);
@@ -705,6 +744,10 @@ export default function TreeToolPage() {
   const handleEditTree = () => {
     setShowUnlockDialog(false);
     setSearchError(null);
+    if (isDemoMode && demoBundle) {
+      setIsDemoMode(false);
+      handleTreeChange(demoBundle.tree);
+    }
     const nextMode: OnboardingEntryMode =
       intent === "citizenship" && entryMode === "quick" ? "wizard" : entryMode;
     if (nextMode !== entryMode) {
@@ -722,6 +765,7 @@ export default function TreeToolPage() {
   };
 
   const handleResetTree = () => {
+    setIsDemoMode(false);
     setShowUnlockDialog(false);
     setSearchError(null);
     handleTreeChange(createInitialTree());
@@ -969,7 +1013,133 @@ export default function TreeToolPage() {
           </div>
         )}
 
-        {phase === "results" && scanData && (
+        {phase === "results" && isDemoMode && demoBundle && (
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-[#B8873B]/45 bg-gradient-to-br from-[#FDF8EE] via-white to-[#EEF7F2] p-4 shadow-sm sm:p-5 print:hidden">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/40 bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#8A6120]">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    {locale === "ru"
+                      ? "Демо-пример отчёта"
+                      : locale === "uk"
+                        ? "Демо-приклад звіту"
+                        : "Sample Demo Report"}
+                  </span>
+                  <p className="text-xs leading-relaxed text-slate-700 sm:text-sm">
+                    {locale === "ru"
+                      ? "Готовый пример для семьи Ковальских–Мельник–Шнайдер (Львов 1932 · Черновцы 1930 · Энгельс 1934). Переключайте режимы ниже или проверьте своих предков бесплатно."
+                      : locale === "uk"
+                        ? "Готовий приклад для родини Ковальських–Мельник–Шнайдер (Львів 1932 · Чернівці 1930 · Енгельс 1934). Перемикайте режими нижче або перевірте своїх предків безкоштовно."
+                        : "Pre-filled sample for the Kowalski–Melnik–Schneider family (Lviv 1932 · Chernivtsi 1930 · Engels 1934). Toggle tiers below or check your own ancestors for free."}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                  <div
+                    role="group"
+                    aria-label={
+                      locale === "ru"
+                        ? "Режим просмотра демо-отчёта"
+                        : locale === "uk"
+                          ? "Режим перегляду демо-звіту"
+                          : "Demo report preview tier"
+                    }
+                    className="inline-flex rounded-xl border border-stone-200 bg-white p-0.5 text-xs font-semibold shadow-2xs"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={demoViewTier === "basic"}
+                      onClick={() => setDemoViewTier("basic")}
+                      className={`!min-h-0 rounded-lg px-2.5 py-1.5 transition ${
+                        demoViewTier === "basic"
+                          ? "bg-[#172B4D] text-white"
+                          : "text-slate-600 hover:text-[#172B4D]"
+                      }`}
+                    >
+                      {locale === "ru"
+                        ? "Бесплатный"
+                        : locale === "uk"
+                          ? "Безкоштовний"
+                          : "Free Report"}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={demoViewTier === "full_dossier"}
+                      onClick={() => setDemoViewTier("full_dossier")}
+                      className={`!min-h-0 rounded-lg px-2.5 py-1.5 transition ${
+                        demoViewTier === "full_dossier"
+                          ? "bg-[#172B4D] text-white"
+                          : "text-slate-600 hover:text-[#172B4D]"
+                      }`}
+                    >
+                      {locale === "ru"
+                        ? "Полное досье (€15)"
+                        : locale === "uk"
+                          ? "Повне досьє (€15)"
+                          : "Full Dossier (€15)"}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleResetTree();
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#172B4D] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1E3A68]"
+                  >
+                    <span>
+                      {locale === "ru"
+                        ? "Проверить свои корни"
+                        : locale === "uk"
+                          ? "Перевірити своє коріння"
+                          : "Check my own roots"}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <RootsResultsView
+              locale={locale}
+              scanId={undefined}
+              tree={demoBundle.tree}
+              tier={demoViewTier}
+              teaser={demoBundle.scanData.teaser}
+              fullReport={demoBundle.fullReport}
+              deepJob={
+                demoViewTier === "full_dossier"
+                  ? demoBundle.completedDeepJob
+                  : IDLE_JOB
+              }
+              deepArchiveAddon={
+                demoViewTier === "full_dossier"
+                  ? demoBundle.deepArchiveAddon
+                  : null
+              }
+              fullDossierAddon={
+                demoViewTier === "full_dossier"
+                  ? demoBundle.fullDossierAddon
+                  : null
+              }
+              unlocked={true}
+              isUnlocking={false}
+              checkoutError={null}
+              onOpenUnlock={() => {
+                setDemoViewTier("full_dossier");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onConfirmUnlock={undefined}
+              onRetryDeepResearch={() => {}}
+              onEditTree={handleEditTree}
+              onResetTree={handleResetTree}
+            />
+          </div>
+        )}
+
+        {phase === "results" && !isDemoMode && scanData && (
           <RootsResultsView
             locale={locale}
             scanId={scanData.scanId}

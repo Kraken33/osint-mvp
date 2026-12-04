@@ -245,3 +245,30 @@ export async function attachFullDossierAddon(
 
   return entry;
 }
+
+export async function saveTreeScanEmail(
+  scanId: string,
+  email: string
+): Promise<void> {
+  const cleanEmail = email.trim();
+  if (!cleanEmail) return;
+
+  const store = getMap();
+  const cached = store.get(scanId);
+  if (cached && !cached.email) {
+    cached.email = cleanEmail;
+    setBoundedMapEntry(store, scanId, cached, MAX_CACHED_SCANS);
+  }
+
+  if (UUID_REGEX.test(scanId)) {
+    try {
+      await callSupabaseRpc<null>("rpc_save_scan_email", {
+        p_scan_id: scanId,
+        p_email: cleanEmail,
+      });
+    } catch (err) {
+      // Never block free-report email delivery if migration has not yet been applied
+      console.warn("saveTreeScanEmail RPC skipped:", err);
+    }
+  }
+}

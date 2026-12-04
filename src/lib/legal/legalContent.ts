@@ -403,6 +403,7 @@ export function getLegalDocument(
               "Мы стремимся к честному сервису и гарантируем 100% возврат средств в течение 14 календарных дней с момента покупки в следующих случаях:",
             ],
             bullets: [
+              "Гарантия качества отчёта: если в оплаченном отчёте не оказалось конкретных архивных фондов и персональных писем именно по введённым вами данным.",
               "Технический сбой: платный отчёт не сформировался, завис или не открылся, и поддержка не смогла исправить это в течение 48 часов.",
               "Двойное списание или ошибочный повторный платёж за один и тот же отчёт.",
               "Несанкционированная транзакция.",
@@ -438,6 +439,7 @@ export function getLegalDocument(
               "Персоналізований цифровий звіт формується одразу після оплати (ст. 16(m) Директиви ЄС 2011/83/EU). Водночас ми гарантуємо повне повернення коштів протягом 14 днів, якщо:",
             ],
             bullets: [
+              "Гарантія якості звіту: якщо в оплаченому звіті не виявилося конкретних архівних фондів і персональних листів саме за введеними вами даними.",
               "Звіт не сформувався через технічний збій, і підтримка не змогла відновити його протягом 48 годин.",
               "Відбулося подвійне або помилкове списання.",
               "Транзакція була несанкціонованою.",
@@ -477,6 +479,7 @@ export function getLegalDocument(
             "We stand behind our product and provide a full 100% refund within 14 days of purchase in any of the following cases:",
           ],
           bullets: [
+            "Report quality guarantee: your paid dossier did not contain concrete regional archive fonds and personalized inquiry letters tailored to your entered data.",
             "Technical failure: your paid report failed to generate or remained inaccessible and our support team could not resolve it within 48 hours.",
             "Duplicate or accidental double charge for the same report.",
             "Unauthorized payment.",

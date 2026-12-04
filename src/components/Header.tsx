@@ -14,7 +14,10 @@ interface HeaderProps {
 export function Header({ locale }: HeaderProps) {
   const pathname = usePathname();
   const isLanding = pathname === "/";
+  const isPricing = pathname === "/pricing";
   const t = TREE_TRANSLATIONS[locale].header;
+  const pricingLabel =
+    locale === "ru" ? "Тарифы" : locale === "uk" ? "Тарифи" : "Pricing";
 
   return (
     <header className="safe-top-bar sticky top-0 z-30 border-b border-stone-200/90 bg-[#F8F7F4]/92 backdrop-blur-md">
@@ -47,13 +50,22 @@ export function Header({ locale }: HeaderProps) {
         </Link>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {!isPricing && (
+            <Link
+              href="/pricing"
+              className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 transition hover:bg-stone-200/60 hover:text-[#172B4D]"
+            >
+              {pricingLabel}
+            </Link>
+          )}
+
           {!isLanding ? (
             <div className="hidden items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-3 py-1 text-xs font-medium text-[#8A6120] md:flex">
               <ShieldCheck className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
               <span>{t.promisePill}</span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2.5 py-1 text-[11px] font-medium text-[#8A6120] sm:px-3 sm:text-xs">
+            <div className="hidden items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2.5 py-1 text-[11px] font-medium text-[#8A6120] sm:inline-flex sm:px-3 sm:text-xs">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#B8873B]" aria-hidden="true" />
               <span>
                 {locale === "ru"

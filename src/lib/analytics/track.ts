@@ -41,7 +41,14 @@ export type FunnelEventName =
   | "open_leads_load_more"
   | "archive_limit_dialog_opened"
   | "archive_limit_dialog_cta_clicked"
-  | "archive_limit_manual_clicked";
+  | "archive_limit_manual_clicked"
+  | "pricing_viewed"
+  | "quick_birthplace_toggled"
+  | "checkout_currency_changed"
+  | "checkout_method_changed"
+  | "checkout_validation_failed"
+  | "deep_report_ready_viewed"
+  | "demo_report_clicked";
 
 export type AnalyticsProps = Record<
   string,

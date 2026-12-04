@@ -148,8 +148,9 @@ export function DeepUpgradeView({
   const [emailError, setEmailError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<LavaCurrency>("EUR");
   const [paymentMethod, setPaymentMethod] = useState<LavaPaymentMethod>("CARD");
-  // Keep file uploader collapsed by default so mobile users reach plans & checkout without a 450px wall
-  const [showExtraContext, setShowExtraContext] = useState<boolean>(false);
+  // Auto-open document uploader when user explicitly answered "Yes, I have documents or guesses"
+  const [showExtraContext, setShowExtraContext] =
+    useState<boolean>(hasDocsOrGuesses);
   const [notes, setNotes] = useState("");
   const [attachments, setAttachments] = useState<UserAttachmentPayload[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -266,6 +267,12 @@ export function DeepUpgradeView({
     e.preventDefault();
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      trackEvent("checkout_validation_failed", {
+        locale,
+        scanId,
+        tier: effectiveTier,
+        field: "email",
+      });
       setEmailError(
         locale === "ru"
           ? "Введите корректный email для чека и постоянной ссылки на отчёт."
@@ -466,17 +473,17 @@ export function DeepUpgradeView({
             <div className="rounded-lg border border-stone-200 bg-white p-3">
               <div className="font-bold text-[#172B4D]">
                 {locale === "ru"
-                  ? "6 закрытых архивных баз"
+                  ? "7 закрытых и профильных баз"
                   : locale === "uk"
-                    ? "6 закритих архівних баз"
-                    : "6 pre-filled gated portals"}
+                    ? "7 закритих і профільних баз"
+                    : "7 pre-filled gated portals"}
               </div>
               <p className="mt-1 text-slate-600">
                 {locale === "ru"
-                  ? `Готовые запросы с фамилией ${sampleSurname} в Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Память Народа и OpenList.`
+                  ? `Готовые запросы с фамилией ${sampleSurname} в Arolsen Archives, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архив, Память Народа и Familio.`
                   : locale === "uk"
-                    ? `Готові запити з прізвищем ${sampleSurname} у Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Память Народа та OpenList.`
-                    : `Ready queries for ${sampleSurname} across Yad Vashem, Arolsen Archives, JewishGen, CompGen 1890, Pamyat Naroda, and OpenList.`}
+                    ? `Готові запити з прізвищем ${sampleSurname} у Arolsen Archives, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архів, Пам'ять Народу та Familio.`
+                    : `Ready queries for ${sampleSurname} across Arolsen Archives, Yad Vashem, JewishGen, CompGen 1890, Yandex Archive, Pamyat Naroda, and Familio.`}
               </p>
             </div>
           </div>
@@ -756,6 +763,57 @@ export function DeepUpgradeView({
             </details>
           ))}
         </div>
+
+        {/* Collapsible Free vs €5 vs €15 Feature Comparison Table */}
+        <details className="group mt-4 rounded-xl border border-stone-200 bg-[#F8F7F4]/70">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[#172B4D] select-none sm:text-sm [&::-webkit-details-marker]:hidden [&::marker]:hidden">
+            <span>{u.compareTitle}</span>
+            <ChevronDown
+              className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <div className="overflow-x-auto border-t border-stone-200 bg-white px-3 py-3 sm:px-4">
+            <table className="w-full min-w-[28rem] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-stone-200 text-[11px] font-bold text-slate-500">
+                  <th className="py-2 pr-3 font-semibold text-[#172B4D]">
+                    {locale === "ru"
+                      ? "Что входит"
+                      : locale === "uk"
+                        ? "Що входить"
+                        : "Included"}
+                  </th>
+                  <th className="px-2 py-2 text-center">{u.compareFreeHeader}</th>
+                  <th className="px-2 py-2 text-center text-[#8A6120]">
+                    €5 · {u.compareDeepLabel}
+                  </th>
+                  <th className="px-2 py-2 text-center text-[#172B4D]">
+                    €15 · {u.compareDossierLabel}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {u.compareRows.map((row) => (
+                  <tr key={row.label}>
+                    <td className="py-2 pr-3 text-slate-700">{row.label}</td>
+                    {[row.free, row.deep, row.dossier].map((val, idx) => (
+                      <td key={idx} className="px-2 py-2 text-center font-semibold">
+                        {val === true ? (
+                          <span className="text-[#2A6F4E]">✓</span>
+                        ) : val === false ? (
+                          <span className="text-slate-300">—</span>
+                        ) : (
+                          <span className="text-[#172B4D]">{val}</span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       {/* 3. INLINE TIER SELECTION + OPTIONAL DOCS/NOTES + LAVA.TOP CHECKOUT */}
@@ -1139,6 +1197,12 @@ export function DeepUpgradeView({
                     aria-pressed={active}
                     onClick={() => {
                       setCurrency(opt.code);
+                      trackEvent("checkout_currency_changed", {
+                        locale,
+                        scanId,
+                        currency: opt.code,
+                        tier: effectiveTier,
+                      });
                       if (opt.code === "EUR") {
                         setPaymentMethod((prev) =>
                           prev === "APPLE_PAY" || prev === "PAYPAL"
@@ -1194,7 +1258,16 @@ export function DeepUpgradeView({
                       key={m.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setPaymentMethod(m.id)}
+                      onClick={() => {
+                        setPaymentMethod(m.id);
+                        trackEvent("checkout_method_changed", {
+                          locale,
+                          scanId,
+                          currency,
+                          method: m.id,
+                          tier: effectiveTier,
+                        });
+                      }}
                       className={`rounded-lg border px-2.5 py-2 text-left transition ${
                         active
                           ? "border-[#172B4D] bg-white shadow-xs ring-1 ring-[#172B4D]/15"
@@ -1240,7 +1313,16 @@ export function DeepUpgradeView({
                       key={m.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setPaymentMethod(m.id)}
+                      onClick={() => {
+                        setPaymentMethod(m.id);
+                        trackEvent("checkout_method_changed", {
+                          locale,
+                          scanId,
+                          currency,
+                          method: m.id,
+                          tier: effectiveTier,
+                        });
+                      }}
                       className={`rounded-lg border px-2.5 py-2 text-left transition ${
                         active
                           ? "border-[#172B4D] bg-white shadow-xs ring-1 ring-[#172B4D]/15"

@@ -9,44 +9,30 @@ import {
   Award,
   CheckCircle2,
   ChevronDown,
-  Globe2,
-  GraduationCap,
   HelpCircle,
   ListChecks,
   MapPin,
-  Plane,
   Search,
-  ShieldCheck,
   Sparkles,
   UserCheck,
   Zap,
 } from "lucide-react";
 import { trackEvent } from "@/lib/analytics/track";
 import { LANDING_TRANSLATIONS } from "@/lib/i18n/landingTranslations";
-import {
-  BENEFIT_SHOWCASE_COUNTRIES,
-  ONBOARDING_TRANSLATIONS,
-} from "@/lib/i18n/onboardingTranslations";
-import { COUNTRY_META } from "@/lib/i18n/translations";
+import { ONBOARDING_TRANSLATIONS } from "@/lib/i18n/onboardingTranslations";
 import type { PersonRelation } from "@/lib/tree/treeTypes";
 import type { Locale } from "@/lib/types";
 
-type OnboardingStep =
-  | "benefits_ask"
-  | "benefits_show"
-  | "entry_mode"
-  | "quick";
+type OnboardingStep = "entry_mode" | "quick";
 
 const STEP_TO_URL_PARAM: Record<OnboardingStep, string | null> = {
-  benefits_ask: null,
-  benefits_show: "benefits-info",
-  entry_mode: "mode",
+  entry_mode: null,
   quick: "quick",
 };
 
 const URL_PARAM_TO_STEP: Record<string, OnboardingStep> = {
-  benefits: "benefits_ask",
-  "benefits-info": "benefits_show",
+  benefits: "entry_mode",
+  "benefits-info": "entry_mode",
   mode: "entry_mode",
   quick: "quick",
   "quick-1": "quick",
@@ -55,12 +41,12 @@ const URL_PARAM_TO_STEP: Record<string, OnboardingStep> = {
 };
 
 function readOnboardingStepFromUrl(): OnboardingStep {
-  if (typeof window === "undefined") return "benefits_ask";
+  if (typeof window === "undefined") return "entry_mode";
   const raw = new URLSearchParams(window.location.search).get("step");
   if (raw && raw in URL_PARAM_TO_STEP) {
     return URL_PARAM_TO_STEP[raw];
   }
-  return "benefits_ask";
+  return "entry_mode";
 }
 
 function buildOnboardingUrl(nextStep: OnboardingStep): string {
@@ -75,8 +61,6 @@ function buildOnboardingUrl(nextStep: OnboardingStep): string {
   return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
 }
 
-const BENEFIT_ICONS = [Globe2, Plane, GraduationCap, ShieldCheck] as const;
-
 interface AppOnboardingFlowProps {
   locale: Locale;
 }
@@ -86,26 +70,19 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
   const t = ONBOARDING_TRANSLATIONS[locale];
   const faq = LANDING_TRANSLATIONS[locale].faq;
 
-  const [step, setStep] = useState<OnboardingStep>("benefits_ask");
-  const [knowsBenefits, setKnowsBenefits] = useState<boolean | undefined>(
-    undefined
-  );
+  const [step, setStep] = useState<OnboardingStep>("entry_mode");
 
-  // Quick 1-ancestor single-screen progressive form state
+  // Quick 1-ancestor single-screen form state (all fields optional; at least one required to search)
   const [quickRole, setQuickRole] = useState<PersonRelation>("maternal_gm");
   const [quickLastName, setQuickLastName] = useState("");
   const [quickFirstName, setQuickFirstName] = useState("");
-  const [knowsPatronymic, setKnowsPatronymic] = useState<boolean | null>(null);
   const [quickPatronymic, setQuickPatronymic] = useState("");
-  const [knowsBirthPlace, setKnowsBirthPlace] = useState<boolean | null>(null);
   const [quickPlace, setQuickPlace] = useState("");
   const [quickYear, setQuickYear] = useState("");
   const [stepError, setStepError] = useState<string | null>(null);
 
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const lastNameInputRef = useRef<HTMLInputElement | null>(null);
-  const patronymicInputRef = useRef<HTMLInputElement | null>(null);
-  const placeInputRef = useRef<HTMLInputElement | null>(null);
   const historyDepthRef = useRef(0);
 
   // Hydrate initial step from URL (?step=...) & sync with browser Back/Forward
@@ -158,7 +135,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
 
   // Manage focus smoothly on step transitions (WCAG multi-step best practice)
   useEffect(() => {
-    if (step === "benefits_ask") return;
+    if (step === "entry_mode") return;
     const timer = window.setTimeout(() => {
       if (step === "quick") {
         lastNameInputRef.current?.focus();
@@ -185,25 +162,10 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
     .filter(Boolean)
     .join(", ");
 
-  const handleBenefitsAnswer = (knows: boolean) => {
-    setKnowsBenefits(knows);
-    trackEvent("citizenship_benefits_answered", {
-      locale,
-      knowsBenefits: knows,
-    });
-    if (knows) {
-      navigateToStep("entry_mode");
-    } else {
-      trackEvent("citizenship_benefits_viewed", { locale });
-      navigateToStep("benefits_show");
-    }
-  };
-
   const handleChooseEntryMode = (mode: "quick" | "wizard") => {
     trackEvent("citizenship_entry_mode_selected", {
       locale,
       entryMode: mode,
-      knowsBenefits,
     });
     if (mode === "quick") {
       navigateToStep("quick");
@@ -212,9 +174,6 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
         intent: "citizenship",
         mode: "wizard",
       });
-      if (typeof knowsBenefits === "boolean") {
-        params.set("knowsBenefits", knowsBenefits ? "1" : "0");
-      }
       router.push(`/tree?${params.toString()}`, { scroll: true });
     }
   };
@@ -223,9 +182,9 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
     e.preventDefault();
     const lastName = quickLastName.trim();
     const firstName = quickFirstName.trim();
-    const middleName = knowsPatronymic ? quickPatronymic.trim() : "";
-    const place = knowsBirthPlace ? quickPlace.trim() : "";
-    const year = knowsBirthPlace ? quickYear.trim() : "";
+    const middleName = quickPatronymic.trim();
+    const place = quickPlace.trim();
+    const year = quickYear.trim();
 
     if (!lastName && !firstName && !place) {
       setStepError(t.quickWizard.step1Error);
@@ -256,24 +215,25 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
     if (middleName) params.set("middleName", middleName);
     if (place) params.set("place", place);
     if (year) params.set("year", year);
-    if (typeof knowsBenefits === "boolean") {
-      params.set("knowsBenefits", knowsBenefits ? "1" : "0");
-    }
 
     router.push(`/tree?${params.toString()}`, { scroll: true });
   };
 
-  const endowedProgressPct =
-    step === "benefits_show"
-      ? 30
-      : step === "entry_mode"
-        ? 55
-        : step === "quick"
-          ? 85
-          : 0;
+  const endowedProgressPct = step === "quick" ? 75 : 0;
 
-  const knowLabel = locale === "en" ? "Yes, I know" : "Знаю";
-  const dontKnowLabel = locale === "en" ? "I don't know" : "Не знаю";
+  const optionalTag =
+    locale === "ru"
+      ? "необязательно"
+      : locale === "uk"
+        ? "необов'язково"
+        : "optional";
+
+  const firstNameHint =
+    locale === "ru"
+      ? "Помогает сузить поиск и отсеять однофамильцев"
+      : locale === "uk"
+        ? "Допомагає звузити пошук і відсіяти однофамільців"
+        : "Helps narrow down results and filter out unrelated namesakes";
 
   const progressAriaLabel =
     locale === "ru"
@@ -284,8 +244,8 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-8">
-      {/* Endowed Progress Bar for Guided Citizenship Flow */}
-      {step !== "benefits_ask" && (
+      {/* Endowed Progress Bar for Guided Quick Form */}
+      {step === "quick" && (
         <div className="mx-auto max-w-2xl space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
             <span>
@@ -308,8 +268,8 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
         </div>
       )}
 
-      {/* STEP 1: CITIZENSHIP & RESIDENCY WELCOME + BENEFITS CHECK */}
-      {step === "benefits_ask" && (
+      {/* STEP 1: HERO + QUICK 1-ANCESTOR VS STEP-BY-STEP FAMILY WIZARD */}
+      {step === "entry_mode" && (
         <section className="space-y-6">
           <div className="mx-auto max-w-2xl text-center">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#2A6F4E]/30 bg-[#EEF7F2] px-3.5 py-1 text-xs font-bold text-[#1E4F38]">
@@ -324,63 +284,98 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
             </p>
           </div>
 
-          <div className="mx-auto max-w-2xl rounded-2xl border border-stone-200 bg-white p-5 shadow-lg shadow-stone-900/5 sm:p-7">
+          <div className="mx-auto max-w-3xl space-y-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-lg shadow-stone-900/5 sm:p-7">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-3 py-1 text-[11px] font-bold text-[#8A6120]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2A6F4E]/30 bg-[#EEF7F2] px-3 py-1 text-[11px] font-bold text-[#1E4F38]">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                {t.benefitsQuestion.stepLabel}
+                {t.entryModeChoice.stepLabel}
               </span>
-
               <h2
                 ref={stepHeadingRef}
                 tabIndex={-1}
                 className="mt-3 text-lg font-extrabold leading-snug text-[#172B4D] focus:outline-none sm:text-xl"
               >
-                {t.benefitsQuestion.title}
+                {t.entryModeChoice.title}
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                {t.benefitsQuestion.subtitle}
+                {t.entryModeChoice.subtitle}
               </p>
             </div>
 
-            <div className="mt-5 grid gap-3">
+            <div className="grid gap-4 md:grid-cols-2">
+              {/* Quick 1-Ancestor single-screen form */}
               <button
                 type="button"
-                onClick={() => handleBenefitsAnswer(false)}
-                className="group flex min-h-14 items-center justify-between gap-3 rounded-2xl border-2 border-[#B8873B]/50 bg-[#FDF8EE]/60 p-4 text-left transition hover:border-[#172B4D] hover:bg-[#FDF8EE]"
+                onClick={() => handleChooseEntryMode("quick")}
+                className="group flex flex-col justify-between rounded-2xl border-2 border-[#B8873B]/45 bg-[#FDF8EE]/40 p-5 text-left transition hover:border-[#172B4D] hover:bg-white hover:shadow-md"
               >
                 <div>
-                  <div className="text-sm font-bold text-[#172B4D] sm:text-base">
-                    {t.benefitsQuestion.noBtnTitle}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#B8873B]/40 bg-[#FDF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#8A6120]">
+                      <Zap className="h-3 w-3" aria-hidden="true" />
+                      {t.entryModeChoice.quickCard.badge}
+                    </span>
                   </div>
-                  <div className="mt-0.5 text-xs text-slate-600">
-                    {t.benefitsQuestion.noBtnSub}
-                  </div>
+                  <h3 className="mt-3 text-lg font-extrabold text-[#172B4D]">
+                    {t.entryModeChoice.quickCard.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    {t.entryModeChoice.quickCard.description}
+                  </p>
                 </div>
-                <ArrowRight
-                  className="h-5 w-5 shrink-0 text-[#8A6120] transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
+                <div className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-4 py-3 text-sm font-bold text-white transition group-hover:bg-[#1E3A68]">
+                  <span>{t.entryModeChoice.quickCard.cta}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </div>
               </button>
 
+              {/* Step-by-step Mobile Family Wizard */}
               <button
                 type="button"
-                onClick={() => handleBenefitsAnswer(true)}
-                className="group flex min-h-14 items-center justify-between gap-3 rounded-2xl border-2 border-[#172B4D] bg-[#172B4D] p-4 text-left text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68]"
+                onClick={() => handleChooseEntryMode("wizard")}
+                className="group flex flex-col justify-between rounded-2xl border-2 border-stone-200 bg-white p-5 text-left transition hover:border-[#172B4D] hover:shadow-md"
               >
                 <div>
-                  <div className="text-sm font-bold sm:text-base">
-                    {t.benefitsQuestion.yesBtnTitle}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#2A6F4E]/30 bg-[#EEF7F2] px-2.5 py-0.5 text-[11px] font-bold text-[#1E4F38]">
+                      <ListChecks className="h-3 w-3" aria-hidden="true" />
+                      {t.entryModeChoice.wizardCard.badge}
+                    </span>
                   </div>
-                  <div className="mt-0.5 text-xs text-slate-200">
-                    {t.benefitsQuestion.yesBtnSub}
-                  </div>
+                  <h3 className="mt-3 text-lg font-extrabold text-[#172B4D]">
+                    {t.entryModeChoice.wizardCard.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    {t.entryModeChoice.wizardCard.description}
+                  </p>
                 </div>
-                <ArrowRight
-                  className="h-5 w-5 shrink-0 text-[#E4B865] transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
+                <div className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-[#172B4D] bg-white px-4 py-3 text-sm font-bold text-[#172B4D] transition group-hover:bg-[#172B4D] group-hover:text-white">
+                  <span>{t.entryModeChoice.wizardCard.cta}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </div>
               </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-stone-100 pt-3.5 text-xs">
+              <Link
+                href="/tree?intent=citizenship&mode=wizard&demo=1"
+                onClick={() =>
+                  trackEvent("demo_report_clicked", {
+                    locale,
+                    source: "landing_step1",
+                  })
+                }
+                className="inline-flex items-center gap-1.5 font-semibold text-[#8A6120] underline-offset-2 transition hover:text-[#172B4D] hover:underline"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {locale === "ru"
+                    ? "Посмотреть пример отчёта (Львов · Черновцы · Энгельс)"
+                    : locale === "uk"
+                      ? "Переглянути приклад звіту (Львів · Чернівці · Енгельс)"
+                      : "View sample report (Lviv · Chernivtsi · Engels)"}
+                </span>
+              </Link>
             </div>
           </div>
 
@@ -396,20 +391,6 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
               </li>
             ))}
           </ul>
-
-          {/* Concrete 5-Second Free Result Example Strip */}
-          <div className="mx-auto flex max-w-2xl items-start gap-2.5 rounded-xl border border-[#2A6F4E]/25 bg-white/90 px-4 py-3 text-xs shadow-2xs sm:items-center">
-            <MapPin
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#2A6F4E] sm:mt-0"
-              aria-hidden="true"
-            />
-            <p className="leading-relaxed text-slate-600">
-              <strong className="font-bold text-[#172B4D]">
-                {t.welcome.sampleResultLabel}{" "}
-              </strong>
-              <span>{t.welcome.sampleResultText}</span>
-            </p>
-          </div>
 
           {/* Collapsible FAQ via native <details> */}
           <div className="mx-auto max-w-2xl pt-1">
@@ -440,195 +421,6 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
                 ))}
               </div>
             </details>
-          </div>
-        </section>
-      )}
-
-      {/* STEP 2B (CITIZENSHIP): BENEFITS SHOWCASE */}
-      {step === "benefits_show" && (
-        <section className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-lg shadow-stone-900/5 sm:p-8">
-          <button
-            type="button"
-            onClick={() => navigateBackTo("benefits_ask")}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.backBtn}</span>
-          </button>
-
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-3 py-1 text-[11px] font-bold text-[#8A6120]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {t.benefitsShowcase.stepLabel}
-            </span>
-            <h1
-              ref={stepHeadingRef}
-              tabIndex={-1}
-              className="mt-3 text-xl font-extrabold text-[#172B4D] focus:outline-none sm:text-2xl"
-            >
-              {t.benefitsShowcase.title}
-            </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-              {t.benefitsShowcase.subtitle}
-            </p>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {t.benefitsShowcase.cards.map((card, idx) => {
-              const Icon = BENEFIT_ICONS[idx];
-              return (
-                <div
-                  key={card.id}
-                  className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-4"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#172B4D] text-[#E4B865]">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <h2 className="text-sm font-bold text-[#172B4D]">
-                      {card.title}
-                    </h2>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                    {card.description}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="space-y-3 border-t border-stone-200 pt-5">
-            <div>
-              <h2 className="text-sm font-bold text-[#172B4D] sm:text-base">
-                {t.benefitsShowcase.countriesHeading}
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-600">
-                {t.benefitsShowcase.countriesSub}
-              </p>
-            </div>
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {BENEFIT_SHOWCASE_COUNTRIES.map((item) => {
-                const meta = COUNTRY_META[item.code];
-                return (
-                  <div
-                    key={item.code}
-                    className="rounded-xl border border-stone-200 bg-white p-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.accent}`}
-                      >
-                        {meta.flag} {meta.names[locale]}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 text-[11px] font-bold text-[#2A6F4E]">
-                      {item.badge[locale]}
-                    </div>
-                    <p className="mt-1 text-[11px] leading-snug text-slate-600">
-                      {item.shortDesc[locale]}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigateToStep("entry_mode")}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] sm:text-base"
-          >
-            <span>{t.benefitsShowcase.cta}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </section>
-      )}
-
-      {/* STEP 3 (CITIZENSHIP): QUICK 1-ANCESTOR VS STEP-BY-STEP FAMILY WIZARD */}
-      {step === "entry_mode" && (
-        <section className="mx-auto max-w-3xl space-y-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-lg shadow-stone-900/5 sm:p-8">
-          <button
-            type="button"
-            onClick={() =>
-              navigateBackTo(
-                knowsBenefits === false ? "benefits_show" : "benefits_ask"
-              )
-            }
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.backBtn}</span>
-          </button>
-
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2A6F4E]/30 bg-[#EEF7F2] px-3 py-1 text-[11px] font-bold text-[#1E4F38]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {t.entryModeChoice.stepLabel}
-            </span>
-            <h1
-              ref={stepHeadingRef}
-              tabIndex={-1}
-              className="mt-3 text-xl font-extrabold text-[#172B4D] focus:outline-none sm:text-2xl"
-            >
-              {t.entryModeChoice.title}
-            </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-              {t.entryModeChoice.subtitle}
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            {/* Quick 1-Ancestor 3-step micro-wizard */}
-            <button
-              type="button"
-              onClick={() => handleChooseEntryMode("quick")}
-              className="group flex flex-col justify-between rounded-2xl border-2 border-[#B8873B]/45 bg-[#FDF8EE]/40 p-5 text-left transition hover:border-[#172B4D] hover:bg-white hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#B8873B]/40 bg-[#FDF8EE] px-2.5 py-0.5 text-[11px] font-bold text-[#8A6120]">
-                    <Zap className="h-3 w-3" aria-hidden="true" />
-                    {t.entryModeChoice.quickCard.badge}
-                  </span>
-                </div>
-                <h2 className="mt-3 text-lg font-extrabold text-[#172B4D]">
-                  {t.entryModeChoice.quickCard.title}
-                </h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                  {t.entryModeChoice.quickCard.description}
-                </p>
-              </div>
-              <div className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-4 py-3 text-sm font-bold text-white transition group-hover:bg-[#1E3A68]">
-                <span>{t.entryModeChoice.quickCard.cta}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </div>
-            </button>
-
-            {/* Step-by-step Mobile Family Wizard */}
-            <button
-              type="button"
-              onClick={() => handleChooseEntryMode("wizard")}
-              className="group flex flex-col justify-between rounded-2xl border-2 border-stone-200 bg-white p-5 text-left transition hover:border-[#172B4D] hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#2A6F4E]/30 bg-[#EEF7F2] px-2.5 py-0.5 text-[11px] font-bold text-[#1E4F38]">
-                    <ListChecks className="h-3 w-3" aria-hidden="true" />
-                    {t.entryModeChoice.wizardCard.badge}
-                  </span>
-                </div>
-                <h2 className="mt-3 text-lg font-extrabold text-[#172B4D]">
-                  {t.entryModeChoice.wizardCard.title}
-                </h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                  {t.entryModeChoice.wizardCard.description}
-                </p>
-              </div>
-              <div className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-[#172B4D] bg-white px-4 py-3 text-sm font-bold text-[#172B4D] transition group-hover:bg-[#172B4D] group-hover:text-white">
-                <span>{t.entryModeChoice.wizardCard.cta}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </div>
-            </button>
           </div>
         </section>
       )}
@@ -723,9 +515,12 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
               <div>
                 <label
                   htmlFor="quick-step-lastname"
-                  className="mb-1.5 block text-xs font-bold text-[#172B4D] sm:text-sm"
+                  className="mb-1.5 flex flex-wrap items-baseline gap-1.5 text-xs font-bold text-[#172B4D] sm:text-sm"
                 >
-                  {t.quickWizard.lastNameLabel}
+                  <span>{t.quickWizard.lastNameLabel}</span>
+                  <span className="text-[11px] font-normal text-slate-400">
+                    ({optionalTag})
+                  </span>
                 </label>
                 <input
                   ref={lastNameInputRef}
@@ -736,6 +531,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
                   enterKeyHint="next"
                   value={quickLastName}
                   aria-invalid={stepError ? "true" : undefined}
+                  aria-describedby="quick-step-lastname-hint"
                   onChange={(e) => {
                     setQuickLastName(e.target.value);
                     if (stepError) setStepError(null);
@@ -745,7 +541,10 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
                     stepError ? "border-rose-500" : "border-stone-300"
                   }`}
                 />
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p
+                  id="quick-step-lastname-hint"
+                  className="mt-1 text-[11px] leading-snug text-slate-500"
+                >
                   {t.quickWizard.lastNameHint}
                 </p>
               </div>
@@ -753,9 +552,18 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
               <div>
                 <label
                   htmlFor="quick-step-firstname"
-                  className="mb-1.5 block text-xs font-bold text-slate-700 sm:text-sm"
+                  className="mb-1.5 flex flex-wrap items-baseline gap-1.5 text-xs font-bold text-[#172B4D] sm:text-sm"
                 >
-                  {t.quickWizard.firstNameLabel}
+                  <span>
+                    {locale === "ru"
+                      ? "Имя"
+                      : locale === "uk"
+                        ? "Ім'я"
+                        : "First name"}
+                  </span>
+                  <span className="text-[11px] font-normal text-slate-400">
+                    ({optionalTag})
+                  </span>
                 </label>
                 <input
                   id="quick-step-firstname"
@@ -764,6 +572,7 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
                   autoComplete="off"
                   enterKeyHint="next"
                   value={quickFirstName}
+                  aria-describedby="quick-step-firstname-hint"
                   onChange={(e) => {
                     setQuickFirstName(e.target.value);
                     if (stepError) setStepError(null);
@@ -771,206 +580,144 @@ export function AppOnboardingFlow({ locale }: AppOnboardingFlowProps) {
                   placeholder={t.quickWizard.firstNamePlaceholder}
                   className="roots-input min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
                 />
+                <p
+                  id="quick-step-firstname-hint"
+                  className="mt-1 text-[11px] leading-snug text-slate-500"
+                >
+                  {firstNameHint}
+                </p>
               </div>
             </div>
 
-            {/* Question: Patronymic (Знаю / Не знаю) */}
-            <fieldset className="space-y-3 rounded-xl border border-stone-200 bg-[#FAF9F6] p-4">
-              <div className="space-y-1">
-                <legend className="text-sm font-bold text-[#172B4D]">
-                  {t.quickWizard.step2Title}
-                </legend>
-                <p className="text-xs leading-relaxed text-slate-500">
-                  {t.quickWizard.step2Sub}
-                </p>
-              </div>
+            {/* Patronymic (optional) */}
+            <div>
+              <label
+                htmlFor="quick-step-patronymic"
+                className="mb-1.5 flex flex-wrap items-baseline gap-1.5 text-xs font-bold text-[#172B4D] sm:text-sm"
+              >
+                <span>{t.quickWizard.patronymicLabel}</span>
+                <span className="text-[11px] font-normal text-slate-400">
+                  ({optionalTag})
+                </span>
+              </label>
+              <input
+                id="quick-step-patronymic"
+                name="middleName"
+                type="text"
+                autoComplete="off"
+                enterKeyHint="next"
+                value={quickPatronymic}
+                aria-describedby="quick-step-patronymic-hint"
+                onChange={(e) => setQuickPatronymic(e.target.value)}
+                placeholder={t.quickWizard.patronymicPlaceholder}
+                className="roots-input min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
+              />
+              <p
+                id="quick-step-patronymic-hint"
+                className="mt-1 text-[11px] leading-snug text-slate-500"
+              >
+                {t.quickWizard.step2Sub}
+              </p>
+            </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={knowsPatronymic === true}
-                  onClick={() => {
-                    setKnowsPatronymic(true);
-                    window.setTimeout(() => {
-                      patronymicInputRef.current?.focus();
-                    }, 30);
-                  }}
-                  className={`flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 text-xs font-bold transition sm:text-sm ${
-                    knowsPatronymic === true
-                      ? "border-[#172B4D] bg-[#172B4D] text-white shadow-xs"
-                      : "border-stone-300 bg-white text-[#172B4D] hover:border-[#172B4D]"
-                  }`}
-                >
-                  {knowLabel}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={knowsPatronymic === false}
-                  onClick={() => {
-                    setKnowsPatronymic(false);
-                    setQuickPatronymic("");
-                  }}
-                  className={`flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition sm:text-sm ${
-                    knowsPatronymic === false
-                      ? "border-[#2A6F4E] bg-[#EEF7F2] text-[#1E4F38]"
-                      : "border-stone-300 bg-white text-slate-600 hover:border-slate-400 hover:text-[#172B4D]"
-                  }`}
-                >
-                  {dontKnowLabel}
-                </button>
-              </div>
-
-              {knowsPatronymic === true && (
-                <div className="pt-1">
+            {/* Birthplace & Birth Year (optional) */}
+            <div className="space-y-3 rounded-xl border border-stone-200 bg-[#FAF9F6] p-4">
+              <div className="grid gap-3 sm:grid-cols-[1fr_8.5rem]">
+                <div>
                   <label
-                    htmlFor="quick-step-patronymic"
-                    className="mb-1.5 block text-xs font-bold text-[#172B4D]"
+                    htmlFor="quick-step-place"
+                    className="mb-1.5 flex flex-wrap items-baseline gap-1.5 text-xs font-bold text-[#172B4D] sm:text-sm"
                   >
-                    {t.quickWizard.patronymicLabel}
+                    <span>{t.quickWizard.birthPlaceLabel}</span>
+                    <span className="text-[11px] font-normal text-slate-400">
+                      ({optionalTag})
+                    </span>
                   </label>
                   <input
-                    ref={patronymicInputRef}
-                    id="quick-step-patronymic"
-                    name="middleName"
+                    id="quick-step-place"
+                    name="birthPlace"
                     type="text"
                     autoComplete="off"
                     enterKeyHint="next"
-                    value={quickPatronymic}
-                    onChange={(e) => setQuickPatronymic(e.target.value)}
-                    placeholder={t.quickWizard.patronymicPlaceholder}
+                    value={quickPlace}
+                    aria-describedby="quick-step-place-hint"
+                    onChange={(e) => {
+                      setQuickPlace(e.target.value);
+                      if (stepError) setStepError(null);
+                    }}
+                    placeholder={t.quickWizard.birthPlacePlaceholder}
                     className="roots-input min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
                   />
                 </div>
-              )}
-            </fieldset>
-
-            {/* Question: Birthplace & Year (Знаю / Не знаю) */}
-            <fieldset className="space-y-3 rounded-xl border border-stone-200 bg-[#FAF9F6] p-4">
-              <div className="space-y-1">
-                <legend className="text-sm font-bold text-[#172B4D]">
-                  {t.quickWizard.step3Title}
-                </legend>
-                <p className="text-xs leading-relaxed text-slate-500">
-                  {t.quickWizard.step3Sub}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={knowsBirthPlace === true}
-                  onClick={() => {
-                    setKnowsBirthPlace(true);
-                    window.setTimeout(() => {
-                      placeInputRef.current?.focus();
-                    }, 30);
-                  }}
-                  className={`flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 text-xs font-bold transition sm:text-sm ${
-                    knowsBirthPlace === true
-                      ? "border-[#172B4D] bg-[#172B4D] text-white shadow-xs"
-                      : "border-stone-300 bg-white text-[#172B4D] hover:border-[#172B4D]"
-                  }`}
-                >
-                  {knowLabel}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={knowsBirthPlace === false}
-                  onClick={() => {
-                    setKnowsBirthPlace(false);
-                    setQuickPlace("");
-                    setQuickYear("");
-                  }}
-                  className={`flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition sm:text-sm ${
-                    knowsBirthPlace === false
-                      ? "border-[#2A6F4E] bg-[#EEF7F2] text-[#1E4F38]"
-                      : "border-stone-300 bg-white text-slate-600 hover:border-slate-400 hover:text-[#172B4D]"
-                  }`}
-                >
-                  {dontKnowLabel}
-                </button>
-              </div>
-
-              {knowsBirthPlace === true && (
-                <div className="space-y-3 pt-1">
-                  <div className="grid gap-3 sm:grid-cols-[1fr_7.5rem]">
-                    <div>
-                      <label
-                        htmlFor="quick-step-place"
-                        className="mb-1.5 block text-xs font-bold text-[#172B4D]"
-                      >
-                        {t.quickWizard.birthPlaceLabel}
-                      </label>
-                      <input
-                        ref={placeInputRef}
-                        id="quick-step-place"
-                        name="birthPlace"
-                        type="text"
-                        autoComplete="off"
-                        enterKeyHint="next"
-                        value={quickPlace}
-                        onChange={(e) => {
-                          setQuickPlace(e.target.value);
-                          if (stepError) setStepError(null);
-                        }}
-                        placeholder={t.quickWizard.birthPlacePlaceholder}
-                        className="roots-input min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="quick-step-year"
-                        className="mb-1.5 block text-xs font-bold text-slate-700"
-                      >
-                        {t.quickWizard.birthYearLabel}
-                      </label>
-                      <input
-                        id="quick-step-year"
-                        name="birthYear"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={4}
-                        autoComplete="off"
-                        enterKeyHint="done"
-                        value={quickYear}
-                        onChange={(e) =>
-                          setQuickYear(
-                            e.target.value.replace(/[^0-9]/g, "").slice(0, 4)
-                          )
-                        }
-                        placeholder={t.quickWizard.birthYearPlaceholder}
-                        className="roots-input min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Popular city chips */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {t.quickWizard.popularCities.map((city) => {
-                      const active =
-                        quickPlace.toLowerCase() === city.toLowerCase();
-                      return (
-                        <button
-                          key={city}
-                          type="button"
-                          onClick={() => {
-                            setQuickPlace(city);
-                            if (stepError) setStepError(null);
-                          }}
-                          className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                            active
-                              ? "border-[#172B4D] bg-[#172B4D] text-white"
-                              : "border-stone-200 bg-white text-slate-600 hover:border-[#B8873B] hover:text-[#172B4D]"
-                          }`}
-                        >
-                          {city}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div>
+                  <label
+                    htmlFor="quick-step-year"
+                    className="mb-1.5 flex flex-wrap items-baseline gap-1.5 text-xs font-bold text-[#172B4D] sm:text-sm"
+                  >
+                    <span>
+                      {locale === "ru"
+                        ? "Год рождения"
+                        : locale === "uk"
+                          ? "Рік народження"
+                          : "Birth year"}
+                    </span>
+                    <span className="text-[11px] font-normal text-slate-400">
+                      ({optionalTag})
+                    </span>
+                  </label>
+                  <input
+                    id="quick-step-year"
+                    name="birthYear"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    value={quickYear}
+                    aria-describedby="quick-step-place-hint"
+                    onChange={(e) =>
+                      setQuickYear(
+                        e.target.value.replace(/[^0-9]/g, "").slice(0, 4)
+                      )
+                    }
+                    placeholder={t.quickWizard.birthYearPlaceholder}
+                    className="roots-input min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-[#172B4D] placeholder-slate-400 focus:border-[#172B4D] focus:outline-none focus:ring-2 focus:ring-[#172B4D]/15"
+                  />
                 </div>
-              )}
-            </fieldset>
+              </div>
+
+              <p
+                id="quick-step-place-hint"
+                className="text-[11px] leading-relaxed text-slate-500"
+              >
+                {t.quickWizard.step3Sub}
+              </p>
+
+              {/* Popular city chips */}
+              <div className="flex flex-wrap gap-1.5">
+                {t.quickWizard.popularCities.map((city) => {
+                  const active =
+                    quickPlace.toLowerCase() === city.toLowerCase();
+                  return (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => {
+                        setQuickPlace(city);
+                        if (stepError) setStepError(null);
+                      }}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                        active
+                          ? "border-[#172B4D] bg-[#172B4D] text-white"
+                          : "border-stone-200 bg-white text-slate-600 hover:border-[#B8873B] hover:text-[#172B4D]"
+                      }`}
+                    >
+                      {city}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             {stepError && (
               <p role="alert" className="text-xs font-semibold text-rose-700">

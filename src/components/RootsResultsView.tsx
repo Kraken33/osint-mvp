@@ -35,6 +35,7 @@ import { DeepUpgradeView } from "@/components/DeepUpgradeView";
 import {
   GenealogyTimelineSection,
   PassportCoverageHookCard,
+  PathwaysBenefitsSection,
   RootsMapSection,
   SurnameCodeSection,
 } from "@/components/FreeValueSections";
@@ -48,9 +49,10 @@ import type {
 } from "@/lib/payments/lavaClient";
 import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
 import { downloadTreeAsGedcom } from "@/lib/tree/gedcomExport";
-import type {
-  DeepArchiveAddon,
-  DeepResearchJobState,
+import {
+  hasPersonAnyName,
+  type DeepArchiveAddon,
+  type DeepResearchJobState,
   FamilyTreeState,
   FullDossierAddon,
   LeadMatchStrength,
@@ -332,6 +334,12 @@ export function RootsResultsView({
     fullReport?.intent ?? teaser.intent ?? "citizenship";
   const isGenealogy = intent === "genealogy";
   const isQuickMode = (fullReport?.entryMode ?? teaser.entryMode) === "quick";
+  const filledTreePeopleCount = tree
+    ? Object.values(tree).filter(hasPersonAnyName).length
+    : 0;
+  const canDownloadTree = Boolean(
+    tree && !isQuickMode && filledTreePeopleCount >= 3
+  );
   const isPaidTier = tier === "deep_archive" || tier === "full_dossier";
   const isJobActive =
     deepJob.status === "queued" || deepJob.status === "running";
@@ -495,6 +503,25 @@ export function RootsResultsView({
     observer.observe(node);
     return () => observer.disconnect();
   }, [isPaidTier, isJobActive, screenMode, locale, scanId, intent, teaser.totalLeads]);
+
+  // Track when a paid Deep Research report is viewed in its completed state
+  const readyViewedRef = useRef(false);
+  useEffect(() => {
+    if (
+      !isPaidTier ||
+      deepJob.status !== "completed" ||
+      readyViewedRef.current
+    ) {
+      return;
+    }
+    readyViewedRef.current = true;
+    trackEvent("deep_report_ready_viewed", {
+      locale,
+      scanId,
+      tier,
+      intent,
+    });
+  }, [isPaidTier, deepJob.status, locale, scanId, tier, intent]);
 
   const handleSendFreeReportEmail = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -667,6 +694,37 @@ export function RootsResultsView({
   const formattedTotalMatches = `${totalOpenMatches.toLocaleString(numberLocale)}${
     totalOpenMatchesPlus ? "+" : ""
   }`;
+  const formatArchiveRecordWord = (count: number, hasPlus: boolean): string => {
+    if (locale === "en") return count === 1 && !hasPlus ? "record" : "records";
+    if (hasPlus) return locale === "uk" ? "записів" : "записей";
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (locale === "uk") {
+      if (mod10 === 1 && mod100 !== 11) return "запис";
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "записи";
+      return "записів";
+    }
+    if (mod10 === 1 && mod100 !== 11) return "запись";
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "записи";
+    return "записей";
+  };
+  const formattedMatchesWithUnit = `${formattedTotalMatches} ${formatArchiveRecordWord(
+    totalOpenMatches,
+    totalOpenMatchesPlus
+  )}`;
+  const openArchiveStats = fullReport?.openArchiveStats ?? [];
+  const rawExecutiveSummary = fullReport?.executiveSummary?.trim() ?? "";
+  const isStaleCountSummary =
+    openArchiveStats.length > 0 &&
+    /найдено\s+\d+\s+реальных\s+записей|знайдено\s+\d+\s+реальних\s+записів|found\s+\d+\s+real\s+leads/i.test(
+      rawExecutiveSummary
+    );
+  const displayExecutiveSummary =
+    !isStaleCountSummary && rawExecutiveSummary
+      ? rawExecutiveSummary
+      : hasFindings && countriesReadable
+        ? t.foundSubtitle(countriesReadable)
+        : t.noLeadsSubtitle;
   const remainingMatchesCount = Math.max(
     0,
     totalOpenMatches - shownOpenLeadsCount
@@ -691,8 +749,6 @@ export function RootsResultsView({
       totalOpenMatches - INITIAL_VISIBLE_LEADS
     )
   );
-
-  const openArchiveStats = fullReport?.openArchiveStats ?? [];
 
   const handleOpenLeadsShowMore = async () => {
     if (isPaidTier) {
@@ -777,7 +833,7 @@ export function RootsResultsView({
   );
   const lockedPortalItems = LOCKED_PORTAL_PREVIEWS.filter(
     (item) => !freeDeepLinkIds.has(item.deepLinkId)
-  ).slice(0, 6);
+  );
   const primarySurnameVariant = fullReport?.surnameVariants?.[0];
   const fallbackPreviewSurname =
     teaser.surnamesAnalyzed[0] ||
@@ -1020,10 +1076,7 @@ export function RootsResultsView({
         </h2>
 
         <p className="mt-2 text-sm leading-relaxed text-slate-700">
-          {fullReport?.executiveSummary ||
-            (hasFindings && countriesReadable
-              ? t.foundSubtitle(countriesReadable)
-              : t.noLeadsSubtitle)}
+          {displayExecutiveSummary}
         </p>
 
         {fullReport?.familyStory && (
@@ -1049,36 +1102,6 @@ export function RootsResultsView({
             })}
           </div>
         )}
-
-        {/* Summary Counters */}
-        <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
-          <div className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-2.5 text-center sm:p-4">
-            <div className="text-xl font-bold text-[#2A6F4E] sm:text-2xl">
-              {openArchiveStats.length > 0
-                ? formattedTotalMatches
-                : teaser.totalLeads}
-            </div>
-            <div className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
-              {t.statRelatives}
-            </div>
-          </div>
-          <div className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-2.5 text-center sm:p-4">
-            <div className="text-xl font-bold text-[#172B4D] sm:text-2xl">
-              {teaser.totalSourcesChecked}
-            </div>
-            <div className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
-              {t.statRecords}
-            </div>
-          </div>
-          <div className="rounded-xl border border-stone-200 bg-[#F8F7F4] p-2.5 text-center sm:p-4">
-            <div className="text-xl font-bold text-[#B8873B] sm:text-2xl">
-              {teaser.matchedCountries.length}
-            </div>
-            <div className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
-              {t.statCountries}
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* 3+. CORE REPORT SECTIONS IN HIGH-CONVERSION ORDER */}
@@ -1092,7 +1115,7 @@ export function RootsResultsView({
                   <Archive className="h-4 w-4 text-[#2A6F4E]" aria-hidden="true" />
                   <span>
                     {openArchiveStats.length > 0
-                      ? fv.openMatchesHeading(formattedTotalMatches)
+                      ? fv.openMatchesHeading(formattedMatchesWithUnit)
                       : t.leadsSectionTitle}
                   </span>
                   {openArchiveStats.length === 0 && (
@@ -1401,32 +1424,7 @@ export function RootsResultsView({
             </div>
           )}
 
-          {/* 4. COMPACT PASSPORT COVERAGE HOOK (~10% open sources -> check gated archives) */}
-          {!isGenealogy && !isPaidTier && !isJobActive && (
-            <PassportCoverageHookCard
-              locale={locale}
-              matchedCountries={teaser.matchedCountries}
-              onCheckClosedArchives={(selectedCountry) => {
-                trackEvent("pathway_upgrade_clicked", {
-                  locale,
-                  scanId,
-                  intent,
-                  country: selectedCountry,
-                });
-                if (onConfirmUnlock) {
-                  openInlineUpgrade({
-                    hasDocs: false,
-                    context: "passports",
-                    targetCountry: selectedCountry,
-                  });
-                } else {
-                  onOpenUnlock("full_dossier");
-                }
-              }}
-            />
-          )}
-
-          {/* 5. INTERACTIVE LIGHT MAP (Entered Ancestors + Geocoded Open-Archive Locations) */}
+          {/* 4. INTERACTIVE LIGHT MAP (Value Before Ask: show map + borders + pathways BEFORE gated-countries prompt) */}
           {fullReport.geocodedPlaces &&
             fullReport.geocodedPlaces.length > 0 && (
               <RootsMapSection
@@ -1436,7 +1434,7 @@ export function RootsResultsView({
               />
             )}
 
-          {/* 6. DETAILED HISTORICAL BORDER MATCHES (directly below the map) */}
+          {/* 5. DETAILED HISTORICAL BORDER MATCHES (directly below the map) */}
           {!isGenealogy && fullReport.borderFindings.length > 0 && (
             <div className="space-y-3">
               <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D] sm:text-lg">
@@ -1473,6 +1471,61 @@ export function RootsResultsView({
                 })}
               </div>
             </div>
+          )}
+
+          {/* 6. MATCHED CITIZENSHIP & RESIDENCY PATHWAYS (Aha Moment: concrete programs & benefits) */}
+          {!isGenealogy &&
+            fullReport.freePathwayPreviews &&
+            fullReport.freePathwayPreviews.length > 0 && (
+              <PathwaysBenefitsSection
+                locale={locale}
+                pathways={fullReport.freePathwayPreviews}
+                onExploreDeep={
+                  !isPaidTier && !isJobActive
+                    ? () => {
+                        trackEvent("pathway_upgrade_clicked", {
+                          locale,
+                          scanId,
+                          intent,
+                          source: "pathways_section",
+                        });
+                        if (onConfirmUnlock) {
+                          openInlineUpgrade({
+                            hasDocs: false,
+                            preferred: "full_dossier",
+                          });
+                        } else {
+                          onOpenUnlock("full_dossier");
+                        }
+                      }
+                    : undefined
+                }
+              />
+            )}
+
+          {/* 7. COMPACT PASSPORT COVERAGE HOOK (~10% open sources -> check gated archives, placed AFTER full free value) */}
+          {!isGenealogy && !isPaidTier && !isJobActive && (
+            <PassportCoverageHookCard
+              locale={locale}
+              matchedCountries={teaser.matchedCountries}
+              onCheckClosedArchives={(selectedCountry) => {
+                trackEvent("pathway_upgrade_clicked", {
+                  locale,
+                  scanId,
+                  intent,
+                  country: selectedCountry,
+                });
+                if (onConfirmUnlock) {
+                  openInlineUpgrade({
+                    hasDocs: false,
+                    context: "passports",
+                    targetCountry: selectedCountry,
+                  });
+                } else {
+                  onOpenUnlock("full_dossier");
+                }
+              }}
+            />
           )}
 
           {isGenealogy && (
@@ -1889,7 +1942,7 @@ export function RootsResultsView({
 
       {/* Footer Actions */}
       <div className="flex flex-col items-stretch justify-center gap-2.5 pt-2 sm:flex-row sm:items-center sm:gap-3 print:hidden">
-        {tree && (
+        {canDownloadTree && tree && (
           <button
             type="button"
             onClick={() => {

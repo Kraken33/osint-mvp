@@ -25,15 +25,16 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://rootsradar.cc"
   ),
   title:
-    "Roots Radar — Check If Your Family Roots Qualify for an EU Passport or Residency",
+    "Roots Radar — Проверьте право на паспорт ЕС и ВНЖ по корням за 60 секунд",
   description:
-    "Enter the family names you remember in a simple family tree and check citizenship or residence permit leads across Poland, Latvia, Germany, Lithuania, Romania, and Israel.",
+    "Бесплатная проверка семейных корней по историческим границам 1918–1945 гг. и открытым архивам: Польша, Германия, Румыния, Латвия, Литва и Израиль. Без справок и подписок.",
   openGraph: {
     siteName: "Roots Radar",
+    locale: "ru_RU",
     title:
-      "Roots Radar — Check If Your Family Roots Qualify for an EU Passport or Residency",
+      "Roots Radar — Проверьте право на паспорт ЕС и ВНЖ по корням за 60 секунд",
     description:
-      "Scan historical borders and public archives in 60 seconds to discover EU or Israeli citizenship-by-descent leads.",
+      "Введите фамилию или город предка до 1945 года и за минуту получите карту исторических границ, архивные записи и подходящие программы гражданства ЕС.",
     type: "website",
   },
 };
@@ -45,7 +46,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="ru"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-dvh flex flex-col bg-[#F8F7F4] text-[#172B4D] archival-bg">

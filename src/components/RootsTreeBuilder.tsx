@@ -464,7 +464,7 @@ export function RootsTreeBuilder({
               <span>{t.tree.fillExample}</span>
             </button>
 
-            {stats.filledCount > 0 && (
+            {stats.filledCount >= 3 && (
               <button
                 type="button"
                 onClick={() => {

@@ -344,19 +344,28 @@ export function SurnameCodeSection({
     }
   };
 
+  const compactHeading =
+    locale === "ru"
+      ? "Архивные написания фамилии"
+      : locale === "uk"
+        ? "Архівні написання прізвища"
+        : "Archival surname spellings";
+
+  const compactCopyLabel =
+    locale === "ru"
+      ? "Копировать"
+      : locale === "uk"
+        ? "Копіювати"
+        : "Copy";
+
   return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D] sm:text-lg">
-          <BookOpen className="h-4 w-4 text-[#B8873B]" aria-hidden="true" />
-          <span>{fv.surnameCodeTitle}</span>
-        </h3>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
-          {fv.surnameCodeSub}
-        </p>
+    <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3.5 shadow-2xs">
+      <div className="flex items-center gap-1.5 text-xs font-bold text-[#172B4D] sm:text-sm">
+        <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#B8873B]" aria-hidden="true" />
+        <h3>{compactHeading}</h3>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="mt-2.5 divide-y divide-stone-100">
         {items.slice(0, 4).map((item) => {
           const signal = signalBySurname.get(item.surname.toLowerCase());
           const allSpellings = Array.from(
@@ -367,80 +376,72 @@ export function SurnameCodeSection({
           return (
             <div
               key={item.surname}
-              className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"
+              className="space-y-1.5 py-2 first:pt-0 last:pb-0"
             >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-base font-extrabold text-[#172B4D]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-bold text-[#172B4D]">
                     {item.surname}
                   </span>
                   {signal && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#8A6120]">
-                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#B8873B]/35 bg-[#FDF8EE] px-2 py-0.5 text-[10px] font-semibold text-[#8A6120]">
+                      <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                       {signal.origin}
                     </span>
                   )}
-                </div>
-
-                {signal && (
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                    {signal.reason}
-                  </p>
-                )}
-
-                {signal && signal.countries.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {signal.countries.map((c) => {
+                  {signal &&
+                    signal.countries.map((c) => {
                       const meta = COUNTRY_META[c];
                       return (
                         <span
                           key={c}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.accent}`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.accent}`}
                         >
                           {meta.flag} {meta.names[locale]}
                         </span>
                       );
                     })}
-                  </div>
+                </div>
+
+                {allSpellings.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(item.surname, allSpellings.join(", "))
+                    }
+                    className="icon-hit-target inline-flex !min-h-0 items-center gap-1 rounded-md border border-stone-200 bg-[#F8F7F4] px-2 py-1 text-[11px] font-semibold text-[#172B4D] transition hover:border-[#172B4D]"
+                  >
+                    {isCopied ? (
+                      <>
+                        <Check className="h-3 w-3 text-[#2A6F4E]" aria-hidden="true" />
+                        <span>{fv.copiedVariantsBtn}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>{compactCopyLabel}</span>
+                      </>
+                    )}
+                  </button>
                 )}
               </div>
 
+              {signal && (
+                <p className="text-[11px] leading-snug text-slate-600">
+                  {signal.reason}
+                </p>
+              )}
+
               {allSpellings.length > 0 && (
-                <div className="mt-3 border-t border-stone-100 pt-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-slate-500">
-                      {fv.archiveSpellingsLabel}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(item.surname, allSpellings.join(", "))
-                      }
-                      className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-[#F8F7F4] px-2 py-0.5 text-[11px] font-semibold text-[#172B4D] transition hover:border-[#172B4D]"
+                <div className="flex flex-wrap gap-1.5">
+                  {allSpellings.map((sp) => (
+                    <span
+                      key={sp}
+                      className="rounded-md border border-stone-200 bg-[#F8F7F4] px-2 py-0.5 font-mono text-xs text-[#172B4D]"
                     >
-                      {isCopied ? (
-                        <>
-                          <Check className="h-3 w-3 text-[#2A6F4E]" aria-hidden="true" />
-                          <span>{fv.copiedVariantsBtn}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" aria-hidden="true" />
-                          <span>{fv.copyVariantsBtn}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {allSpellings.map((sp) => (
-                      <span
-                        key={sp}
-                        className="rounded-md border border-stone-200 bg-[#F8F7F4] px-2 py-0.5 font-mono text-xs text-[#172B4D]"
-                      >
-                        {sp}
-                      </span>
-                    ))}
-                  </div>
+                      {sp}
+                    </span>
+                  ))}
                 </div>
               )}
             </div>

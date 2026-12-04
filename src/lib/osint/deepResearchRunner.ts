@@ -1,3 +1,4 @@
+import { sendDeepReportReadyEmail } from "@/lib/email/resendClient";
 import { selectRegionalArchiveContext } from "@/lib/knowledge/regionalArchives";
 import {
   reportApiFailure,
@@ -1565,13 +1566,24 @@ export async function triggerDeepResearchJob(
           stageLabel: stageText(latest.locale, "done"),
           completedAt: Date.now(),
         });
+        if (latest.email) {
+          await sendDeepReportReadyEmail({
+            to: latest.email,
+            scanId,
+            tier: "deep_archive",
+            locale: latest.locale,
+            lettersCount: deepArchive?.personalizedLetters.length ?? 0,
+            townsCount: deepArchive?.townHistories.length ?? 0,
+          }).catch(() => undefined);
+        }
         return;
       }
 
       // Stage 2: Full Citizenship Dossier (€15)
       const refreshed = (await getTreeScan(scanId)) ?? latest;
-      if (!refreshed.fullDossierAddon || hasNewUserInput) {
-        await executeFullDossierStage(refreshed, deepArchive);
+      let fullDossier = refreshed.fullDossierAddon;
+      if (!fullDossier || hasNewUserInput) {
+        fullDossier = await executeFullDossierStage(refreshed, deepArchive);
       }
 
       await updateTreeScanDeepJob(scanId, {
@@ -1581,6 +1593,18 @@ export async function triggerDeepResearchJob(
         stageLabel: stageText(refreshed.locale, "done"),
         completedAt: Date.now(),
       });
+      const recipientEmail = refreshed.email || latest.email;
+      if (recipientEmail) {
+        await sendDeepReportReadyEmail({
+          to: recipientEmail,
+          scanId,
+          tier: "full_dossier",
+          locale: refreshed.locale,
+          lettersCount: deepArchive?.personalizedLetters.length ?? 0,
+          townsCount: deepArchive?.townHistories.length ?? 0,
+          pathwaysCount: fullDossier?.pathwayAudits.length ?? 0,
+        }).catch(() => undefined);
+      }
     } catch (err) {
       await reportServerException(err, {
         source: "deep_research_job",

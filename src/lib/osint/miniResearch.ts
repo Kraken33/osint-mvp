@@ -719,11 +719,17 @@ function buildDeterministicFallback(params: {
     }));
 
   const executiveSummary =
-    locale === "ru"
-      ? `Проверены открытые архивы (OpenList, WikiTree и поисковый индекс европейских архивов): найдено ${leads.length} реальных записей и ${borderFindings.length} совпадений по историческим границам 1918–1945 гг.`
-      : locale === "uk"
-        ? `Перевірено відкриті архіви (OpenList, WikiTree та пошуковий індекс європейських архівів): знайдено ${leads.length} реальних записів і ${borderFindings.length} збігів за історичними кордонами 1918–1945 рр.`
-        : `Checked live public archives (OpenList, WikiTree, and indexed European archival portals): found ${leads.length} real leads and ${borderFindings.length} historical 1918–1945 border matches.`;
+    borderFindings.length > 0
+      ? locale === "ru"
+        ? "Проверены открытые архивы (GWAR, OpenList, WikiTree) и исторические границы 1918–1945 гг. Ниже собраны наиболее релевантные архивные записи, карта регионов и подходящие направления."
+        : locale === "uk"
+          ? "Перевірено відкриті архіви (GWAR, OpenList, WikiTree) та історичні кордони 1918–1945 рр. Нижче зібрано найбільш релевантні записи, мапу регіонів і можливі напрямки."
+          : "Checked live public archives (GWAR, OpenList, WikiTree) and 1918–1945 historical borders. Below are the most relevant archival records, your regional map, and matching pathways."
+      : locale === "ru"
+        ? "Проверены открытые архивы (GWAR, OpenList, WikiTree) и фамильные сигналы. Ниже собраны наиболее релевантные записи и варианты архивных написаний фамилии."
+        : locale === "uk"
+          ? "Перевірено відкриті архіви (GWAR, OpenList, WikiTree) та прізвищні сигнали. Нижче зібрано найбільш релевантні записи й варіанти архівних написань прізвища."
+          : "Checked live public archives (GWAR, OpenList, WikiTree) and surname signals. Below are the most relevant records and archival surname spelling variants.";
 
   return { executiveSummary, leads, archiveGuides };
 }
@@ -984,7 +990,7 @@ STRICT RULES (NEVER VIOLATE):
 5. LANGUAGE: Write ALL descriptive text fields (executiveSummary, familyStory, townContexts, relationNote, summary, citizenshipHint, archiveName, recordsHeld, howToSearch) in ${languageNameForLocale(locale)}.
 6. Output valid JSON matching this schema:
 {
-  "executiveSummary": "2-3 concise, concrete sentences summarizing what real evidence we already found in public archives and historical borders for this family.",
+  "executiveSummary": "1-2 concise, qualitative sentences summarizing the matched countries, historical regions, and types of archival evidence found. IMPORTANT: Do NOT mention any specific total count of records (the UI displays exact archive totals separately).",
   "familyStory": "2-3 rich, readable sentences connecting the surnames, places, and historical era into a coherent roots narrative.",
   "townContexts": [
     {

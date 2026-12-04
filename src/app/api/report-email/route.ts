@@ -4,7 +4,7 @@ import { COUNTRY_META } from "@/lib/i18n/translations";
 import { checkRateLimit, getClientIp } from "@/lib/security/rateLimit";
 import { readJsonBodyWithLimit } from "@/lib/security/requestValidation";
 import { isValidUuid } from "@/lib/security/urlSafety";
-import { getTreeScan } from "@/lib/store/treeScanStore";
+import { getTreeScan, saveTreeScanEmail } from "@/lib/store/treeScanStore";
 import type { Locale } from "@/lib/types";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -75,6 +75,9 @@ export async function POST(req: Request) {
         { status: 404, headers: NO_STORE_HEADERS }
       );
     }
+
+    // Persist lead email on tree_scans so saved-report leads are retained
+    await saveTreeScanEmail(scanId, email);
 
     const countries = (scan.teaser.matchedCountries ?? []).map(
       (code) => COUNTRY_META[code]?.names[locale] ?? code

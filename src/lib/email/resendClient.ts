@@ -495,3 +495,242 @@ export async function sendFreeReportEmail(
     return { sent: false, skippedReason: "network_error" };
   }
 }
+
+export interface SendDeepReportReadyEmailParams {
+  to: string;
+  scanId: string;
+  tier: Exclude<PaidReportTier, "basic">;
+  locale: Locale;
+  lettersCount: number;
+  townsCount: number;
+  pathwaysCount?: number;
+}
+
+function buildDeepReadyEmailContent(params: {
+  reportUrl: string;
+  tier: Exclude<PaidReportTier, "basic">;
+  locale: Locale;
+  lettersCount: number;
+  townsCount: number;
+  pathwaysCount: number;
+  supportEmail?: string;
+}): { subject: string; html: string; text: string } {
+  const {
+    reportUrl,
+    tier,
+    locale,
+    lettersCount,
+    townsCount,
+    pathwaysCount,
+    supportEmail,
+  } = params;
+  const isFullDossier = tier === "full_dossier";
+
+  const copy =
+    locale === "ru"
+      ? {
+          badge: isFullDossier
+            ? "Полное досье готово"
+            : "Глубокий архивный отчёт готов",
+          subject: isFullDossier
+            ? "Ваше полное досье Roots Radar готово к просмотру"
+            : "Ваши архивные фонды и письма-запросы Roots Radar готовы",
+          heading: "Глубокое исследование завершено",
+          intro: isFullDossier
+            ? `Ваше полное досье готово: подготовлено писем в архивы — ${lettersCount}, разобрано населённых пунктов и фондов — ${townsCount}, программ гражданства и ВНЖ в аудите 2026 — ${pathwaysCount}. Вы можете открыть отчёт и сохранить PDF-версию.`
+            : `Ваш глубокий архивный отчёт готов: подготовлено готовых писем-запросов — ${lettersCount}, разобрано населённых пунктов и фондов — ${townsCount}. Откройте отчёт, чтобы скопировать письма и перейти к 7 закрытым базам.`,
+          cta: "Открыть готовый отчёт",
+          upgradeHint: !isFullDossier
+            ? "Нужен правовой аудит по законам 2026 года, проверка ограничений и пошаговый маршрут в PDF? Внутри отчёта можно обновиться до Полного досье, доплатив только разницу +€10."
+            : "Совет: сохраните PDF-версию через кнопку печати внутри отчёта, чтобы удобно показать досье родным или профильному юристу.",
+          footer: supportEmail
+            ? `Есть вопросы по найденным архивам? Ответьте на это письмо или напишите на ${supportEmail}.`
+            : "Это автоматическое уведомление о готовности вашего оплаченного отчёта Roots Radar.",
+        }
+      : locale === "uk"
+        ? {
+            badge: isFullDossier
+              ? "Повне досьє готове"
+              : "Глибокий архівний звіт готовий",
+            subject: isFullDossier
+              ? "Ваше повне досьє Roots Radar готове до перегляду"
+              : "Ваші архівні фонди й листи-запити Roots Radar готові",
+            heading: "Глибоке дослідження завершено",
+            intro: isFullDossier
+              ? `Ваше повне досьє готове: підготовлено листів до архівів — ${lettersCount}, розібрано населених пунктів і фондів — ${townsCount}, програм громадянства в аудиті 2026 — ${pathwaysCount}. Ви можете відкрити звіт і зберегти PDF.`
+              : `Ваш глибокий архівний звіт готовий: підготовлено готових листів-запитів — ${lettersCount}, розібрано населених пунктів і фондів — ${townsCount}. Відкрийте звіт, щоб скопіювати листи й перейти до 7 закритих баз.`,
+            cta: "Відкрити готовий звіт",
+            upgradeHint: !isFullDossier
+              ? "Потрібен правовий аудит за законами 2026 року та покроковий маршрут у PDF? Усередині звіту можна оновитися до Повного досьє, доплативши лише різницю +€10."
+              : "Порада: збережіть PDF-версію через кнопку друку всередині звіту, щоб показати досьє рідним або профільному юристу.",
+            footer: supportEmail
+              ? `Маєте запитання щодо архівів? Дайте відповідь на цей лист або напишіть на ${supportEmail}.`
+              : "Це автоматичне сповіщення про готовність вашого оплаченого звіту Roots Radar.",
+          }
+        : {
+            badge: isFullDossier
+              ? "Full Dossier Ready"
+              : "Deep Archive Report Ready",
+            subject: isFullDossier
+              ? "Your Roots Radar Full Citizenship Dossier is ready"
+              : "Your Roots Radar archive fonds & inquiry letters are ready",
+            heading: "Your deep archival research is complete",
+            intro: isFullDossier
+              ? `Your Full Citizenship Dossier is ready: ${lettersCount} archive inquiry letter(s) drafted, ${townsCount} ancestral town(s)/fonds mapped, and ${pathwaysCount} citizenship pathway(s) audited under 2026 rules. Open your report to review or print your PDF.`
+              : `Your Deep Archive report is ready: ${lettersCount} archive inquiry letter(s) drafted and ${townsCount} ancestral town(s)/fonds mapped. Open your report to copy your letters and access all 7 pre-filled gated databases.`,
+            cta: "Open Completed Report",
+            upgradeHint: !isFullDossier
+              ? "Want a 2026 legal eligibility & blocker audit plus a printable PDF filing roadmap? You can upgrade inside your report at any time for only the +€10 difference."
+              : "Tip: save a printable PDF copy directly from your report to share with relatives or a licensed immigration attorney.",
+            footer: supportEmail
+              ? `Questions about your archive results? Reply to this email or contact ${supportEmail}.`
+              : "This is an automated notification that your Roots Radar deep research report is ready.",
+          };
+
+  const safeUrl = escapeHtml(reportUrl);
+  const html = `<!doctype html>
+<html lang="${locale}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(copy.subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f6f3ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1b1f2a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f6f3ee;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e6e0d5;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:22px 28px;background-color:#172b4d;color:#ffffff;">
+              <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#e4b865;font-weight:700;">Roots Radar</div>
+              <div style="margin-top:6px;font-size:20px;font-weight:700;line-height:1.3;">${escapeHtml(copy.heading)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 28px;">
+              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:#eef7f2;color:#1e4f38;font-size:12px;font-weight:700;margin-bottom:14px;">
+                ${escapeHtml(copy.badge)}
+              </div>
+              <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#2c3242;">${escapeHtml(copy.intro)}</p>
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 20px;">
+                <tr>
+                  <td style="border-radius:10px;background-color:#172b4d;">
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+                      ${escapeHtml(copy.cta)} &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 14px;padding:12px 14px;border-radius:10px;background-color:#faf8f4;border:1px solid #e6e0d5;font-size:13px;line-height:1.55;color:#4f5666;">${escapeHtml(copy.upgradeHint)}</p>
+              <p style="margin:0;font-size:12px;word-break:break-all;color:#172b4d;"><a href="${safeUrl}" style="color:#172b4d;">${safeUrl}</a></p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px;border-top:1px solid #eee8dd;background-color:#faf8f4;font-size:12px;line-height:1.5;color:#6c7382;">
+              ${escapeHtml(copy.footer)}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    copy.heading,
+    "",
+    copy.intro,
+    "",
+    `${copy.cta}: ${reportUrl}`,
+    "",
+    copy.upgradeHint,
+    "",
+    copy.footer,
+  ].join("\n");
+
+  return { subject: copy.subject, html, text };
+}
+
+/**
+ * Sends a notification email once background Deep Research finishes so buyers who closed the tab return to their completed dossier.
+ */
+export async function sendDeepReportReadyEmail(
+  params: SendDeepReportReadyEmailParams
+): Promise<SendEmailResult> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    return { sent: false, skippedReason: "resend_not_configured" };
+  }
+
+  const to = params.to.trim();
+  if (!to || !to.includes("@")) {
+    return { sent: false, skippedReason: "invalid_recipient" };
+  }
+
+  const from = process.env.RESEND_FROM_EMAIL?.trim() || DEFAULT_FROM;
+  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || undefined;
+  const reportUrl = `${resolveSiteOrigin()}/report/${encodeURIComponent(params.scanId)}`;
+  const { subject, html, text } = buildDeepReadyEmailContent({
+    reportUrl,
+    tier: params.tier,
+    locale: params.locale,
+    lettersCount: params.lettersCount,
+    townsCount: params.townsCount,
+    pathwaysCount: params.pathwaysCount ?? 0,
+    supportEmail,
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+
+  try {
+    const res = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `roots-ready-${params.scanId}-${params.tier}`,
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        ...(supportEmail ? { reply_to: supportEmail } : {}),
+        subject,
+        html,
+        text,
+      }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      reportApiFailure({
+        provider: "resend",
+        operation: "send_deep_ready_email",
+        statusCode: res.status,
+        detail: errBody.slice(0, 220) || `HTTP ${res.status}`,
+        tier: params.tier,
+        scanId: params.scanId,
+        severity: "warning",
+      });
+      return { sent: false, skippedReason: `http_${res.status}` };
+    }
+
+    const data = (await res.json().catch(() => ({}))) as { id?: string };
+    return { sent: true, emailId: data.id };
+  } catch (err) {
+    clearTimeout(timer);
+    reportApiFailure({
+      provider: "resend",
+      operation: "send_deep_ready_email",
+      error: err,
+      tier: params.tier,
+      scanId: params.scanId,
+      severity: "warning",
+    });
+    return { sent: false, skippedReason: "network_error" };
+  }
+}

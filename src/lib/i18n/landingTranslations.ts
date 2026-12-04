@@ -346,7 +346,7 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
         {
           question: "Is it free to check my roots?",
           answer:
-            "Yes. Building your tree, running the scan, and seeing which countries match your family are free. Only unlocking the full detailed relative cards and archive sources is an optional one-time €5—never a subscription.",
+            "Yes. Checking your ancestors, viewing the 1918–1945 border map, surname archival spellings, and open-archive records with source links is 100% free. Optional one-time packages (€5 Deep Archive + Letters or €15 Full Citizenship Dossier) add gated archive queries, regional metric-book fonds, ready-to-send letters, document OCR, and a 2026 legal roadmap — with no subscriptions.",
         },
         {
           question: "Does this replace an immigration lawyer?",
@@ -583,7 +583,7 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
         {
           question: "Проверка корней бесплатная?",
           answer:
-            "Да. Сборка дерева, сканирование и просмотр найденных стран бесплатны. Разовая оплата €5 предлагается только по желанию, если вы решите открыть подробные карточки с именами и архивами — без каких-либо подписок.",
+            "Да. Проверка предков, интерактивная карта границ 1918–1945 гг., варианты написания фамилии и найденные записи в открытых архивах со ссылками — 100% бесплатно. Платные разовые пакеты (€5 «Архивный поиск + Письма» и €15 «Полное досье») нужны только по желанию, если вам требуются 7 закрытых баз, точные областные фонды, готовые письма в архивы, расшифровка справок и правовой аудит 2026 — без подписок.",
         },
         {
           question: "Заменяет ли этот сервис иммиграционного юриста?",
@@ -821,7 +821,7 @@ export const LANDING_TRANSLATIONS: Record<Locale, LandingTranslations> = {
         {
           question: "Перевірка коріння безкоштовна?",
           answer:
-            "Так. Побудова дерева, сканування та перегляд знайдених країн безкоштовні. Разова оплата €5 пропонується лише за бажанням, якщо ви вирішите відкрити детальні картки з іменами й архівами — без жодних підписок.",
+            "Так. Перевірка предків, інтерактивна мапа кордонів 1918–1945 рр., варіанти написання прізвища та знайдені записи у відкритих архівах із посиланнями — 100% безкоштовно. Платні разові пакети (€5 «Архівний пошук + Листи» та €15 «Повне досьє») потрібні лише за бажанням, якщо вам потрібні 7 закритих баз, точні обласні фонди, готові листи до архівів, розшифровка довідок і правовий аудит 2026 — без підписок.",
         },
         {
           question: "Чи замінює цей сервіс імміграційного юриста?",

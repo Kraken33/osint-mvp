@@ -269,7 +269,7 @@ export default function HistoricalMap({
 
         <div
           ref={containerRef}
-          className="h-72 w-full overflow-hidden rounded-xl border border-stone-200 bg-[#F2F0EA] sm:h-80"
+          className="relative z-0 isolate h-72 w-full overflow-hidden rounded-xl border border-stone-200 bg-[#F2F0EA] sm:h-80"
         />
 
         {/* Map Legend */}
@@ -322,7 +322,7 @@ export default function HistoricalMap({
 
       <div
         ref={containerRef}
-        className="h-72 w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-900 sm:h-80"
+        className="relative z-0 isolate h-72 w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-900 sm:h-80"
       />
 
       {/* Matched Border Pills */}

@@ -119,7 +119,7 @@ export function UnlockDialog({
       return initialSelectedTier;
     }
     if (currentTier === "deep_archive") return "full_dossier";
-    return "deep_archive";
+    return "full_dossier";
   })();
 
   const [selectedTier, setSelectedTier] = useState<PaidReportTier>(defaultTier);
