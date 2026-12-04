@@ -14,11 +14,16 @@ import {
   buildDeviceCookieHeader,
   checkFreeScanQuota,
   computeTreeHash,
+  DAILY_FREE_SCAN_LIMIT,
   findRecentScanForOwnerTree,
   getCachedTreeScanResult,
   isBuiltInExampleTreeHash,
+  PAID_DAILY_SCAN_LIMIT,
   recordFreeScanUsage,
+  resolveActiveScanPass,
   resolveDeviceCookie,
+  SCAN_PASS_DURATION_DAYS,
+  SCAN_PASS_PRICE_EUR,
   setCachedTreeScanResult,
   type FreeScanLimitCode,
 } from "@/lib/security/scanQuota";
@@ -47,22 +52,34 @@ const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 function isLocalTestingEnv(): boolean {
   // Strictly allow unlimited scans only in local development (`pnpm dev`),
   // never in production builds (VPS / reverse proxy safe).
+  // Set FORCE_QUOTA_IN_DEV=1 locally to test the limit-reached paywall end-to-end.
+  if (process.env.FORCE_QUOTA_IN_DEV === "1") return false;
   return process.env.NODE_ENV !== "production";
 }
 
 function buildQuotaErrorMessage(
   locale: Locale,
   code: FreeScanLimitCode,
-  limit: number
+  limit: number,
+  isPaidPass = false
 ): string {
   if (code === "DAILY_FREE_LIMIT_REACHED") {
+    if (isPaidPass) {
+      if (locale === "ru") {
+        return `Вы использовали все ${limit} проверок по расширенному пакету за последние 24 часа. Лимит обновится автоматически через сутки.`;
+      }
+      if (locale === "uk") {
+        return `Ви використали всі ${limit} перевірок за розширеним пакетом за останні 24 години. Ліміт оновиться автоматично через добу.`;
+      }
+      return `You have used all ${limit} Scan Pass searches for the last 24 hours. Your daily allowance resets automatically tomorrow.`;
+    }
     if (locale === "ru") {
-      return `Вы использовали ${limit} бесплатных скана за последние 24 часа. Откройте ваш сохранённый отчёт, чтобы перейти к глубокому поиску (€5), или вернитесь завтра.`;
+      return `Вы использовали ${limit} бесплатных проверки за последние 24 часа. Снимите лимит на ${SCAN_PASS_DURATION_DAYS} дней (до ${PAID_DAILY_SCAN_LIMIT} проверок в день за €${SCAN_PASS_PRICE_EUR}) или вернитесь завтра.`;
     }
     if (locale === "uk") {
-      return `Ви використали ${limit} безкоштовних сканів за останні 24 години. Відкрийте ваш збережений звіт, щоб перейти до глибокого пошуку (€5), або поверніться завтра.`;
+      return `Ви використали ${limit} безкоштовні перевірки за останні 24 години. Зніміть ліміт на ${SCAN_PASS_DURATION_DAYS} днів (до ${PAID_DAILY_SCAN_LIMIT} перевірок на день за €${SCAN_PASS_PRICE_EUR}) або поверніться завтра.`;
     }
-    return `You have used all ${limit} free scans for the last 24 hours. Open your saved report to unlock Deep Archive (€5), or come back tomorrow.`;
+    return `You have used all ${limit} free scans for the last 24 hours. Unlock up to ${PAID_DAILY_SCAN_LIMIT} scans/day for ${SCAN_PASS_DURATION_DAYS} days (€${SCAN_PASS_PRICE_EUR} one-time), or come back tomorrow.`;
   }
 
   if (code === "GLOBAL_DAILY_CAP_REACHED") {
@@ -225,16 +242,19 @@ export async function POST(req: Request) {
     const cachedResult = getCachedTreeScanResult(treeHash);
     const isCacheHit = Boolean(cachedResult);
 
-    // 3. Enforce burst (2/10m), daily per-IP + device cookie (3/24h), and global daily cap (300/day)
-    //    Bypassed strictly in local development (`NODE_ENV !== "production"`).
+    // 3. Enforce daily per-IP + device cookie limit (2/24h free, 20/24h Scan Pass),
+    //    burst cap, and global daily cap (300/day).
+    //    Bypassed strictly in local development (`NODE_ENV !== "production"` unless FORCE_QUOTA_IN_DEV=1).
+    const paidPass = resolveActiveScanPass(req, device.deviceId);
     const skipLocalQuota = isLocalTestingEnv();
     const quota = skipLocalQuota
-      ? { allowed: true }
+      ? { allowed: true, isPaidPass: Boolean(paidPass) }
       : checkFreeScanQuota({
           ip,
           deviceId: device.deviceId,
           isExample,
           isCacheHit,
+          paidPass,
         });
 
     if (!quota.allowed && quota.code) {
@@ -248,13 +268,28 @@ export async function POST(req: Request) {
           throttleMs: 900_000, // At most once every 15 min
         });
       }
+      const effectiveLimit = quota.limit ?? DAILY_FREE_SCAN_LIMIT;
       return NextResponse.json(
         {
-          error: buildQuotaErrorMessage(locale, quota.code, quota.limit ?? 3),
+          error: buildQuotaErrorMessage(
+            locale,
+            quota.code,
+            effectiveLimit,
+            Boolean(quota.isPaidPass)
+          ),
           code: quota.code,
-          limit: quota.limit,
+          limit: effectiveLimit,
           retryAfterSec: quota.retryAfterSec,
           lastScanId: quota.lastScanId,
+          isPaidPass: Boolean(quota.isPaidPass),
+          passExpiresAt: quota.passExpiresAt,
+          scanPassOffer: !quota.isPaidPass
+            ? {
+                priceEur: SCAN_PASS_PRICE_EUR,
+                dailyLimit: PAID_DAILY_SCAN_LIMIT,
+                durationDays: SCAN_PASS_DURATION_DAYS,
+              }
+            : undefined,
         },
         {
           status: 429,
@@ -304,6 +339,7 @@ export async function POST(req: Request) {
       scanId,
       isExample,
       wasCacheHit: isCacheHit,
+      paidPass,
     });
 
     return NextResponse.json(buildClientResponseFromStored(stored), {

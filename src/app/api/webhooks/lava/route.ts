@@ -4,12 +4,17 @@ import {
   reportServerException,
 } from "@/lib/monitoring/errorTracker";
 import { fulfillPaidLavaOrder } from "@/lib/payments/fulfillOrder";
+import { fulfillScanPassOrder } from "@/lib/payments/fulfillScanPass";
 import {
   isLavaStatusPaid,
   verifyLavaWebhookApiKey,
 } from "@/lib/payments/lavaClient";
 import { markPaymentSessionStatus } from "@/lib/payments/lavaOrders";
 import { readJsonBodyWithLimit } from "@/lib/security/requestValidation";
+import {
+  isScanPassOrder,
+  markScanPassOrderFailed,
+} from "@/lib/security/scanQuota";
 import { isValidContractId } from "@/lib/security/urlSafety";
 
 export const maxDuration = 180;
@@ -79,7 +84,11 @@ export async function POST(req: Request) {
       rawStatus === "canceled" ||
       rawStatus === "expired"
     ) {
-      await markPaymentSessionStatus(contractId, "failed");
+      if (isScanPassOrder(contractId)) {
+        markScanPassOrderFailed(contractId);
+      } else {
+        await markPaymentSessionStatus(contractId, "failed");
+      }
       return NextResponse.json(
         { ok: true, status: "failed" },
         { status: 200, headers: NO_STORE_HEADERS }
@@ -90,6 +99,23 @@ export async function POST(req: Request) {
       eventType === "payment.success" ||
       (!eventType && isLavaStatusPaid(rawStatus))
     ) {
+      if (isScanPassOrder(contractId)) {
+        const passResult = await fulfillScanPassOrder(contractId);
+        if (passResult.backgroundJob) {
+          after(() => passResult.backgroundJob!);
+        }
+        console.log("Lava webhook scan_pass payment.success processed:", {
+          contractId,
+          fulfilled: passResult.fulfilled,
+          alreadyPaid: passResult.alreadyPaid,
+          reason: passResult.reason,
+        });
+        return NextResponse.json(
+          { ok: true, fulfilled: passResult.fulfilled, kind: "scan_pass" },
+          { status: 200, headers: NO_STORE_HEADERS }
+        );
+      }
+
       const result = await fulfillPaidLavaOrder(contractId);
       if (result.backgroundJob) {
         after(() => result.backgroundJob!);

@@ -734,3 +734,203 @@ export async function sendDeepReportReadyEmail(
     return { sent: false, skippedReason: "network_error" };
   }
 }
+
+export interface SendScanPassEmailParams {
+  to: string;
+  contractId: string;
+  locale: Locale;
+  dailyLimit: number;
+  durationDays: number;
+  expiresAt: number;
+}
+
+function buildScanPassEmailContent(params: {
+  treeUrl: string;
+  locale: Locale;
+  dailyLimit: number;
+  durationDays: number;
+  expiresAt: number;
+  supportEmail?: string;
+}): { subject: string; html: string; text: string } {
+  const { treeUrl, locale, dailyLimit, durationDays, expiresAt, supportEmail } =
+    params;
+  const formattedUntil = new Intl.DateTimeFormat(
+    locale === "ru" ? "ru-RU" : locale === "uk" ? "uk-UA" : "en-GB",
+    { day: "numeric", month: "long", year: "numeric" }
+  ).format(new Date(expiresAt));
+
+  const copy =
+    locale === "ru"
+      ? {
+          badge: `Пакет проверок • ${dailyLimit} сканов/день`,
+          subject: `Лимит Roots Radar снят на ${durationDays} дней (до ${dailyLimit} проверок/день)`,
+          heading: "Расширенный лимит проверок активирован",
+          intro: `Оплата подтверждена. В течение ${durationDays} дней (до ${formattedUntil}) вы можете запускать до ${dailyLimit} живых проверок предков в сутки — по любым фамилиям и веткам семьи.`,
+          note: "Пакет снимает дневной лимит живых проверок без подписки и автопродления. Если по одной из веток захочется открыть глубокий архивный поиск или полное досье, его можно заказать прямо внутри отчёта.",
+          cta: "Перейти к проверке предков",
+          footer: supportEmail
+            ? `Вопросы по заказу? Ответьте на это письмо или напишите на ${supportEmail}.`
+            : "Это автоматическое подтверждение активации расширенного лимита Roots Radar.",
+        }
+      : locale === "uk"
+        ? {
+            badge: `Пакет перевірок • ${dailyLimit} сканів/день`,
+            subject: `Ліміт Roots Radar знято на ${durationDays} днів (до ${dailyLimit} перевірок/день)`,
+            heading: "Розширений ліміт перевірок активовано",
+            intro: `Оплату підтверджено. Протягом ${durationDays} днів (до ${formattedUntil}) ви можете запускати до ${dailyLimit} живих перевірок предків на добу — за будь-якими прізвищами та гілками родини.`,
+            note: "Пакет знімає денний ліміт живих перевірок без підписки й автоподовження. Якщо по одній із гілок знадобиться глибокий архівний пошук або повне досьє, його можна замовити всередині звіту.",
+            cta: "Перейти до перевірки предків",
+            footer: supportEmail
+              ? `Запитання щодо замовлення? Відповідайте на цей лист або напишіть на ${supportEmail}.`
+              : "Це автоматичне підтвердження активації розширеного ліміту Roots Radar.",
+          }
+        : {
+            badge: `Scan Pass • ${dailyLimit} scans/day`,
+            subject: `Your Roots Radar ${durationDays}-day Scan Pass is active (${dailyLimit} scans/day)`,
+            heading: "Expanded daily scan limit unlocked",
+            intro: `Payment confirmed. For the next ${durationDays} days (until ${formattedUntil}), you can run up to ${dailyLimit} live ancestor scans per day across as many surnames and branches as you like.`,
+            note: "This one-time pass lifts your daily live-scan limit with no subscription or auto-renewal. Whenever a promising branch turns up, you can optionally unlock Deep Archive or Full Dossier inside that specific report.",
+            cta: "Continue Searching Ancestors",
+            footer: supportEmail
+              ? `Questions about your order? Reply to this email or contact ${supportEmail}.`
+              : "This is an automated confirmation of your Roots Radar Scan Pass.",
+          };
+
+  const safeUrl = escapeHtml(treeUrl);
+  const html = `<!doctype html>
+<html lang="${locale}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(copy.subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f6f3ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1b1f2a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f6f3ee;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e6e0d5;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:22px 28px;background-color:#172b4d;color:#ffffff;">
+              <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#e4b865;font-weight:700;">Roots Radar</div>
+              <div style="margin-top:6px;font-size:20px;font-weight:700;line-height:1.3;">${escapeHtml(copy.heading)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 28px;">
+              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:#eef7f2;color:#1e4f38;font-size:12px;font-weight:700;margin-bottom:14px;">
+                ${escapeHtml(copy.badge)}
+              </div>
+              <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#2c3242;">${escapeHtml(copy.intro)}</p>
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 20px;">
+                <tr>
+                  <td style="border-radius:10px;background-color:#172b4d;">
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+                      ${escapeHtml(copy.cta)} &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0;padding:12px 14px;border-radius:10px;background-color:#faf8f4;border:1px solid #e6e0d5;font-size:13px;line-height:1.55;color:#4f5666;">${escapeHtml(copy.note)}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px;border-top:1px solid #eee8dd;background-color:#faf8f4;font-size:12px;line-height:1.5;color:#6c7382;">
+              ${escapeHtml(copy.footer)}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    copy.heading,
+    "",
+    copy.intro,
+    "",
+    `${copy.cta}: ${treeUrl}`,
+    "",
+    copy.note,
+    "",
+    copy.footer,
+  ].join("\n");
+
+  return { subject: copy.subject, html, text };
+}
+
+export async function sendScanPassEmail(
+  params: SendScanPassEmailParams
+): Promise<SendEmailResult> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    return { sent: false, skippedReason: "resend_not_configured" };
+  }
+
+  const to = params.to.trim();
+  if (!to || !to.includes("@")) {
+    return { sent: false, skippedReason: "invalid_recipient" };
+  }
+
+  const from = process.env.RESEND_FROM_EMAIL?.trim() || DEFAULT_FROM;
+  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || undefined;
+  const treeUrl = `${resolveSiteOrigin()}/tree`;
+  const { subject, html, text } = buildScanPassEmailContent({
+    treeUrl,
+    locale: params.locale,
+    dailyLimit: params.dailyLimit,
+    durationDays: params.durationDays,
+    expiresAt: params.expiresAt,
+    supportEmail,
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+
+  try {
+    const res = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `roots-scan-pass-${params.contractId}`,
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        ...(supportEmail ? { reply_to: supportEmail } : {}),
+        subject,
+        html,
+        text,
+      }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      reportApiFailure({
+        provider: "resend",
+        operation: "send_scan_pass_email",
+        statusCode: res.status,
+        detail: errBody.slice(0, 220) || `HTTP ${res.status}`,
+        severity: "warning",
+      });
+      return { sent: false, skippedReason: `http_${res.status}` };
+    }
+
+    const data = (await res.json().catch(() => ({}))) as { id?: string };
+    return { sent: true, emailId: data.id };
+  } catch (err) {
+    clearTimeout(timer);
+    reportApiFailure({
+      provider: "resend",
+      operation: "send_scan_pass_email",
+      error: err,
+      severity: "warning",
+    });
+    return { sent: false, skippedReason: "network_error" };
+  }
+}

@@ -63,6 +63,20 @@ export function isLavaConfigured(): boolean {
   );
 }
 
+export function resolveScanPassLavaOfferId(): string | null {
+  return (
+    process.env.LAVA_OFFER_SCAN_PASS?.trim() ||
+    process.env.LAVA_OFFER_DEEP_ARCHIVE?.trim() ||
+    null
+  );
+}
+
+export function isLavaScanPassConfigured(): boolean {
+  return Boolean(
+    process.env.LAVA_API_KEY?.trim() && resolveScanPassLavaOfferId()
+  );
+}
+
 export function resolveLavaOfferId(
   currentTier: ReportTier,
   targetTier: PaidReportTier

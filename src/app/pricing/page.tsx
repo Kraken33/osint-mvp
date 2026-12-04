@@ -38,7 +38,7 @@ const PRICING_JSON_LD = {
           availability: "https://schema.org/InStock",
           url: `${SITE_URL}/?step=mode`,
           description:
-            "Up to 3 free live scans per day: 1918–1945 border map, surname archival spellings, open-archive leads with source URLs, permanent report link, and GEDCOM export.",
+            "Up to 2 free live scans per day: 1918–1945 border map, surname archival spellings, open-archive leads with source URLs, permanent report link, and GEDCOM export.",
         },
         {
           "@type": "Offer",

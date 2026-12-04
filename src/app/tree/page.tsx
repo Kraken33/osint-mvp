@@ -3,12 +3,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Clock, Plus, Sparkles, Trees } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  LockOpen,
+  Plus,
+  Sparkles,
+  Trees,
+  Zap,
+} from "lucide-react";
 import { CitizenshipTreeWizard } from "@/components/CitizenshipTreeWizard";
 import { Header } from "@/components/Header";
 import { useLocale } from "@/components/LocaleProvider";
 import { RootsResultsView } from "@/components/RootsResultsView";
 import { RootsTreeBuilder } from "@/components/RootsTreeBuilder";
+import { ScanLimitDialog } from "@/components/ScanLimitDialog";
 import { SimulatedSearchView } from "@/components/SimulatedSearchView";
 import { SiteFooter } from "@/components/SiteFooter";
 import { UnlockDialog } from "@/components/UnlockDialog";
@@ -22,10 +34,14 @@ import type {
 } from "@/lib/payments/lavaClient";
 import {
   clearPendingCheckout,
+  clearPendingScanPassCheckout,
+  consumePendingAutoScanAfterPass,
   readLastReportId,
   readPendingCheckout,
+  readPendingScanPassCheckout,
   saveLastReportId,
   startLavaCheckout,
+  startScanPassCheckout,
 } from "@/lib/payments/startCheckout";
 import {
   addParentsToTree,
@@ -154,8 +170,29 @@ export default function TreeToolPage() {
   const [quotaLimitInfo, setQuotaLimitInfo] = useState<{
     code: string;
     message: string;
+    limit?: number;
     retryAfterSec?: number;
     lastScanId?: string;
+    isPaidPass?: boolean;
+    scanPassOffer?: {
+      priceEur: number;
+      dailyLimit: number;
+      durationDays: number;
+    };
+  } | null>(null);
+  const [showScanLimitDialog, setShowScanLimitDialog] = useState(false);
+  const [isBuyingScanPass, setIsBuyingScanPass] = useState(false);
+  const [scanPassCheckoutError, setScanPassCheckoutError] = useState<
+    string | null
+  >(null);
+  const [scanPassBanner, setScanPassBanner] = useState<
+    "verifying" | "confirmed" | "failed" | "cancelled" | null
+  >(null);
+  const [scanPassStatus, setScanPassStatus] = useState<{
+    active: boolean;
+    dailyLimit: number;
+    remainingDaily: number;
+    expiresAt?: number;
   } | null>(null);
   const [showUnlockDialog, setShowUnlockDialog] = useState(false);
   const [preferredTier, setPreferredTier] =
@@ -272,23 +309,45 @@ export default function TreeToolPage() {
             const errBody = (await res.json().catch(() => ({}))) as {
               error?: string;
               code?: string;
+              limit?: number;
               retryAfterSec?: number;
               lastScanId?: string;
+              isPaidPass?: boolean;
+              scanPassOffer?: {
+                priceEur: number;
+                dailyLimit: number;
+                durationDays: number;
+              };
             };
             const fallbackScanId =
               errBody.lastScanId || readLastReportId() || undefined;
+            const limitCode = errBody.code ?? "DAILY_FREE_LIMIT_REACHED";
+            const isPaidPass = Boolean(errBody.isPaidPass);
             trackEvent("scan_rate_limited", {
               locale,
-              code: errBody.code ?? "RATE_LIMITED",
+              code: limitCode,
+              isPaidPass,
             });
             setIsSearching(false);
             setQuotaLimitInfo({
-              code: errBody.code ?? "DAILY_FREE_LIMIT_REACHED",
+              code: limitCode,
               message: errBody.error || t.tree.errorBanner,
+              limit: errBody.limit,
               retryAfterSec: errBody.retryAfterSec,
               lastScanId: fallbackScanId,
+              isPaidPass,
+              scanPassOffer: errBody.scanPassOffer,
             });
             setPhase("tree");
+            if (!isPaidPass && limitCode !== "GLOBAL_DAILY_CAP_REACHED") {
+              setScanPassCheckoutError(null);
+              setShowScanLimitDialog(true);
+              trackEvent("scan_limit_dialog_opened", {
+                locale,
+                code: limitCode,
+                hasLastScan: Boolean(fallbackScanId),
+              });
+            }
             return;
           }
           throw new Error(`HTTP ${res.status}`);
@@ -303,6 +362,14 @@ export default function TreeToolPage() {
         setDeepArchiveAddon(data.deepArchiveAddon ?? null);
         setFullDossierAddon(data.fullDossierAddon ?? null);
         setIsSearching(false);
+        setScanPassStatus((prev) =>
+          prev && prev.active
+            ? {
+                ...prev,
+                remainingDaily: Math.max(0, prev.remainingDaily - 1),
+              }
+            : prev
+        );
 
         trackEvent("scan_completed", {
           locale,
@@ -650,8 +717,210 @@ export default function TreeToolPage() {
     };
   }, [isUnlocking]);
 
+  useEffect(() => {
+    if (!isBuyingScanPass) return;
+    const resetBuying = () => setIsBuyingScanPass(false);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") resetBuying();
+    };
+    const safetyTimer = window.setTimeout(resetBuying, 15_000);
+    window.addEventListener("pageshow", resetBuying);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearTimeout(safetyTimer);
+      window.removeEventListener("pageshow", resetBuying);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [isBuyingScanPass]);
+
+  // Hydrate active Scan Pass status + verify returning Scan Pass checkout (?pass_paid=1 or Back recovery)
+  useEffect(() => {
+    let cancelled = false;
+    let verifying = false;
+
+    const loadPassStatus = async () => {
+      try {
+        const res = await fetch("/api/checkout/scan-pass", {
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          active?: boolean;
+          dailyLimit?: number;
+          remainingDaily?: number;
+          expiresAt?: number;
+        };
+        if (cancelled) return;
+        if (data.active) {
+          setScanPassStatus({
+            active: true,
+            dailyLimit: data.dailyLimit ?? 20,
+            remainingDaily: data.remainingDaily ?? 20,
+            expiresAt: data.expiresAt,
+          });
+        }
+      } catch {
+        // Ignore status check failures
+      }
+    };
+
+    const verifyScanPass = async (isExplicitPaidReturn: boolean) => {
+      if (verifying || cancelled) return;
+      const pending = readPendingScanPassCheckout();
+      if (!isExplicitPaidReturn && !pending) return;
+
+      verifying = true;
+      if (isExplicitPaidReturn) {
+        setScanPassBanner("verifying");
+      }
+      const maxAttempts = isExplicitPaidReturn ? 8 : 3;
+
+      try {
+        for (
+          let attempt = 0;
+          attempt < maxAttempts && !cancelled;
+          attempt += 1
+        ) {
+          try {
+            const res = await fetch("/api/checkout/scan-pass/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contractId: pending?.contractId ?? "" }),
+            });
+            if (res.ok) {
+              const data = (await res.json()) as {
+                paid?: boolean;
+                status?: string;
+                dailyLimit?: number;
+                remainingDaily?: number;
+                expiresAt?: number;
+                durationDays?: number;
+              };
+              if (data.status === "failed" && !cancelled) {
+                clearPendingScanPassCheckout();
+                setScanPassBanner("failed");
+                return;
+              }
+              if (data.paid && !cancelled) {
+                clearPendingScanPassCheckout();
+                setShowScanLimitDialog(false);
+                setQuotaLimitInfo(null);
+                setIsBuyingScanPass(false);
+                setScanPassBanner("confirmed");
+                setScanPassStatus({
+                  active: true,
+                  dailyLimit: data.dailyLimit ?? 20,
+                  remainingDaily: data.remainingDaily ?? 20,
+                  expiresAt: data.expiresAt,
+                });
+                trackEvent("scan_pass_confirmed", {
+                  locale: localeRef.current,
+                  dailyLimit: data.dailyLimit ?? 20,
+                  durationDays: data.durationDays ?? 7,
+                  chargedEur: pending?.amountEur ?? 5,
+                  provider: isExplicitPaidReturn
+                    ? "lava"
+                    : "lava_back_recovery",
+                });
+
+                if (isExplicitPaidReturn) {
+                  window.history.replaceState(null, "", "/tree");
+                }
+
+                // Automatically resume the blocked scan if the user already filled out a family tree
+                if (consumePendingAutoScanAfterPass()) {
+                  try {
+                    const savedRaw =
+                      window.localStorage.getItem(TREE_STORAGE_KEY);
+                    if (savedRaw) {
+                      const savedTree = JSON.parse(savedRaw) as FamilyTreeState;
+                      if (
+                        savedTree &&
+                        typeof savedTree === "object" &&
+                        Object.values(savedTree).some(hasPersonAnyName)
+                      ) {
+                        setTree(savedTree);
+                        void runLiveScanRef.current?.(savedTree);
+                      }
+                    }
+                  } catch {
+                    // Ignore storage errors
+                  }
+                }
+                return;
+              }
+            }
+          } catch {
+            // Brief retry
+          }
+
+          if (attempt + 1 < maxAttempts) {
+            await new Promise((resolve) => window.setTimeout(resolve, 2500));
+          }
+        }
+      } finally {
+        verifying = false;
+      }
+    };
+
+    void (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const passPaidParam = params.get("pass_paid") === "1";
+      const passErrorParam = params.get("pass_error") === "1";
+      const passCancelledParam = params.get("pass_cancelled") === "1";
+
+      if (passErrorParam) {
+        setScanPassBanner("failed");
+        window.history.replaceState(null, "", "/tree");
+      } else if (passCancelledParam) {
+        setScanPassBanner("cancelled");
+        window.history.replaceState(null, "", "/tree");
+      }
+
+      await Promise.all([loadPassStatus(), verifyScanPass(passPaidParam)]);
+    })();
+
+    const onReturn = () => {
+      if (document.visibilityState === "hidden") return;
+      void verifyScanPass(false);
+    };
+    window.addEventListener("pageshow", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pageshow", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, []);
+
   const handleStartSearch = () => {
     void runLiveScan(tree);
+  };
+
+  const handleConfirmScanPass = async (
+    email: string,
+    currency: LavaCurrency,
+    paymentMethod: LavaPaymentMethod | undefined
+  ) => {
+    setIsBuyingScanPass(true);
+    setScanPassCheckoutError(null);
+    try {
+      const outcome = await startScanPassCheckout({
+        email,
+        currency,
+        paymentMethod,
+        locale,
+        autoResumeScan: Object.values(tree).some(hasPersonAnyName),
+      });
+      if (!outcome.redirected) {
+        setScanPassCheckoutError(outcome.error || t.tree.errorBanner);
+        setIsBuyingScanPass(false);
+      }
+    } catch (err) {
+      console.error("Failed to start Scan Pass checkout:", err);
+      setScanPassCheckoutError(t.tree.errorBanner);
+      setIsBuyingScanPass(false);
+    }
   };
 
   const handleExpandGrandparents = () => {
@@ -917,6 +1186,72 @@ export default function TreeToolPage() {
           </div>
         )}
 
+        {phase === "tree" && scanPassBanner && (
+          <div
+            role="status"
+            className={`mx-auto flex max-w-2xl items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs font-medium sm:text-sm ${
+              scanPassBanner === "confirmed"
+                ? "border-[#2A6F4E]/35 bg-[#EEF7F2] text-[#1E4F38]"
+                : scanPassBanner === "verifying"
+                  ? "border-[#B8873B]/40 bg-[#FDF8EE] text-[#8A6120]"
+                  : "border-stone-300 bg-white text-slate-700"
+            }`}
+          >
+            {scanPassBanner === "verifying" && (
+              <Loader2
+                className="h-4 w-4 shrink-0 animate-spin"
+                aria-hidden="true"
+              />
+            )}
+            {scanPassBanner === "confirmed" && (
+              <CheckCircle2
+                className="h-4 w-4 shrink-0 text-[#2A6F4E]"
+                aria-hidden="true"
+              />
+            )}
+            <span>
+              {scanPassBanner === "verifying"
+                ? locale === "ru"
+                  ? "Проверяем подтверждение оплаты и снимаем дневной лимит..."
+                  : locale === "uk"
+                    ? "Перевіряємо підтвердження оплати та знімаємо денний ліміт..."
+                    : "Confirming payment and unlocking your 20 scans/day pass..."
+                : scanPassBanner === "confirmed"
+                  ? locale === "ru"
+                    ? "Лимит снят на 7 дней! Теперь доступно до 20 проверок в сутки — можете проверять любые фамилии."
+                    : locale === "uk"
+                      ? "Ліміт знято на 7 днів! Тепер доступно до 20 перевірок на добу — можете перевіряти будь-які прізвища."
+                      : "7-day Scan Pass unlocked! You can now run up to 20 live scans per day."
+                  : scanPassBanner === "failed"
+                    ? locale === "ru"
+                      ? "Оплата не прошла. Вы можете попробовать снова или выбрать другую валюту (EUR / RUB)."
+                      : locale === "uk"
+                        ? "Оплата не пройшла. Спробуйте ще раз або оберіть іншу валюту (EUR / RUB)."
+                        : "Payment could not be completed. You can try again or choose another currency."
+                    : locale === "ru"
+                      ? "Оплата отменена. Вы всегда можете снять лимит позже или вернуться к прошлому отчёту."
+                      : locale === "uk"
+                        ? "Оплату скасовано. Ви завжди можете зняти ліміт пізніше або повернутися до минулого звіту."
+                        : "Checkout was cancelled. You can unlock the 7-day Scan Pass anytime."}
+            </span>
+          </div>
+        )}
+
+        {phase === "tree" && scanPassStatus?.active && !quotaLimitInfo && (
+          <div className="mx-auto flex max-w-2xl items-center justify-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2A6F4E]/30 bg-[#EEF7F2] px-3.5 py-1 text-xs font-semibold text-[#1E4F38]">
+              <Zap className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
+              <span>
+                {locale === "ru"
+                  ? `Пакет проверок активен • осталось ${scanPassStatus.remainingDaily} из ${scanPassStatus.dailyLimit} сегодня`
+                  : locale === "uk"
+                    ? `Пакет перевірок активний • залишилось ${scanPassStatus.remainingDaily} із ${scanPassStatus.dailyLimit} сьогодні`
+                    : `7-Day Scan Pass active • ${scanPassStatus.remainingDaily} of ${scanPassStatus.dailyLimit} scans left today`}
+              </span>
+            </span>
+          </div>
+        )}
+
         {phase === "tree" && quotaLimitInfo && (
           <div
             role="status"
@@ -926,14 +1261,20 @@ export default function TreeToolPage() {
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#B8873B]/35 bg-[#FDF8EE] text-[#8A6120]">
                 <Clock className="h-5 w-5" aria-hidden="true" />
               </div>
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-2.5">
                 <h2 className="text-sm font-bold text-[#172B4D] sm:text-base">
                   {quotaLimitInfo.code === "DAILY_FREE_LIMIT_REACHED"
-                    ? locale === "ru"
-                      ? "Дневной лимит бесплатных сканов исчерпан (3 из 3)"
-                      : locale === "uk"
-                        ? "Денний ліміт безкоштовних сканів вичерпано (3 із 3)"
-                        : "Daily free scan limit reached (3 of 3)"
+                    ? quotaLimitInfo.isPaidPass
+                      ? locale === "ru"
+                        ? `Дневной лимит пакета проверок исчерпан (${quotaLimitInfo.limit ?? 20} из ${quotaLimitInfo.limit ?? 20})`
+                        : locale === "uk"
+                          ? `Денний ліміт пакета перевірок вичерпано (${quotaLimitInfo.limit ?? 20} із ${quotaLimitInfo.limit ?? 20})`
+                          : `Daily Scan Pass limit reached (${quotaLimitInfo.limit ?? 20} of ${quotaLimitInfo.limit ?? 20})`
+                      : locale === "ru"
+                        ? `Дневной лимит бесплатных проверок исчерпан (${quotaLimitInfo.limit ?? 2} из ${quotaLimitInfo.limit ?? 2})`
+                        : locale === "uk"
+                          ? `Денний ліміт безкоштовних перевірок вичерпано (${quotaLimitInfo.limit ?? 2} із ${quotaLimitInfo.limit ?? 2})`
+                          : `Daily free scan limit reached (${quotaLimitInfo.limit ?? 2} of ${quotaLimitInfo.limit ?? 2})`
                     : locale === "ru"
                       ? "Временная пауза перед следующим сканом"
                       : locale === "uk"
@@ -943,14 +1284,49 @@ export default function TreeToolPage() {
                 <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
                   {quotaLimitInfo.message}
                 </p>
-                {quotaLimitInfo.lastScanId && (
-                  <div className="pt-1">
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  {!quotaLimitInfo.isPaidPass &&
+                    quotaLimitInfo.code !== "GLOBAL_DAILY_CAP_REACHED" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScanPassCheckoutError(null);
+                          setShowScanLimitDialog(true);
+                          trackEvent("scan_limit_dialog_opened", {
+                            locale,
+                            code: quotaLimitInfo.code,
+                            source: "inline_banner",
+                          });
+                        }}
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#172B4D] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1E3A68] sm:text-sm"
+                      >
+                        <LockOpen
+                          className="h-4 w-4 text-[#E4B865]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {locale === "ru"
+                            ? `Снять лимит (20/день на 7 дней) — €${quotaLimitInfo.scanPassOffer?.priceEur ?? 5}`
+                            : locale === "uk"
+                              ? `Зняти ліміт (20/день на 7 днів) — €${quotaLimitInfo.scanPassOffer?.priceEur ?? 5}`
+                              : `Unlock 20 scans/day (7 days) — €${quotaLimitInfo.scanPassOffer?.priceEur ?? 5}`}
+                        </span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+
+                  {quotaLimitInfo.lastScanId && (
                     <Link
                       href={`/report/${encodeURIComponent(quotaLimitInfo.lastScanId)}`}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#172B4D] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#1E3A68] sm:text-sm"
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+                        quotaLimitInfo.isPaidPass ||
+                        quotaLimitInfo.code === "GLOBAL_DAILY_CAP_REACHED"
+                          ? "bg-[#172B4D] text-white shadow-sm hover:bg-[#1E3A68]"
+                          : "border border-stone-300 bg-white text-[#172B4D] hover:border-[#172B4D]"
+                      }`}
                     >
                       <Sparkles
-                        className="h-4 w-4 text-[#E4B865]"
+                        className="h-4 w-4 text-[#B8873B]"
                         aria-hidden="true"
                       />
                       <span>
@@ -960,10 +1336,9 @@ export default function TreeToolPage() {
                             ? "Відкрити мій останній звіт"
                             : "Open my saved report"}
                       </span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1186,6 +1561,24 @@ export default function TreeToolPage() {
           onConfirmUnlock={handleConfirmUnlock}
         />
       )}
+
+      <ScanLimitDialog
+        open={showScanLimitDialog}
+        locale={locale}
+        freeDailyLimit={quotaLimitInfo?.limit ?? 2}
+        passDailyLimit={quotaLimitInfo?.scanPassOffer?.dailyLimit ?? 20}
+        passDurationDays={quotaLimitInfo?.scanPassOffer?.durationDays ?? 7}
+        passPriceEur={quotaLimitInfo?.scanPassOffer?.priceEur ?? 5}
+        lastScanId={quotaLimitInfo?.lastScanId}
+        isSubmitting={isBuyingScanPass}
+        checkoutError={scanPassCheckoutError}
+        onClose={() => {
+          setIsBuyingScanPass(false);
+          setScanPassCheckoutError(null);
+          setShowScanLimitDialog(false);
+        }}
+        onConfirmPurchase={handleConfirmScanPass}
+      />
     </div>
   );
 }

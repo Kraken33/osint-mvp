@@ -86,7 +86,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
     faq: [
       {
         q: "Do I have to pay before seeing if anything exists for my family?",
-        a: "No. You run up to 3 free live scans per day with zero sign-up or card required. You immediately see your 1918–1945 border map, surname archive spellings, open-archive records, and matched countries before deciding whether to upgrade.",
+        a: "No. You run up to 2 free live scans per day with zero sign-up or card required. You immediately see your 1918–1945 border map, surname archive spellings, open-archive records, and matched countries before deciding whether to upgrade.",
       },
       {
         q: "What is the main difference between €5 and €15?",
@@ -113,7 +113,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         badge: "Free Start",
         name: "Free Live Report",
         price: "€0",
-        eta: "Instant • Up to 3 scans/day",
+        eta: "Instant • Up to 2 scans/day",
         billingNote: "Free forever • No sign-up or card",
         bestFor: "Best for: Checking if your family has pre-1945 roots leads",
         description:
@@ -198,7 +198,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
     faq: [
       {
         q: "Нужно ли платить заранее, чтобы узнать, есть ли у семьи зацепки?",
-        a: "Нет. Доступно до 3 бесплатных живых сканов в сутки — без регистрации и привязки карты. Вы сразу увидите карту исторических границ 1918–1945 гг., варианты написания фамилии, открытые архивные записи и подходящие страны, и только потом решите, нужен ли глубокий пакет.",
+        a: "Нет. Доступно до 2 бесплатных живых сканов в сутки — без регистрации и привязки карты. Вы сразу увидите карту исторических границ 1918–1945 гг., варианты написания фамилии, открытые архивные записи и подходящие страны, и только потом решите, нужен ли глубокий пакет.",
       },
       {
         q: "В чём главная разница между €5 и €15?",
@@ -225,7 +225,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         badge: "Бесплатный старт",
         name: "Бесплатный живой отчёт",
         price: "€0",
-        eta: "Мгновенно • До 3 сканов/сутки",
+        eta: "Мгновенно • До 2 сканов/сутки",
         billingNote: "Бесплатно • Без регистрации и карты",
         bestFor: "Кому подойдёт: проверить, есть ли у семьи зацепки до 1945 г.",
         description:
@@ -310,7 +310,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
     faq: [
       {
         q: "Чи потрібно платити наперед, щоб дізнатися, чи є в родини зачіпки?",
-        a: "Ні. Доступно до 3 безкоштовних живих сканів на добу — без реєстрації й картки. Ви одразу бачите мапу кордонів 1918–1945 рр., варіанти написання прізвища, відкриті записи й відповідні країни.",
+        a: "Ні. Доступно до 2 безкоштовних живих сканів на добу — без реєстрації й картки. Ви одразу бачите мапу кордонів 1918–1945 рр., варіанти написання прізвища, відкриті записи й відповідні країни.",
       },
       {
         q: "У чому головна різниця між €5 та €15?",
@@ -329,7 +329,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         badge: "Безкоштовний старт",
         name: "Безкоштовний живий звіт",
         price: "€0",
-        eta: "Миттєво • До 3 сканів/добу",
+        eta: "Миттєво • До 2 сканів/добу",
         billingNote: "Безкоштовно • Без реєстрації та картки",
         bestFor: "Кому підійде: перевірити, чи є в родини зачіпки до 1945 р.",
         description:

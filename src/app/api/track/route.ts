@@ -55,6 +55,9 @@ const ALLOWED_EVENTS = new Set([
   "checkout_validation_failed",
   "deep_report_ready_viewed",
   "demo_report_clicked",
+  "scan_limit_dialog_opened",
+  "scan_pass_checkout_redirected",
+  "scan_pass_confirmed",
 ]);
 
 const FORBIDDEN_PII_KEYS = new Set([

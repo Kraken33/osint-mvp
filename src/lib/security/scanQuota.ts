@@ -11,15 +11,23 @@ import {
   type UserIntent,
 } from "@/lib/tree/treeTypes";
 import type { Locale } from "@/lib/types";
+import type { LavaCurrency } from "@/lib/payments/lavaClient";
 
 export const DEVICE_COOKIE_NAME = "rr_uid";
+export const SCAN_PASS_COOKIE_NAME = "rr_scan_pass";
 
 const BURST_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
-const BURST_LIMIT = 2; // max 2 unique free scans per 10 minutes
+const BURST_LIMIT = 2; // free: max 2 unique scans per 10 minutes
+const PAID_BURST_LIMIT = 8; // Scan Pass: max 8 unique scans per 10 minutes
 const EXAMPLE_BURST_LIMIT = 6; // generous burst cap for built-in example demo clicks
 
 const DAILY_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours
-export const DAILY_FREE_SCAN_LIMIT = 3; // max 3 unique free scans per 24 hours per IP & device
+export const DAILY_FREE_SCAN_LIMIT = 2; // max 2 unique free scans per 24 hours per IP & device
+export const PAID_DAILY_SCAN_LIMIT = 20; // Scan Pass: up to 20 unique scans per 24 hours
+export const SCAN_PASS_DURATION_DAYS = 7;
+export const SCAN_PASS_DURATION_MS =
+  SCAN_PASS_DURATION_DAYS * 24 * 60 * 60 * 1000;
+export const SCAN_PASS_PRICE_EUR = 5;
 
 const TREE_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const MAX_TREE_CACHE_ITEMS = 300;
@@ -39,6 +47,28 @@ interface LastScanEntry {
   updatedAt: number;
 }
 
+export interface PaidPassEntry {
+  deviceId: string;
+  contractId: string;
+  dailyLimit: number;
+  grantedAt: number;
+  expiresAt: number;
+}
+
+export interface ScanPassOrderEntry {
+  contractId: string;
+  deviceId: string;
+  ip: string;
+  email: string;
+  currency: LavaCurrency;
+  locale: Locale;
+  amountEur: number;
+  status: "pending" | "paid" | "failed";
+  createdAt: number;
+  paidAt?: number;
+  expiresAt?: number;
+}
+
 interface PersistedQuotaState {
   version: 1;
   globalDay: string;
@@ -46,6 +76,8 @@ interface PersistedQuotaState {
   windows: Record<string, QuotaWindow>;
   ownerTrees: Record<string, OwnerTreeEntry>;
   lastScans: Record<string, LastScanEntry>;
+  paidPasses: Record<string, PaidPassEntry>;
+  scanPassOrders: Record<string, ScanPassOrderEntry>;
 }
 
 interface CachedTreeScanResult {
@@ -59,6 +91,13 @@ export type FreeScanLimitCode =
   | "BURST_LIMIT_REACHED"
   | "GLOBAL_DAILY_CAP_REACHED";
 
+export interface ActiveScanPass {
+  deviceId: string;
+  contractId: string;
+  dailyLimit: number;
+  expiresAt: number;
+}
+
 export interface FreeScanQuotaDecision {
   allowed: boolean;
   code?: FreeScanLimitCode;
@@ -66,6 +105,17 @@ export interface FreeScanQuotaDecision {
   limit?: number;
   remainingDaily?: number;
   lastScanId?: string;
+  isPaidPass?: boolean;
+  passExpiresAt?: number;
+}
+
+export interface ScanPassStatusSnapshot {
+  active: boolean;
+  dailyLimit: number;
+  usedToday: number;
+  remainingDaily: number;
+  expiresAt?: number;
+  contractId?: string;
 }
 
 export interface DeviceCookieContext {
@@ -127,6 +177,53 @@ function verifySignedDeviceCookie(raw: string): string | null {
   return crypto.timingSafeEqual(a, b) ? deviceId : null;
 }
 
+function signScanPassPayload(
+  deviceId: string,
+  expiresAt: number,
+  contractId: string
+): string {
+  const mac = crypto
+    .createHmac("sha256", getSigningSecret())
+    .update(`scan_pass:${deviceId}:${expiresAt}:${contractId}`)
+    .digest("hex")
+    .slice(0, 24);
+  return `${deviceId}.${expiresAt}.${contractId}.${mac}`;
+}
+
+function verifySignedScanPassCookie(raw: string): ActiveScanPass | null {
+  const parts = raw.trim().split(".");
+  if (parts.length !== 4) return null;
+  const [deviceId, expiresAtStr, contractId, mac] = parts;
+  if (
+    !/^[a-f0-9]{24,32}$/i.test(deviceId) ||
+    !/^\d{13}$/.test(expiresAtStr) ||
+    !/^[a-zA-Z0-9_-]{8,80}$/.test(contractId) ||
+    !/^[a-f0-9]{24}$/i.test(mac)
+  ) {
+    return null;
+  }
+  const expiresAt = Number.parseInt(expiresAtStr, 10);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return null;
+  }
+  const expectedMac = signScanPassPayload(
+    deviceId,
+    expiresAt,
+    contractId
+  ).split(".")[3];
+  const a = Buffer.from(mac, "utf8");
+  const b = Buffer.from(expectedMac, "utf8");
+  if (a.length !== b.length) return null;
+  if (!crypto.timingSafeEqual(a, b)) return null;
+
+  return {
+    deviceId,
+    contractId,
+    dailyLimit: PAID_DAILY_SCAN_LIMIT,
+    expiresAt,
+  };
+}
+
 function parseCookieHeader(cookieHeader: string | null): Map<string, string> {
   const map = new Map<string, string>();
   if (!cookieHeader) return map;
@@ -136,7 +233,11 @@ function parseCookieHeader(cookieHeader: string | null): Map<string, string> {
     const name = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
     if (name && val) {
-      map.set(name, decodeURIComponent(val));
+      try {
+        map.set(name, decodeURIComponent(val));
+      } catch {
+        map.set(name, val);
+      }
     }
   }
   return map;
@@ -179,6 +280,58 @@ export function buildDeviceCookieHeader(signedValue: string): string {
   return parts.join("; ");
 }
 
+export function buildScanPassCookieHeader(params: {
+  deviceId: string;
+  expiresAt: number;
+  contractId: string;
+}): string {
+  const isProd = process.env.NODE_ENV === "production";
+  const maxAge = Math.max(60, Math.ceil((params.expiresAt - Date.now()) / 1000));
+  const signed = signScanPassPayload(
+    params.deviceId,
+    params.expiresAt,
+    params.contractId
+  );
+  const parts = [
+    `${SCAN_PASS_COOKIE_NAME}=${encodeURIComponent(signed)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${maxAge}`,
+  ];
+  if (isProd) parts.push("Secure");
+  return parts.join("; ");
+}
+
+export function resolveActiveScanPass(
+  req: Request,
+  deviceId: string
+): ActiveScanPass | null {
+  const now = Date.now();
+  const state = getQuotaState();
+  const stored = state.paidPasses[`dev:${deviceId}`];
+  let best: ActiveScanPass | null =
+    stored && stored.expiresAt > now
+      ? {
+          deviceId: stored.deviceId || deviceId,
+          contractId: stored.contractId,
+          dailyLimit: stored.dailyLimit || PAID_DAILY_SCAN_LIMIT,
+          expiresAt: stored.expiresAt,
+        }
+      : null;
+
+  const cookies = parseCookieHeader(req.headers.get("cookie"));
+  const passRaw = cookies.get(SCAN_PASS_COOKIE_NAME);
+  if (passRaw) {
+    const fromCookie = verifySignedScanPassCookie(passRaw);
+    if (fromCookie && (!best || fromCookie.expiresAt > best.expiresAt)) {
+      best = fromCookie;
+    }
+  }
+
+  return best;
+}
+
 function createEmptyState(now = Date.now()): PersistedQuotaState {
   return {
     version: 1,
@@ -187,13 +340,17 @@ function createEmptyState(now = Date.now()): PersistedQuotaState {
     windows: {},
     ownerTrees: {},
     lastScans: {},
+    paidPasses: {},
+    scanPassOrders: {},
   };
 }
 
 function loadStateFromDisk(): PersistedQuotaState {
   const filePath = getStateFilePath();
   try {
-    if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) return createEmptyState();
+    if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
+      return createEmptyState();
+    }
     const raw = fs.readFileSync(/*turbopackIgnore: true*/ filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<PersistedQuotaState>;
     if (parsed && parsed.version === 1 && typeof parsed.windows === "object") {
@@ -208,6 +365,8 @@ function loadStateFromDisk(): PersistedQuotaState {
         windows: parsed.windows ?? {},
         ownerTrees: parsed.ownerTrees ?? {},
         lastScans: parsed.lastScans ?? {},
+        paidPasses: parsed.paidPasses ?? {},
+        scanPassOrders: parsed.scanPassOrders ?? {},
       };
     }
   } catch (err) {
@@ -253,6 +412,19 @@ function pruneState(state: PersistedQuotaState, now: number) {
     }
   }
 
+  for (const [k, entry] of Object.entries(state.paidPasses)) {
+    if (entry.expiresAt <= now) {
+      delete state.paidPasses[k];
+    }
+  }
+
+  const orderCutoff = now - 30 * DAILY_WINDOW_MS;
+  for (const [k, entry] of Object.entries(state.scanPassOrders)) {
+    if (entry.createdAt <= orderCutoff) {
+      delete state.scanPassOrders[k];
+    }
+  }
+
   // Hard cap object sizes to keep RAM and disk tiny
   const trimRecord = (rec: Record<string, unknown>) => {
     const keys = Object.keys(rec);
@@ -264,24 +436,42 @@ function pruneState(state: PersistedQuotaState, now: number) {
   trimRecord(state.windows);
   trimRecord(state.ownerTrees);
   trimRecord(state.lastScans);
+  trimRecord(state.paidPasses);
+  trimRecord(state.scanPassOrders);
 }
 
-function schedulePersist() {
+function writeStateToDiskNow(state: PersistedQuotaState) {
+  try {
+    const filePath = getStateFilePath();
+    const dir = path.dirname(filePath);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmpPath = `${filePath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(state), { mode: 0o600 });
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    console.warn("Failed to persist quota state:", err);
+  }
+}
+
+function schedulePersist(immediate = false) {
+  const state = globalForQuota.__rootsRadarQuotaState;
+  if (!state) return;
+
+  if (immediate) {
+    if (globalForQuota.__rootsRadarQuotaFlushTimer) {
+      clearTimeout(globalForQuota.__rootsRadarQuotaFlushTimer);
+      globalForQuota.__rootsRadarQuotaFlushTimer = undefined;
+    }
+    writeStateToDiskNow(state);
+    return;
+  }
+
   if (globalForQuota.__rootsRadarQuotaFlushTimer) return;
   globalForQuota.__rootsRadarQuotaFlushTimer = setTimeout(() => {
     globalForQuota.__rootsRadarQuotaFlushTimer = undefined;
-    const state = globalForQuota.__rootsRadarQuotaState;
-    if (!state) return;
-    try {
-      const filePath = getStateFilePath();
-      const dir = path.dirname(filePath);
-      fs.mkdirSync(dir, { recursive: true });
-      const tmpPath = `${filePath}.tmp`;
-      fs.writeFileSync(tmpPath, JSON.stringify(state), { mode: 0o600 });
-      fs.renameSync(tmpPath, filePath);
-    } catch (err) {
-      console.warn("Failed to persist quota state:", err);
-    }
+    const latest = globalForQuota.__rootsRadarQuotaState;
+    if (!latest) return;
+    writeStateToDiskNow(latest);
   }, 800);
 }
 
@@ -290,6 +480,162 @@ function getTreeResultCache(): Map<string, CachedTreeScanResult> {
     globalForQuota.__rootsRadarTreeResultCache = new Map();
   }
   return globalForQuota.__rootsRadarTreeResultCache;
+}
+
+export function savePendingScanPassOrder(
+  order: Omit<ScanPassOrderEntry, "status" | "createdAt">
+): ScanPassOrderEntry {
+  const now = Date.now();
+  const state = getQuotaState();
+  pruneState(state, now);
+
+  const full: ScanPassOrderEntry = {
+    ...order,
+    status: "pending",
+    createdAt: now,
+  };
+  state.scanPassOrders[order.contractId] = full;
+  schedulePersist(true);
+  return full;
+}
+
+export function getScanPassOrder(
+  contractId: string
+): ScanPassOrderEntry | undefined {
+  const state = getQuotaState();
+  return state.scanPassOrders[contractId];
+}
+
+export function isScanPassOrder(contractId: string): boolean {
+  return Boolean(getScanPassOrder(contractId));
+}
+
+export function markScanPassOrderFailed(contractId: string): boolean {
+  const state = getQuotaState();
+  const existing = state.scanPassOrders[contractId];
+  if (!existing || existing.status !== "pending") return false;
+  existing.status = "failed";
+  schedulePersist(true);
+  return true;
+}
+
+export function activateScanPassForOrder(
+  contractId: string,
+  overrideDeviceId?: string
+): {
+  activated: boolean;
+  alreadyPaid: boolean;
+  order?: ScanPassOrderEntry;
+  expiresAt?: number;
+} {
+  const now = Date.now();
+  const state = getQuotaState();
+  pruneState(state, now);
+
+  const order = state.scanPassOrders[contractId];
+  if (!order) {
+    return { activated: false, alreadyPaid: false };
+  }
+
+  if (order.status === "failed") {
+    return { activated: false, alreadyPaid: false, order };
+  }
+
+  const deviceIds = new Set<string>([order.deviceId]);
+  if (overrideDeviceId && overrideDeviceId.trim()) {
+    deviceIds.add(overrideDeviceId.trim());
+  }
+
+  if (order.status === "paid") {
+    const expiresAt =
+      order.expiresAt && order.expiresAt > now
+        ? order.expiresAt
+        : now + SCAN_PASS_DURATION_MS;
+    for (const devId of deviceIds) {
+      const existing = state.paidPasses[`dev:${devId}`];
+      if (!existing || existing.expiresAt < expiresAt) {
+        state.paidPasses[`dev:${devId}`] = {
+          deviceId: order.deviceId,
+          contractId: order.contractId,
+          dailyLimit: PAID_DAILY_SCAN_LIMIT,
+          grantedAt: order.paidAt ?? now,
+          expiresAt,
+        };
+      }
+    }
+    schedulePersist(true);
+    return { activated: true, alreadyPaid: true, order, expiresAt };
+  }
+
+  let baseExpiry = now;
+  for (const devId of deviceIds) {
+    const current = state.paidPasses[`dev:${devId}`];
+    if (current && current.expiresAt > baseExpiry) {
+      baseExpiry = current.expiresAt;
+    }
+  }
+  const expiresAt = baseExpiry + SCAN_PASS_DURATION_MS;
+
+  order.status = "paid";
+  order.paidAt = now;
+  order.expiresAt = expiresAt;
+
+  for (const devId of deviceIds) {
+    state.paidPasses[`dev:${devId}`] = {
+      deviceId: order.deviceId,
+      contractId: order.contractId,
+      dailyLimit: PAID_DAILY_SCAN_LIMIT,
+      grantedAt: now,
+      expiresAt,
+    };
+  }
+
+  schedulePersist(true);
+  return { activated: true, alreadyPaid: false, order, expiresAt };
+}
+
+export function getScanPassStatus(params: {
+  req: Request;
+  deviceId: string;
+}): ScanPassStatusSnapshot {
+  const now = Date.now();
+  const state = getQuotaState();
+  pruneState(state, now);
+
+  const pass = resolveActiveScanPass(params.req, params.deviceId);
+  const dailyCutoff = now - DAILY_WINDOW_MS;
+
+  if (!pass) {
+    const devTs = (state.windows[`dev:${params.deviceId}`]?.timestamps ?? []).filter(
+      (ts) => ts > dailyCutoff
+    );
+    return {
+      active: false,
+      dailyLimit: DAILY_FREE_SCAN_LIMIT,
+      usedToday: devTs.length,
+      remainingDaily: Math.max(0, DAILY_FREE_SCAN_LIMIT - devTs.length),
+    };
+  }
+
+  const keys = Array.from(
+    new Set([`dev:${pass.deviceId}`, `dev:${params.deviceId}`])
+  );
+  let maxUsed = 0;
+  for (const key of keys) {
+    const dailyTs = (state.windows[key]?.timestamps ?? []).filter(
+      (ts) => ts > dailyCutoff
+    );
+    maxUsed = Math.max(maxUsed, dailyTs.length);
+  }
+
+  return {
+    active: true,
+    dailyLimit: pass.dailyLimit,
+    usedToday: maxUsed,
+    remainingDaily: Math.max(0, pass.dailyLimit - maxUsed),
+    expiresAt: pass.expiresAt,
+    contractId: pass.contractId,
+  };
 }
 
 /**
@@ -390,24 +736,68 @@ function getLastScanForOwner(
 }
 
 /**
- * Checks burst (10m), daily per-IP + per-device cookie (24h, max 3),
- * and global daily circuit breaker (default 300/day) BEFORE calling paid APIs.
+ * Checks daily per-IP + per-device cookie (24h, max 2 free / max 20 paid Scan Pass),
+ * burst cap (10m), and global daily circuit breaker (default 300/day) BEFORE calling paid APIs.
  */
 export function checkFreeScanQuota(params: {
   ip: string;
   deviceId: string;
   isExample: boolean;
   isCacheHit: boolean;
+  paidPass?: ActiveScanPass | null;
 }): FreeScanQuotaDecision {
   const now = Date.now();
   const state = getQuotaState();
   pruneState(state, now);
 
+  const paidPass = params.paidPass ?? null;
+  const isPaidPass = Boolean(paidPass);
+  const dailyLimit = paidPass?.dailyLimit ?? DAILY_FREE_SCAN_LIMIT;
   const lastScanId = getLastScanForOwner(state, params.ip, params.deviceId);
-  const keys = [`ip:${params.ip}`, `dev:${params.deviceId}`];
 
-  // 1. Burst check (applies even to example/cached scans so nobody spams Supabase rows)
-  const burstLimit = params.isExample ? EXAMPLE_BURST_LIMIT : BURST_LIMIT;
+  // Paid Scan Pass holders are tracked by their signed pass deviceId (never blocked by the 2/day free IP limit).
+  const keys = paidPass
+    ? Array.from(new Set([`dev:${paidPass.deviceId}`, `dev:${params.deviceId}`]))
+    : [`ip:${params.ip}`, `dev:${params.deviceId}`];
+
+  // Example tree on warm cache costs €0 in external APIs — only apply generous burst cap
+  const isFreeExampleCache = params.isExample && params.isCacheHit;
+
+  // 1. Daily limit check FIRST so free users hitting their 3rd scan immediately get DAILY_FREE_LIMIT_REACHED
+  let maxUsed = 0;
+  if (!isFreeExampleCache) {
+    const dailyCutoff = now - DAILY_WINDOW_MS;
+    for (const key of keys) {
+      const dailyTs = (state.windows[key]?.timestamps ?? []).filter(
+        (ts) => ts > dailyCutoff
+      );
+      maxUsed = Math.max(maxUsed, dailyTs.length);
+      if (dailyTs.length >= dailyLimit) {
+        const oldest = dailyTs[0];
+        const retryAfterSec = Math.max(
+          60,
+          Math.ceil((oldest + DAILY_WINDOW_MS - now) / 1000)
+        );
+        return {
+          allowed: false,
+          code: "DAILY_FREE_LIMIT_REACHED",
+          limit: dailyLimit,
+          retryAfterSec,
+          remainingDaily: 0,
+          lastScanId,
+          isPaidPass,
+          passExpiresAt: paidPass?.expiresAt,
+        };
+      }
+    }
+  }
+
+  // 2. Burst check (protects Supabase & live APIs from rapid automated bursts)
+  const burstLimit = params.isExample
+    ? EXAMPLE_BURST_LIMIT
+    : isPaidPass
+      ? PAID_BURST_LIMIT
+      : BURST_LIMIT;
   const burstCutoff = now - BURST_WINDOW_MS;
   for (const key of keys) {
     const recentBurst = (state.windows[key]?.timestamps ?? []).filter(
@@ -425,46 +815,24 @@ export function checkFreeScanQuota(params: {
         limit: burstLimit,
         retryAfterSec,
         lastScanId,
+        isPaidPass,
+        passExpiresAt: paidPass?.expiresAt,
       };
     }
   }
 
-  // Example tree or warm tree cache costs €0 in external APIs — don't consume daily user quota
-  if (params.isExample && params.isCacheHit) {
+  if (isFreeExampleCache) {
     return {
       allowed: true,
-      remainingDaily: DAILY_FREE_SCAN_LIMIT,
+      remainingDaily: dailyLimit,
       lastScanId,
+      isPaidPass,
+      passExpiresAt: paidPass?.expiresAt,
     };
   }
 
-  // 2. Daily per-IP AND per-device cookie limit (3 unique free scans / 24h)
-  const dailyCutoff = now - DAILY_WINDOW_MS;
-  let maxUsed = 0;
-  for (const key of keys) {
-    const dailyTs = (state.windows[key]?.timestamps ?? []).filter(
-      (ts) => ts > dailyCutoff
-    );
-    maxUsed = Math.max(maxUsed, dailyTs.length);
-    if (dailyTs.length >= DAILY_FREE_SCAN_LIMIT) {
-      const oldest = dailyTs[0];
-      const retryAfterSec = Math.max(
-        60,
-        Math.ceil((oldest + DAILY_WINDOW_MS - now) / 1000)
-      );
-      return {
-        allowed: false,
-        code: "DAILY_FREE_LIMIT_REACHED",
-        limit: DAILY_FREE_SCAN_LIMIT,
-        retryAfterSec,
-        remainingDaily: 0,
-        lastScanId,
-      };
-    }
-  }
-
-  // 3. Global daily circuit breaker (protects Serper budget even against distributed proxies)
-  if (!params.isCacheHit) {
+  // 3. Global daily circuit breaker (protects Serper budget even against distributed proxies; paid pass gets generous headroom)
+  if (!params.isCacheHit && !isPaidPass) {
     const globalCap = getGlobalDailyCap();
     if (state.globalCount >= globalCap) {
       const nextUtcMidnight = Date.UTC(
@@ -481,19 +849,22 @@ export function checkFreeScanQuota(params: {
           Math.ceil((nextUtcMidnight - now) / 1000)
         ),
         lastScanId,
+        isPaidPass: false,
       };
     }
   }
 
   return {
     allowed: true,
-    remainingDaily: Math.max(0, DAILY_FREE_SCAN_LIMIT - maxUsed - 1),
+    remainingDaily: Math.max(0, dailyLimit - maxUsed - 1),
     lastScanId,
+    isPaidPass,
+    passExpiresAt: paidPass?.expiresAt,
   };
 }
 
 /**
- * Records a completed free scan against IP + device quota, owner-tree dedup map, and global daily count.
+ * Records a completed scan against IP + device quota, owner-tree dedup map, and global daily count.
  */
 export function recordFreeScanUsage(params: {
   ip: string;
@@ -502,6 +873,7 @@ export function recordFreeScanUsage(params: {
   scanId: string;
   isExample: boolean;
   wasCacheHit: boolean;
+  paidPass?: ActiveScanPass | null;
 }): void {
   const now = Date.now();
   const state = getQuotaState();
@@ -509,7 +881,16 @@ export function recordFreeScanUsage(params: {
 
   const shouldCountAgainstDaily = !(params.isExample && params.wasCacheHit);
   if (shouldCountAgainstDaily) {
-    for (const key of [`ip:${params.ip}`, `dev:${params.deviceId}`]) {
+    const targetKeys = params.paidPass
+      ? Array.from(
+          new Set([
+            `dev:${params.paidPass.deviceId}`,
+            `dev:${params.deviceId}`,
+          ])
+        )
+      : [`ip:${params.ip}`, `dev:${params.deviceId}`];
+
+    for (const key of targetKeys) {
       const win = state.windows[key] ?? { timestamps: [] };
       win.timestamps.push(now);
       state.windows[key] = win;

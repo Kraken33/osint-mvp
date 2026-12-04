@@ -48,7 +48,10 @@ export type FunnelEventName =
   | "checkout_method_changed"
   | "checkout_validation_failed"
   | "deep_report_ready_viewed"
-  | "demo_report_clicked";
+  | "demo_report_clicked"
+  | "scan_limit_dialog_opened"
+  | "scan_pass_checkout_redirected"
+  | "scan_pass_confirmed";
 
 export type AnalyticsProps = Record<
   string,
