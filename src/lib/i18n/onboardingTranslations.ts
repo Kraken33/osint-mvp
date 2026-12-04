@@ -249,6 +249,13 @@ export interface OnboardingTranslations {
     archivesSpotlightTitle: string;
     archivesSpotlightSub: string;
     archivesSpotlightBullets: [string, string, string];
+    passportsSpotlightBadge: (targetCountry?: string) => string;
+    passportsSpotlightTitle: (targetCountry?: string) => string;
+    passportsSpotlightSub: (
+      targetCountry?: string,
+      openCountries?: string
+    ) => string;
+    passportsSpotlightBullets: (targetCountry?: string) => [string, string, string];
     genealogySpotlightTitle: string;
     genealogySpotlightSub: string;
     previewSectionTitle: string;
@@ -267,6 +274,8 @@ export interface OnboardingTranslations {
     };
     previewMoreBtn: string;
     previewLessBtn: string;
+    previewBothTiersTag: string;
+    previewDossierOnlyTag: string;
     compareTitle: string;
     compareFreeHeader: string;
     compareFreeTag: string;
@@ -700,29 +709,54 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Готовые персональные письма-запросы на польском / немецком / румынском / русском — просто скопировать и отправить",
         "6 закрытых архивных баз с готовыми запросами (Yad Vashem, Arolsen, JewishGen, CompGen, Память Народа)",
       ],
+      passportsSpotlightBadge: (targetCountry) =>
+        targetCountry
+          ? `ПРОВЕРКА ПО ЗАКРЫТЫМ БАЗАМ • ${targetCountry.toUpperCase()}`
+          : "ПРОВЕРКА ВСЕХ ДОСТУПНЫХ ПАСПОРТОВ • ЗАКРЫТЫЕ БАЗЫ",
+      passportsSpotlightTitle: (targetCountry) =>
+        targetCountry
+          ? `В открытых базах не нашлось прямой зацепки по направлению ${targetCountry} — проверим его в закрытых архивах`
+          : "Не ограничивайтесь 10% открытых данных — проверим все страны, которые может открыть ваша семья",
+      passportsSpotlightSub: (targetCountry, openCountries) =>
+        targetCountry
+          ? openCountries
+            ? `По открытым источникам первично проявилось направление ${openCountries}, но в открытом доступе лишь около 10% всех архивов. Записи, подтверждающие право на ${targetCountry} (5-я графа, депортации, переселения и послевоенные фонды), почти всегда хранятся в закрытых базах и областных архивах.`
+            : `В открытом доступе хранится лишь около 10% всех архивов XX века. Записи, подтверждающие право на ${targetCountry} (5-я графа, депортации, переселения и послевоенные фонды), почти всегда находятся в закрытых базах и областных архивах.`
+          : openCountries
+            ? `По открытым источникам предварительно видно направление ${openCountries}, но это лишь около 10% архивных данных. Решающие записи по другим странам ЕС и репатриации обычно лежат в 5-й графе справок ЗАГС, закрытых базах и областных фондах.`
+            : "В открытом доступе оцифровано лишь около 10% архивов XX века. В глубоком исследовании мы проверим, какие страны ЕС и репатриации может открыть ваша фамилия и семейная ветка по закрытым фондам и метрикам.",
+      passportsSpotlightBullets: (targetCountry) => [
+        targetCountry
+          ? `Прицельно проверим направление ${targetCountry} по закрытым фондам, 5-й графе (если прикрепите справки) и актуальным требованиям 2026 года`
+          : "Проверим все возможные направления гражданства и ВНЖ (Германия, Польша, Израиль, Румыния, Латвия, Литва) по закрытым фондам и правилам 2026 года",
+        "Установим точные областные и зарубежные архивы с метрическими книгами по городам ваших предков и подготовим готовые письма-запросы на языке архива",
+        "Откроем 7 закрытых и профильных баз с предзаполненными запросами (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архив, Память Народа, Familio)",
+      ],
       genealogySpotlightTitle:
         "Расширьте дерево на 1–2 поколения глубже: точные архивные фонды, письма и хроника рода",
       genealogySpotlightSub:
         "Открытые сайты показывают лишь часть записей. В глубоком пакете мы найдём, где сегодня лежат метрические и актовые книги по городам ваших предков, составим письма в архивы и соберём план восстановления родословной.",
       previewSectionTitle: "Посмотрите, что именно вы получите внутри",
       previewSectionSub:
-        "Ниже — наглядные примеры блоков отчёта, подстроенные под данные вашего предка:",
+        "Каждый блок подстраивается под данные вашего предка — нажмите «Показать пример», чтобы увидеть фрагмент готового отчёта:",
       previewTabs: {
-        letter: "✉️ Готовое письмо в архив",
-        town: "🏛️ Архивы и метрики города",
-        ocr: "📄 Разбор справок и догадок",
-        roadmap: "🗺️ Углублённый поиск и маршрут подачи",
+        letter: "✉️ Готовые официальные запросы в архивы",
+        town: "🏛️ Поиск по закрытым базам и региональным архивам",
+        ocr: "📄 Загрузка и разбор ваших документов и догадок",
+        roadmap: "🗺️ Углублённый поиск, аудит законов 2026 и маршрут подачи (PDF)",
       },
       previewSummaries: {
         letter:
-          "Официальный запрос на языке нужного архива (PL/DE/RO/RU) с данными предка — скопировать и отправить.",
-        town: "Точные архивные фонды по городам предков, сохранность метрик + 6 закрытых баз.",
-        ocr: "Разбираем старые печати ЗАГС, почерк и 5-ю графу, проверяем семейные версии и даты.",
+          "Составим персональное заявление на официальном языке нужного архива (польском, немецком, румынском или русском) со всеми данными предка, историческим названием города и вариантами фамилии — без поиска переводчиков и юристов.",
+        town: "Найдём, в каком областном или зарубежном архиве сегодня хранятся записи о рождении и браке по городам ваших предков (включая перевезённые после войны), и откроем готовые запросы в 7 закрытых и профильных базах (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архив, Память Народа, Familio).",
+        ocr: "Вы можете прикрепить фото или PDF старых свидетельств, справок ЗАГС и военных билетов (до 2 файлов в пакете €5 или до 5 — в €15) и описать семейные версии. Расшифруем старые печати, почерк и 5-ю графу, найдём расхождения в фамилии и проверим ваши догадки.",
         roadmap:
-          "Многоступенчатый поиск с перекрёстной сверкой источников, аудит законов 2026 и чёткий маршрут до подачи в PDF.",
+          "Проведём расширенный многоступенчатый поиск с перекрёстной сверкой источников, проверим требования законов 2026 года (колено родства, язык, скрытые ограничения) и соберём чёткий порядок шагов до подачи в одном PDF-досье.",
       },
-      previewMoreBtn: "Подробнее",
-      previewLessBtn: "Свернуть",
+      previewMoreBtn: "Показать пример",
+      previewLessBtn: "Скрыть пример",
+      previewBothTiersTag: "В обоих пакетах (от €5)",
+      previewDossierOnlyTag: "Только в Полном досье (€15)",
       compareTitle: "Понятное сравнение: что у вас уже есть vs €5 vs €15",
       compareFreeHeader: "Бесплатно",
       compareFreeTag: "Уже открыто",
@@ -1220,29 +1254,54 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Готові персональні листи-запити польською / німецькою / румунською / українською — просто скопіювати й надіслати",
         "6 закритих архівних баз із готовими запитами (Yad Vashem, Arolsen, JewishGen, CompGen тощо)",
       ],
+      passportsSpotlightBadge: (targetCountry) =>
+        targetCountry
+          ? `ПЕРЕВІРКА У ЗАКРИТИХ БАЗАХ • ${targetCountry.toUpperCase()}`
+          : "ПЕРЕВІРКА ВСІХ ДОСТУПНИХ ПАСПОРТІВ • ЗАКРИТІ БАЗИ",
+      passportsSpotlightTitle: (targetCountry) =>
+        targetCountry
+          ? `У відкритих базах не знайшлося прямої зачіпки за напрямком ${targetCountry} — перевіримо його у закритих архівах`
+          : "Не обмежуйтесь 10% відкритих даних — перевіримо всі країни, які може відкрити ваша родина",
+      passportsSpotlightSub: (targetCountry, openCountries) =>
+        targetCountry
+          ? openCountries
+            ? `За відкритими джерелами первинно проявився напрямок ${openCountries}, але у відкритому доступі лише близько 10% усіх архівів. Записи, що підтверджують право на ${targetCountry} (5-та графа, депортації, переселення та післявоєнні фонди), майже завжди зберігаються в закритих базах і обласних архівах.`
+            : `У відкритому доступі зберігається лише близько 10% усіх архівів XX століття. Записи, що підтверджують право на ${targetCountry} (5-та графа, депортації, переселення та післявоєнні фонди), майже завжди містяться в закритих базах і обласних архівах.`
+          : openCountries
+            ? `За відкритими джерелами попередньо видно напрямок ${openCountries}, але це лише близько 10% архівних даних. Вирішальні записи по інших країнах ЄС і репатріації зазвичай лежать у 5-й графі довідок РАЦС, закритих базах і обласних фондах.`
+            : "У відкритому доступі оцифровано лише близько 10% архівів XX століття. У глибокому дослідженні ми перевіримо, які країни ЄС і репатріації може відкрити ваше прізвище за закритими фондами та метриками.",
+      passportsSpotlightBullets: (targetCountry) => [
+        targetCountry
+          ? `Прицільно перевіримо напрямок ${targetCountry} за закритими фондами, 5-ю графою (якщо прикріпите довідки) та актуальними вимогами 2026 року`
+          : "Перевіримо всі можливі напрямки громадянства й ВНЖ (Німеччина, Польща, Ізраїль, Румунія, Латвія, Литва) за закритими фондами й правилами 2026 року",
+        "Встановимо точні обласні й закордонні архіви з метричними книгами по містах предків і підготуємо готові листи-запити мовою архіву",
+        "Відкриємо 7 закритих і профільних баз із підготовленими запитами (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архів, Пам'ять Народу, Familio)",
+      ],
       genealogySpotlightTitle:
         "Розширте дерево на 1–2 покоління глибше: точні архівні фонди, листи та хроніка роду",
       genealogySpotlightSub:
         "Відкриті сайти показують лише частину записів. У глибокому пакеті ми знайдемо, де сьогодні зберігаються метричні книги по містах предків, складемо листи до архівів і план відновлення родоводу.",
       previewSectionTitle: "Подивіться, що саме ви отримаєте всередині",
       previewSectionSub:
-        "Нижче — наочні приклади блоків звіту, підлаштовані під дані вашого предка:",
+        "Кожен блок підлаштовується під дані вашого предка — натисніть «Показати приклад», щоб побачити фрагмент готового звіту:",
       previewTabs: {
-        letter: "✉️ Готовий лист до архіву",
-        town: "🏛️ Архіви та метрики міста",
-        ocr: "📄 Розбір довідок і гіпотез",
-        roadmap: "🗺️ Поглиблений пошук і маршрут подачі",
+        letter: "✉️ Готові офіційні запити до архівів",
+        town: "🏛️ Пошук у закритих базах і регіональних архівах",
+        ocr: "📄 Завантаження й розбір ваших документів та здогадок",
+        roadmap: "🗺️ Поглиблений пошук, аудит законів 2026 і маршрут подачі (PDF)",
       },
       previewSummaries: {
         letter:
-          "Офіційний запит мовою потрібного архіву (PL/DE/RO/RU) із даними предка — скопіювати й надіслати.",
-        town: "Точні архівні фонди по містах предків, збереженість метрик + 6 закритих баз.",
-        ocr: "Розбираємо старі печатки РАЦС, почерк і 5-ту графу, перевіряємо сімейні версії та дати.",
+          "Складемо персональну заяву офіційною мовою потрібного архіву (польською, німецькою, румунською чи українською) з усіма даними предка, історичною назвою міста й варіантами прізвища — без пошуку перекладачів і юристів.",
+        town: "З'ясуємо, в якому обласному чи закордонному архіві сьогодні зберігаються записи про народження та шлюб по містах ваших предків (включно з перевезеними після війни), і відкриємо готові запити в 7 закритих і профільних базах (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архів, Пам'ять Народу, Familio).",
+        ocr: "Ви можете прикріпити фото або PDF старих свідоцтв, довідок РАЦС і військових квитків (до 2 файлів у пакеті €5 або до 5 — у €15) та описати сімейні версії. Розшифруємо старі печатки, почерк і 5-ту графу, знайдемо розбіжності у прізвищі й перевіримо здогадки.",
         roadmap:
-          "Багатоступеневий пошук із перехресною звіркою джерел, аудит законів 2026 і чіткий маршрут подачі у PDF.",
+          "Проведемо розширений багатоступеневий пошук із перехресною звіркою джерел, перевіримо вимоги законів 2026 року (коліно, мова, приховані обмеження) та зберемо чіткий порядок кроків до подачі в одному PDF-досьє.",
       },
-      previewMoreBtn: "Детальніше",
-      previewLessBtn: "Згорнути",
+      previewMoreBtn: "Показати приклад",
+      previewLessBtn: "Сховати приклад",
+      previewBothTiersTag: "В обох пакетах (від €5)",
+      previewDossierOnlyTag: "Лише у Повному досьє (€15)",
       compareTitle: "Зрозуміле порівняння: що вже є vs €5 vs €15",
       compareFreeHeader: "Безкоштовно",
       compareFreeTag: "Вже відкрито",
@@ -1740,29 +1799,54 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Personalized ready-to-send inquiry letters in Polish / German / Romanian / Russian",
         "6 pre-filled gated archive portals (Yad Vashem, Arolsen, JewishGen, CompGen, Pamyat Naroda)",
       ],
+      passportsSpotlightBadge: (targetCountry) =>
+        targetCountry
+          ? `GATED ARCHIVE CHECK • ${targetCountry.toUpperCase()}`
+          : "FULL CITIZENSHIP CHECK • GATED ARCHIVES",
+      passportsSpotlightTitle: (targetCountry) =>
+        targetCountry
+          ? `No direct ${targetCountry} match appeared in open records — let’s check gated archives`
+          : "Don’t stop at 10% open data — check every citizenship pathway your family may unlock",
+      passportsSpotlightSub: (targetCountry, openCountries) =>
+        targetCountry
+          ? openCountries
+            ? `Initial open sources pointed to ${openCountries}, but public indexes cover only about 10% of 20th-century archives. Evidence qualifying you for ${targetCountry} (ethnicity lines, deportations, resettlement files, and regional vital books) is usually stored in gated and offline archives.`
+            : `Public indexes cover only about 10% of 20th-century archives. Evidence qualifying you for ${targetCountry} (ethnicity lines, deportations, resettlement files, and regional vital books) is usually stored in gated and offline archives.`
+          : openCountries
+            ? `Open records initially pointed to ${openCountries}, but that is only about 10% of archival evidence. Decisive records for other EU and repatriation countries usually sit in civil ethnicity entries, gated portals, and regional fonds.`
+            : "Publicly indexed sources cover only about 10% of 20th-century archives. In Deep Research, we check which EU and repatriation pathways your surname and ancestors can unlock across gated databases and regional fonds.",
+      passportsSpotlightBullets: (targetCountry) => [
+        targetCountry
+          ? `Specifically verify ${targetCountry} eligibility across gated archive fonds, uploaded certificates (ethnicity line), and 2026 rules`
+          : "Verify all major citizenship & residency pathways (Germany, Poland, Israel, Romania, Latvia, Lithuania) against gated fonds and 2026 rules",
+        "Pinpoint the exact regional & foreign archives holding surviving metric books for your ancestors’ towns and draft ready-to-send letters",
+        "Unlock pre-filled queries across 7 gated and specialized portals (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Yandex Archive, Pamyat Naroda, Familio)",
+      ],
       genealogySpotlightTitle:
         "Extend your family tree 1–2 generations deeper: exact archive fonds, letters & family chronicle",
       genealogySpotlightSub:
         "Open websites only show a fraction of vital records. Deep Research pinpoints which archives hold metric books for your ancestors' towns, drafts archive letters, and builds a step-by-step genealogy plan.",
       previewSectionTitle: "See exactly what you receive inside",
       previewSectionSub:
-        "Live previews personalized with your ancestor's name and region:",
+        "Each section is tailored to your ancestor’s details — click “See example” to inspect a live sample from the report:",
       previewTabs: {
-        letter: "✉️ Ready Archive Letter",
-        town: "🏛️ Town Archives & Metric Books",
-        ocr: "📄 Certificate & Hypothesis Review",
-        roadmap: "🗺️ Deeper Search & Filing Roadmap",
+        letter: "✉️ Ready-to-Use Official Archive Requests",
+        town: "🏛️ Gated Databases & Regional Archive Lookup",
+        ocr: "📄 Upload & Review of Your Documents & Family Notes",
+        roadmap: "🗺️ Multi-Stage Search, 2026 Law Audit & PDF Roadmap",
       },
       previewSummaries: {
         letter:
-          "Formal archive request in PL / DE / RO / RU pre-filled with your ancestor's details.",
-        town: "Exact surviving metric-book fonds for ancestral towns + 6 gated archive portals.",
-        ocr: "We read faded stamps, handwriting & ethnicity lines, and check your family theories.",
+          "We draft a personalized formal request in the archive’s official language (Polish, German, Romanian, or Russian) with your ancestor’s details, historical town name, and archival surname spellings — no translator or lawyer needed.",
+        town: "We find which regional or foreign archive holds birth and marriage registries for your ancestors’ towns today (including post-WWII transfers) and unlock pre-filled queries across 7 gated and specialized databases (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Yandex Archive, Pamyat Naroda, Familio).",
+        ocr: "You can attach photos or PDFs of old birth certificates, ZAGS extracts, and military IDs (up to 2 files in €5 or up to 5 in €15) along with family notes. We read faded stamps, handwriting, and ethnicity entries, spot surname discrepancies, and verify your theories.",
         roadmap:
-          "Multi-stage cross-checked search, 2026 legal eligibility audit & clear step-by-step PDF roadmap.",
+          "We run an expanded multi-stage cross-checked search, audit 2026 citizenship eligibility rules (generation limits, language requirements, hidden blockers), and deliver a clear step-by-step filing roadmap in one PDF dossier.",
       },
-      previewMoreBtn: "Details",
-      previewLessBtn: "Hide",
+      previewMoreBtn: "See example",
+      previewLessBtn: "Hide example",
+      previewBothTiersTag: "In both packs (from €5)",
+      previewDossierOnlyTag: "Full Dossier only (€15)",
       compareTitle: "Clear comparison: Free (yours now) vs €5 vs €15",
       compareFreeHeader: "Free",
       compareFreeTag: "Already unlocked",

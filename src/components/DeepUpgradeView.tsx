@@ -41,13 +41,15 @@ import {
   type UserIntent,
   type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
-import type { Locale } from "@/lib/types";
+import type { CountryCode, Locale } from "@/lib/types";
 
 interface DeepUpgradeViewProps {
   locale: Locale;
   scanId?: string;
   intent: UserIntent;
   hasDocsOrGuesses: boolean;
+  entryContext?: "default" | "passports";
+  targetCountry?: CountryCode;
   currentTier: ReportTier;
   initialSelectedTier?: PaidReportTier;
   teaser: TreeScanTeaser;
@@ -102,6 +104,8 @@ export function DeepUpgradeView({
   scanId,
   intent,
   hasDocsOrGuesses,
+  entryContext = "default",
+  targetCountry,
   currentTier,
   initialSelectedTier,
   teaser,
@@ -165,8 +169,21 @@ export function DeepUpgradeView({
   const sampleTown =
     teaser.borderFindingsPreview[0]?.birthPlace.split(",")[0] ||
     (locale === "ru" ? "Львов" : locale === "uk" ? "Львів" : "Lviv");
-  const sampleCountry = teaser.matchedCountries[0] ?? "PL";
+  const sampleCountry = targetCountry ?? teaser.matchedCountries[0] ?? "PL";
   const sampleCountryMeta = COUNTRY_META[sampleCountry];
+
+  const isPassportsSpotlight = entryContext === "passports";
+  const targetCountryReadable = targetCountry
+    ? `${COUNTRY_META[targetCountry].flag} ${COUNTRY_META[targetCountry].names[locale]}`
+    : undefined;
+  const openCountriesReadable =
+    teaser.matchedCountries.length > 0
+      ? teaser.matchedCountries
+          .map(
+            (code) => `${COUNTRY_META[code].flag} ${COUNTRY_META[code].names[locale]}`
+          )
+          .join(", ")
+      : undefined;
 
   const handleSelectTier = (tierId: PaidReportTier) => {
     setSelectedTier(tierId);
@@ -262,10 +279,25 @@ export function DeepUpgradeView({
     setEmailError(null);
 
     const cleanNotes = notes.trim();
+    const targetCountryNote =
+      targetCountry &&
+      !cleanNotes
+        .toLowerCase()
+        .includes(COUNTRY_META[targetCountry].names[locale].toLowerCase())
+        ? locale === "ru"
+          ? `Целевая страна для проверки по закрытым базам: ${COUNTRY_META[targetCountry].names.ru} (${targetCountry}).`
+          : locale === "uk"
+            ? `Цільова країна для перевірки у закритих базах: ${COUNTRY_META[targetCountry].names.uk} (${targetCountry}).`
+            : `Target citizenship country to verify in gated archives: ${COUNTRY_META[targetCountry].names.en} (${targetCountry}).`
+        : "";
+    const combinedNotes = [targetCountryNote, cleanNotes]
+      .filter(Boolean)
+      .join("\n");
+
     const userContext: UserResearchContextInput | undefined =
-      cleanNotes || visibleAttachments.length > 0
+      combinedNotes || visibleAttachments.length > 0
         ? {
-            notes: cleanNotes || undefined,
+            notes: combinedNotes || undefined,
             attachments:
               visibleAttachments.length > 0 ? visibleAttachments : undefined,
           }
@@ -291,85 +323,78 @@ export function DeepUpgradeView({
     );
   };
 
-  const spotlightTitle = hasDocsOrGuesses
-    ? u.docsSpotlightTitle
-    : isGenealogy
-      ? u.genealogySpotlightTitle
-      : u.archivesSpotlightTitle;
+  const spotlightBadge = isPassportsSpotlight
+    ? u.passportsSpotlightBadge(targetCountryReadable)
+    : hasDocsOrGuesses
+      ? u.docsSpotlightBadge
+      : u.archivesSpotlightBadge;
 
-  const spotlightSub = hasDocsOrGuesses
-    ? u.docsSpotlightSub
-    : isGenealogy
-      ? u.genealogySpotlightSub
-      : u.archivesSpotlightSub;
+  const spotlightTitle = isPassportsSpotlight
+    ? u.passportsSpotlightTitle(targetCountryReadable)
+    : hasDocsOrGuesses
+      ? u.docsSpotlightTitle
+      : isGenealogy
+        ? u.genealogySpotlightTitle
+        : u.archivesSpotlightTitle;
 
-  const spotlightBullets = hasDocsOrGuesses
-    ? u.docsSpotlightBullets
-    : u.archivesSpotlightBullets;
+  const spotlightSub = isPassportsSpotlight
+    ? u.passportsSpotlightSub(targetCountryReadable, openCountriesReadable)
+    : hasDocsOrGuesses
+      ? u.docsSpotlightSub
+      : isGenealogy
+        ? u.genealogySpotlightSub
+        : u.archivesSpotlightSub;
 
-  const previewItems: Array<{
-    id: PreviewTabId;
-    label: string;
-    summary: string;
-    tierTag: string;
-    isDossierOnly?: boolean;
-  }> = [
-    ...(hasDocsOrGuesses
-      ? [
-          {
-            id: "ocr" as const,
-            label: u.previewTabs.ocr,
-            summary: u.previewSummaries.ocr,
-            tierTag: "€5 / €15",
-          },
-          {
-            id: "letter" as const,
-            label: u.previewTabs.letter,
-            summary: u.previewSummaries.letter,
-            tierTag: "€5 / €15",
-          },
-          {
-            id: "town" as const,
-            label: u.previewTabs.town,
-            summary: u.previewSummaries.town,
-            tierTag: "€5 / €15",
-          },
-          {
-            id: "roadmap" as const,
-            label: u.previewTabs.roadmap,
-            summary: u.previewSummaries.roadmap,
-            tierTag: "€15",
-            isDossierOnly: true,
-          },
-        ]
-      : [
-          {
-            id: "letter" as const,
-            label: u.previewTabs.letter,
-            summary: u.previewSummaries.letter,
-            tierTag: "€5 / €15",
-          },
-          {
-            id: "town" as const,
-            label: u.previewTabs.town,
-            summary: u.previewSummaries.town,
-            tierTag: "€5 / €15",
-          },
-          {
-            id: "ocr" as const,
-            label: u.previewTabs.ocr,
-            summary: u.previewSummaries.ocr,
-            tierTag: "€5 / €15",
-          },
-          {
-            id: "roadmap" as const,
-            label: u.previewTabs.roadmap,
-            summary: u.previewSummaries.roadmap,
-            tierTag: "€15",
-            isDossierOnly: true,
-          },
-        ]),
-  ];
+  const spotlightBullets = isPassportsSpotlight
+    ? u.passportsSpotlightBullets(targetCountryReadable)
+    : hasDocsOrGuesses
+      ? u.docsSpotlightBullets
+      : u.archivesSpotlightBullets;
+
+  const previewItemsMap: Record<
+    PreviewTabId,
+    {
+      id: PreviewTabId;
+      label: string;
+      summary: string;
+      tierTag: string;
+      isDossierOnly?: boolean;
+    }
+  > = {
+    letter: {
+      id: "letter",
+      label: u.previewTabs.letter,
+      summary: u.previewSummaries.letter,
+      tierTag: u.previewBothTiersTag,
+    },
+    town: {
+      id: "town",
+      label: u.previewTabs.town,
+      summary: u.previewSummaries.town,
+      tierTag: u.previewBothTiersTag,
+    },
+    ocr: {
+      id: "ocr",
+      label: u.previewTabs.ocr,
+      summary: u.previewSummaries.ocr,
+      tierTag: u.previewBothTiersTag,
+    },
+    roadmap: {
+      id: "roadmap",
+      label: u.previewTabs.roadmap,
+      summary: u.previewSummaries.roadmap,
+      tierTag: u.previewDossierOnlyTag,
+      isDossierOnly: true,
+    },
+  };
+
+  const previewOrder: PreviewTabId[] = hasDocsOrGuesses
+    ? ["ocr", "town", "letter", "roadmap"]
+    : isPassportsSpotlight
+      ? ["town", "ocr", "letter", "roadmap"]
+      : ["town", "letter", "ocr", "roadmap"];
+
+  const previewItems = previewOrder.map((id) => previewItemsMap[id]);
 
   const renderPreviewPanel = (id: PreviewTabId) => {
     if (id === "letter") {
@@ -610,11 +635,7 @@ export function DeepUpgradeView({
           ) : (
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          <span>
-            {hasDocsOrGuesses
-              ? u.docsSpotlightBadge
-              : u.archivesSpotlightBadge}
-          </span>
+          <span>{spotlightBadge}</span>
         </span>
 
         <h1 className="mt-3 text-xl font-extrabold leading-snug text-[#172B4D] sm:text-2xl">
@@ -703,10 +724,10 @@ export function DeepUpgradeView({
                       {item.label}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         item.isDossierOnly
                           ? "bg-[#172B4D] text-white"
-                          : "border border-[#B8873B]/40 bg-[#FDF8EE] text-[#8A6120]"
+                          : "border border-[#2A6F4E]/30 bg-[#EEF7F2] text-[#1E4F38]"
                       }`}
                     >
                       {item.tierTag}

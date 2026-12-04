@@ -63,7 +63,7 @@ import type {
   UserIntent,
   UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
-import type { Locale } from "@/lib/types";
+import type { CountryCode, Locale } from "@/lib/types";
 
 interface RootsResultsViewProps {
   locale: Locale;
@@ -93,14 +93,40 @@ interface RootsResultsViewProps {
 
 type ResultsScreenMode = "report" | "upgrade";
 type FeedbackStep = "ask_found" | "found_yes" | "ask_docs";
+type UpgradeEntryContext = "default" | "passports";
+
+const VALID_TARGET_COUNTRIES = new Set<CountryCode>([
+  "DE",
+  "IL",
+  "RO",
+  "PL",
+  "HU",
+  "BG",
+  "LT",
+  "LV",
+  "GR",
+]);
+
+function parseTargetCountryParam(raw: string | null): CountryCode | undefined {
+  if (!raw) return undefined;
+  const upper = raw.toUpperCase() as CountryCode;
+  return VALID_TARGET_COUNTRIES.has(upper) ? upper : undefined;
+}
 
 function readResultsRouteFromUrl(): {
   screenMode: ResultsScreenMode;
   hasDocs: boolean;
+  upgradeContext: UpgradeEntryContext;
+  targetCountry?: CountryCode;
   feedbackStep: FeedbackStep;
 } {
   if (typeof window === "undefined") {
-    return { screenMode: "report", hasDocs: false, feedbackStep: "ask_found" };
+    return {
+      screenMode: "report",
+      hasDocs: false,
+      upgradeContext: "default",
+      feedbackStep: "ask_found",
+    };
   }
   const params = new URLSearchParams(window.location.search);
   const view = params.get("view");
@@ -109,6 +135,11 @@ function readResultsRouteFromUrl(): {
   return {
     screenMode: view === "upgrade" ? "upgrade" : "report",
     hasDocs: spotlight === "docs",
+    upgradeContext: spotlight === "passports" ? "passports" : "default",
+    targetCountry:
+      spotlight === "passports"
+        ? parseTargetCountryParam(params.get("country"))
+        : undefined,
     feedbackStep:
       fb === "docs" ? "ask_docs" : fb === "yes" ? "found_yes" : "ask_found",
   };
@@ -117,16 +148,28 @@ function readResultsRouteFromUrl(): {
 function buildResultsRouteUrl(opts: {
   screenMode: ResultsScreenMode;
   hasDocs?: boolean;
+  upgradeContext?: UpgradeEntryContext;
+  targetCountry?: CountryCode;
   feedbackStep?: FeedbackStep;
 }): string {
   const params = new URLSearchParams(window.location.search);
   if (opts.screenMode === "upgrade") {
     params.set("view", "upgrade");
-    if (opts.hasDocs) params.set("spotlight", "docs");
-    else params.delete("spotlight");
+    if (opts.upgradeContext === "passports") {
+      params.set("spotlight", "passports");
+      if (opts.targetCountry) params.set("country", opts.targetCountry);
+      else params.delete("country");
+    } else if (opts.hasDocs) {
+      params.set("spotlight", "docs");
+      params.delete("country");
+    } else {
+      params.delete("spotlight");
+      params.delete("country");
+    }
   } else {
     params.delete("view");
     params.delete("spotlight");
+    params.delete("country");
   }
   if (opts.feedbackStep === "ask_docs") {
     params.set("fb", "docs");
@@ -307,6 +350,11 @@ export function RootsResultsView({
   const [screenMode, setScreenMode] = useState<ResultsScreenMode>("report");
   const [feedbackStep, setFeedbackStep] = useState<FeedbackStep>("ask_found");
   const [hasDocsOrGuesses, setHasDocsOrGuesses] = useState(false);
+  const [upgradeContext, setUpgradeContext] =
+    useState<UpgradeEntryContext>("default");
+  const [upgradeTargetCountry, setUpgradeTargetCountry] = useState<
+    CountryCode | undefined
+  >(undefined);
   const [upgradePreferredTier, setUpgradePreferredTier] =
     useState<PaidReportTier>(
       !isGenealogy && tier === "basic" ? "full_dossier" : "deep_archive"
@@ -319,6 +367,8 @@ export function RootsResultsView({
       const next = readResultsRouteFromUrl();
       setScreenMode(next.screenMode);
       setHasDocsOrGuesses(next.hasDocs);
+      setUpgradeContext(next.upgradeContext);
+      setUpgradeTargetCountry(next.targetCountry);
       setFeedbackStep(next.feedbackStep);
     };
     syncFromUrl();
@@ -479,8 +529,15 @@ export function RootsResultsView({
   const openInlineUpgrade = (opts: {
     hasDocs: boolean;
     preferred?: PaidReportTier;
+    context?: UpgradeEntryContext;
+    targetCountry?: CountryCode;
   }) => {
+    const nextContext: UpgradeEntryContext = opts.context ?? "default";
+    const nextTargetCountry =
+      nextContext === "passports" ? opts.targetCountry : undefined;
     setHasDocsOrGuesses(opts.hasDocs);
+    setUpgradeContext(nextContext);
+    setUpgradeTargetCountry(nextTargetCountry);
     const smartDefault: PaidReportTier =
       tier === "deep_archive"
         ? "full_dossier"
@@ -492,6 +549,8 @@ export function RootsResultsView({
       const nextUrl = buildResultsRouteUrl({
         screenMode: "upgrade",
         hasDocs: opts.hasDocs,
+        upgradeContext: nextContext,
+        targetCountry: nextTargetCountry,
       });
       const currentUrl = `${window.location.pathname}${window.location.search}`;
       if (nextUrl !== currentUrl) {
@@ -504,7 +563,13 @@ export function RootsResultsView({
       locale,
       scanId,
       intent,
-      spotlight: opts.hasDocs ? "docs" : "archives",
+      spotlight:
+        nextContext === "passports"
+          ? "passports"
+          : opts.hasDocs
+            ? "docs"
+            : "archives",
+      country: nextTargetCountry,
       currentTier: tier,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -548,6 +613,8 @@ export function RootsResultsView({
         scanId={scanId}
         intent={intent}
         hasDocsOrGuesses={hasDocsOrGuesses}
+        entryContext={upgradeContext}
+        targetCountry={upgradeTargetCountry}
         currentTier={tier}
         initialSelectedTier={upgradePreferredTier}
         teaser={teaser}
@@ -1347,7 +1414,11 @@ export function RootsResultsView({
                   country: selectedCountry,
                 });
                 if (onConfirmUnlock) {
-                  openInlineUpgrade({ hasDocs: false });
+                  openInlineUpgrade({
+                    hasDocs: false,
+                    context: "passports",
+                    targetCountry: selectedCountry,
+                  });
                 } else {
                   onOpenUnlock("full_dossier");
                 }
