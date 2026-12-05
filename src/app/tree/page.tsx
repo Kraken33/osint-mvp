@@ -16,57 +16,37 @@ function LegacyTreeRedirectContent() {
       return;
     }
 
-    const intent = searchParams.get("intent");
-    const mode = searchParams.get("mode");
-    const isDemo = searchParams.get("demo") === "1";
-    const isQuick = searchParams.get("quick") === "1" || mode === "quick";
+    if (searchParams.get("demo") === "1") {
+      router.replace(ROUTES.demo);
+      return;
+    }
 
-    // Forward Scan Pass return flags cleanly
-    const passParams = new URLSearchParams();
-    for (const key of ["pass_paid", "pass_error", "pass_cancelled"]) {
+    const forward = new URLSearchParams();
+    for (const key of [
+      "pass_paid",
+      "pass_error",
+      "pass_cancelled",
+      "surname",
+      "firstName",
+      "middleName",
+      "place",
+      "year",
+    ]) {
       const val = searchParams.get(key);
-      if (val) passParams.set(key, val);
-    }
-    const passSuffix = passParams.toString() ? `?${passParams.toString()}` : "";
-
-    if (intent === "genealogy" || mode === "tree") {
-      if (isDemo) {
-        router.replace(ROUTES.genealogy.demo);
-      } else {
-        router.replace(`${ROUTES.genealogy.tree}${passSuffix}`);
-      }
-      return;
+      if (val) forward.set(key, val);
     }
 
-    if (isQuick) {
-      const forward = new URLSearchParams();
-      for (const key of [
-        "surname",
-        "firstName",
-        "middleName",
-        "place",
-        "year",
-        "relation",
-      ]) {
-        const val = searchParams.get(key);
-        if (val) forward.set(key, val);
-      }
-      if (searchParams.get("quick") === "1" && forward.toString()) {
-        forward.set("autostart", "1");
-      }
-      const qs = forward.toString();
-      router.replace(
-        qs ? `${ROUTES.citizenship.check}?${qs}` : ROUTES.citizenship.check
-      );
-      return;
+    if (
+      searchParams.get("quick") === "1" &&
+      (forward.has("surname") ||
+        forward.has("firstName") ||
+        forward.has("place"))
+    ) {
+      forward.set("autostart", "1");
     }
 
-    if (isDemo) {
-      router.replace(ROUTES.citizenship.demo);
-      return;
-    }
-
-    router.replace(`${ROUTES.citizenship.check}${passSuffix}`);
+    const qs = forward.toString();
+    router.replace(qs ? `${ROUTES.check}?${qs}` : ROUTES.check);
   }, [router, searchParams]);
 
   return (

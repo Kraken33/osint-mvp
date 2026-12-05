@@ -13,9 +13,12 @@ import {
   UserPlus,
 } from "lucide-react";
 import { CitizenshipAncestorFields } from "@/components/CitizenshipAncestorFields";
+import { Header } from "@/components/Header";
 import { LocalhostPrefillButton } from "@/components/LocalhostPrefillButton";
 import { useLocale } from "@/components/LocaleProvider";
 import { ScanSessionRunner } from "@/components/ScanSessionRunner";
+import { SiteFooter } from "@/components/SiteFooter";
+import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import { ROUTES } from "@/lib/routes";
 import {
   buildCitizenshipPayloadTree,
@@ -157,26 +160,29 @@ export function CitizenshipCheckView() {
 
   const filledCount = drafts.filter(hasAncestorDraftData).length;
   const activeEntryMode = filledCount > 1 ? "wizard" : "quick";
+  const disclaimer = TREE_TRANSLATIONS[locale].disclaimer;
 
   return (
-    <ScanSessionRunner
-      intent="citizenship"
-      entryMode={activeEntryMode}
-      returnRoute={ROUTES.citizenship.check}
-      initialDemo={isDemo}
-      onResetInput={() => {
-        const fresh = [createEmptyAncestorDraft(1)];
-        setDrafts(fresh);
-        try {
-          window.localStorage.removeItem(CITIZENSHIP_MULTI_STORAGE_KEY);
-          window.localStorage.removeItem(CITIZENSHIP_SINGLE_STORAGE_KEY);
-        } catch {
-          // Ignore
-        }
-        if (isDemo) {
-          router.replace(ROUTES.citizenship.check);
-        }
-      }}
+    <div className="flex min-h-dvh flex-col">
+      <Header locale={locale} />
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-3 py-6 sm:space-y-8 sm:px-6 sm:py-10">
+        <ScanSessionRunner
+          entryMode={activeEntryMode}
+          returnRoute={ROUTES.check}
+          initialDemo={isDemo}
+          onResetInput={() => {
+            const fresh = [createEmptyAncestorDraft(1)];
+            setDrafts(fresh);
+            try {
+              window.localStorage.removeItem(CITIZENSHIP_MULTI_STORAGE_KEY);
+              window.localStorage.removeItem(CITIZENSHIP_SINGLE_STORAGE_KEY);
+            } catch {
+              // Ignore
+            }
+            if (isDemo) {
+              router.replace(ROUTES.check);
+            }
+          }}
       renderInput={({ startScan, loadDemo }) => {
         if (
           hasUrlPrefill &&
@@ -213,7 +219,7 @@ export function CitizenshipCheckView() {
             {/* Top utility row */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Link
-                href={ROUTES.citizenship.landing}
+                href={ROUTES.home}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#172B4D]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -418,6 +424,9 @@ export function CitizenshipCheckView() {
           </section>
         );
       }}
-    />
+        />
+      </main>
+      <SiteFooter locale={locale} disclaimer={disclaimer} />
+    </div>
   );
 }

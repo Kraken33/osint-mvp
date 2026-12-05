@@ -21,7 +21,7 @@ import {
   saveLastReportId,
   startLavaCheckout,
 } from "@/lib/payments/startCheckout";
-import { ROUTES, type ProductArea } from "@/lib/routes";
+import { ROUTES } from "@/lib/routes";
 import type {
   DeepArchiveAddon,
   DeepResearchJobState,
@@ -341,24 +341,9 @@ function SavedReportContent() {
     }
   };
 
-  const reportProduct: ProductArea =
-    scanData?.teaser.intent === "genealogy"
-      ? "genealogy"
-      : scanData
-        ? "citizenship"
-        : "hub";
-  const editRoute =
-    reportProduct === "genealogy"
-      ? ROUTES.genealogy.tree
-      : ROUTES.citizenship.check;
-  const resetRoute =
-    reportProduct === "genealogy"
-      ? ROUTES.genealogy.tree
-      : ROUTES.citizenship.check;
-
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header locale={locale} product={reportProduct} />
+      <Header locale={locale} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-3 py-5 sm:space-y-8 sm:px-6 sm:py-10">
         {paymentBanner && (
@@ -472,8 +457,8 @@ function SavedReportContent() {
             onOpenUnlock={handleOpenUnlock}
             onConfirmUnlock={handleConfirmUnlock}
             onRetryDeepResearch={handleRetryDeepResearch}
-            onEditTree={() => router.push(editRoute)}
-            onResetTree={() => router.push(resetRoute)}
+            onEditTree={() => router.push(ROUTES.check)}
+            onResetTree={() => router.push(ROUTES.check)}
           />
         )}
       </main>

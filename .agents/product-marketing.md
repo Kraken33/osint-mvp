@@ -1,10 +1,10 @@
 # Product Marketing Context — Roots Radar
 
-**Document version:** v2
-**Last updated:** 2026-12-04
+**Document version:** v4
+**Last updated:** 2026-12-05
 
 ## Product Overview
-**One-liner:** Roots Radar (`rootsradar.cc`) checks in 60 seconds whether your grandparents' or great-grandparents' pre-1945 roots qualify you for an EU passport, permanent residency, or repatriation — and turns online leads into exact archive fonds, ready-to-send foreign archive letters, and a 2026 legal roadmap.
+**One-liner:** Roots Radar (`rootsradar.cc`) is a focused B2C archival & historical-border screening app for EU citizenship, residency, and repatriation by descent — featuring an SEO landing page at `/` and a tree-free ancestor check at `/check` (start with 1 ancestor and add more with one click).
 **What it does:** Users enter the names, birthplaces, and approximate birth years they remember (1 ancestor quick check or 4-generation wizard). The app runs a live OSINT search across OpenList, GWAR WWI, WikiTree, and indexed European archives, overlays 1918–1945 historical borders on an interactive map, generates archival surname spelling variants, and unlocks optional one-time Deep Research dossiers (€5 / €15) with exact metric-book fonds, formal inquiry letters (PL/DE/RO/RU), Vision OCR for old certificates, and a 2026 legal eligibility audit.
 **Product category:** B2C AI archival research & citizenship-by-descent screening app
 **Product type:** Self-serve B2C Web App (Next.js + live OSINT/archive search + AI deep research)
@@ -20,7 +20,6 @@
 - Verify whether family stories/surnames or a grandparent's hometown actually qualify for a European passport or residency before paying €1,500+ to a lawyer.
 - Turn an online archive hit (or zero papers on hand) into concrete regional archive fonds and formal foreign-language archive requests that produce stamped certificates consulates accept.
 - Decode faded Soviet certificates (5th-line nationality, handwritten towns, spelling discrepancies) and verify whether a branch passes 2026 legal rules (e.g., Germany BVFG 1993 cutoff, § 5 StAG 2031 deadline, § 23 AufenthG third-country rule).
-**Secondary use case (legacy/direct `/tree?intent=genealogy`):** Family tree building, surname origin, historical town contexts, and GEDCOM `.ged` export.
 
 ## Problems & Pain Points
 **Core problem:** Millions of descendants from ex-USSR qualify for EU citizenship or repatriation through 1918–1945 border shifts or deportations, yet never verify their roots because immigration agencies demand €1,500–€5,000 upfront while national archives are fragmented across 5+ languages and unfamiliar spelling variants.
@@ -101,11 +100,14 @@
 *Decisions and tested lessons. Newest first. Keep it to about 20 active entries.*
 | Date | Learning | Evidence | Applies to | Status |
 |------|----------|----------|------------|--------|
+| 2026-12-05 | Removed the standalone Genealogy/family-tree branch completely to keep 100% focus on Citizenship & Residency by descent (`/` SEO landing + `/check` unified tree-free ancestor form with "+ Add another ancestor"). | Strategic product focus decision (no clear standalone monetization/value fit for genealogy). | Product, Routing, SEO | active |
 | 2026-12-04 | Unify brand name as **Roots Radar** across both site and Threads/Reels content to eliminate cold-traffic message-match friction. | Full marketing & funnel audit of codebase + `threads-2week-plan.md`. | Social, Landing, SEO | active |
 | 2026-12-04 | Show map, historical borders, and matched pathways (`PathwaysBenefitsSection`) BEFORE gated-country upgrade hooks (Value Before Ask). | CRO & paywall audit of `RootsResultsView.tsx`. | Onboarding, Paywalls | active |
 | 2026-12-04 | Keep birthplace & year visible by default in quick search so users don't accidentally skip 1918–1945 border matching. | Onboarding MPTV audit of `AppOnboardingFlow.tsx`. | Onboarding, CRO | active |
 
 ## Changelog
 *Newest first. One line per revision: what changed and why.*
+- v4 (2026-12-05) — Removed Genealogy & family tree branch completely; promoted Citizenship & Residency SEO landing to root `/` and simplified product entry to `/check` (tree-free, generation-free ancestor list).
+- v3 (2026-12-05) — Split product architecture into two isolated products (`/citizenship` tree-free check & `/genealogy` 4-gen tree builder) with dedicated SEO landings; repositioned Genealogy around deeper multi-stage AI discovery first (PDF chronicle as bonus) and replaced mismatched consular bridge with discovery progress bar + locked chapters.
 - v2 (2026-12-04) — Full marketing & funnel audit update: aligned context with Citizenship-first onboarding, unified brand as Roots Radar, standardized 7 gated portals and 14-day quality/technical refund guarantee, added Competitive Landscape, Switching Dynamics, Brand Voice, Goals, and Learnings.
 - v1 (2026-12-03) — Initial context.

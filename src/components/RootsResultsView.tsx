@@ -11,7 +11,6 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
-  Download,
   ExternalLink,
   FileSearch2,
   FileText,
@@ -33,7 +32,6 @@ import {
 import { DeepReportSections } from "@/components/DeepReportSections";
 import { DeepUpgradeView } from "@/components/DeepUpgradeView";
 import {
-  GenealogyTimelineSection,
   PassportCoverageHookCard,
   PathwaysBenefitsSection,
   RootsMapSection,
@@ -49,29 +47,25 @@ import type {
   LavaPaymentMethod,
 } from "@/lib/payments/lavaClient";
 import { sanitizeExternalUrl } from "@/lib/security/urlSafety";
-import { downloadTreeAsGedcom } from "@/lib/tree/gedcomExport";
 import {
-  hasPersonAnyName,
   type DeepArchiveAddon,
   type DeepResearchJobState,
-  FamilyTreeState,
-  FullDossierAddon,
-  LeadMatchStrength,
-  PaidReportTier,
-  RealTreeLead,
-  ReportTier,
-  SourceTrustClass,
-  TreeScanFullReport,
-  TreeScanTeaser,
-  UserIntent,
-  UserResearchContextInput,
+  type FullDossierAddon,
+  type LeadMatchStrength,
+  type PaidReportTier,
+  type RealTreeLead,
+  type ReportTier,
+  type SourceTrustClass,
+  type TreeScanFullReport,
+  type TreeScanTeaser,
+  type UserIntent,
+  type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 import type { CountryCode, Locale } from "@/lib/types";
 
 interface RootsResultsViewProps {
   locale: Locale;
   scanId?: string;
-  tree?: FamilyTreeState;
   tier: ReportTier;
   teaser: TreeScanTeaser;
   fullReport: TreeScanFullReport | null;
@@ -310,7 +304,6 @@ const LOCKED_PORTAL_PREVIEWS: Array<{
 export function RootsResultsView({
   locale,
   scanId,
-  tree,
   tier,
   teaser,
   fullReport,
@@ -331,16 +324,8 @@ export function RootsResultsView({
   const fv = ot.freeValue;
   const fb = ot.feedbackBridge;
 
-  const intent: UserIntent =
-    fullReport?.intent ?? teaser.intent ?? "citizenship";
-  const isGenealogy = intent === "genealogy";
+  const intent: UserIntent = "citizenship";
   const isQuickMode = (fullReport?.entryMode ?? teaser.entryMode) === "quick";
-  const filledTreePeopleCount = tree
-    ? Object.values(tree).filter(hasPersonAnyName).length
-    : 0;
-  const canDownloadTree = Boolean(
-    tree && !isQuickMode && filledTreePeopleCount >= 3
-  );
   const isPaidTier = tier === "deep_archive" || tier === "full_dossier";
   const isJobActive =
     deepJob.status === "queued" || deepJob.status === "running";
@@ -366,7 +351,7 @@ export function RootsResultsView({
   >(undefined);
   const [upgradePreferredTier, setUpgradePreferredTier] =
     useState<PaidReportTier>(
-      !isGenealogy && tier === "basic" ? "full_dossier" : "deep_archive"
+      tier === "basic" ? "full_dossier" : "deep_archive"
     );
   const resultsHistoryDepthRef = useRef(0);
 
@@ -566,12 +551,7 @@ export function RootsResultsView({
     setHasDocsOrGuesses(opts.hasDocs);
     setUpgradeContext(nextContext);
     setUpgradeTargetCountry(nextTargetCountry);
-    const smartDefault: PaidReportTier =
-      tier === "deep_archive"
-        ? "full_dossier"
-        : !isGenealogy
-          ? "full_dossier"
-          : "deep_archive";
+    const smartDefault: PaidReportTier = "full_dossier";
     setUpgradePreferredTier(opts.preferred ?? smartDefault);
     if (typeof window !== "undefined") {
       const nextUrl = buildResultsRouteUrl({
@@ -917,16 +897,11 @@ export function RootsResultsView({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-slate-500">
-              {isGenealogy
-                ? t.analyzedSummary(
-                    teaser.enteredPeopleCount,
-                    teaser.generationsFilled
-                  )
-                : locale === "ru"
-                  ? `Проверено: ${teaser.enteredPeopleCount} чел.`
-                  : locale === "uk"
-                    ? `Перевірено: ${teaser.enteredPeopleCount} осіб`
-                    : `Analyzed: ${teaser.enteredPeopleCount} ${teaser.enteredPeopleCount === 1 ? "person" : "people"}`}
+              {locale === "ru"
+                ? `Проверено: ${teaser.enteredPeopleCount} чел.`
+                : locale === "uk"
+                  ? `Перевірено: ${teaser.enteredPeopleCount} осіб`
+                  : `Analyzed: ${teaser.enteredPeopleCount} ${teaser.enteredPeopleCount === 1 ? "person" : "people"}`}
             </span>
             {scanId && (
               <>
@@ -1079,15 +1054,7 @@ export function RootsResultsView({
         )}
 
         <h2 className="text-xl font-extrabold text-[#172B4D] sm:text-2xl">
-          {isGenealogy
-            ? locale === "ru"
-              ? "Вот что удалось узнать об истории вашей семьи и корнях"
-              : locale === "uk"
-                ? "Ось що вдалося дізнатися про історію вашої родини"
-                : "Here is what we uncovered about your family history & roots"
-            : hasFindings
-              ? t.foundTitle
-              : t.noLeadsTitle}
+          {hasFindings ? t.foundTitle : t.noLeadsTitle}
         </h2>
 
         <p className="mt-2 text-sm leading-relaxed text-slate-700">
@@ -1274,7 +1241,7 @@ export function RootsResultsView({
                           </span>
                         </div>
 
-                        {!isGenealogy && lead.citizenshipHint && (
+                        {lead.citizenshipHint && (
                           <div className="rounded-lg border border-[#B8873B]/35 bg-[#FDF8EE] px-3 py-2 text-[11px] text-[#7A541C]">
                             <strong className="font-semibold">
                               {t.heritageHintLabel}:{" "}
@@ -1450,7 +1417,7 @@ export function RootsResultsView({
             )}
 
           {/* 5. DETAILED HISTORICAL BORDER MATCHES (directly below the map) */}
-          {!isGenealogy && fullReport.borderFindings.length > 0 && (
+          {fullReport.borderFindings.length > 0 && (
             <div className="space-y-3">
               <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D] sm:text-lg">
                 <Globe2 className="h-4 w-4 text-[#2A6F4E]" aria-hidden="true" />
@@ -1489,8 +1456,7 @@ export function RootsResultsView({
           )}
 
           {/* 6. MATCHED CITIZENSHIP & RESIDENCY PATHWAYS (Aha Moment: concrete programs & benefits) */}
-          {!isGenealogy &&
-            fullReport.freePathwayPreviews &&
+          {fullReport.freePathwayPreviews &&
             fullReport.freePathwayPreviews.length > 0 && (
               <PathwaysBenefitsSection
                 locale={locale}
@@ -1519,7 +1485,7 @@ export function RootsResultsView({
             )}
 
           {/* 7. COMPACT PASSPORT COVERAGE HOOK (~10% open sources -> check gated archives, placed AFTER full free value) */}
-          {!isGenealogy && !isPaidTier && !isJobActive && (
+          {!isPaidTier && !isJobActive && (
             <PassportCoverageHookCard
               locale={locale}
               matchedCountries={teaser.matchedCountries}
@@ -1540,16 +1506,6 @@ export function RootsResultsView({
                   onOpenUnlock("full_dossier");
                 }
               }}
-            />
-          )}
-
-          {isGenealogy && (
-            <GenealogyTimelineSection
-              locale={locale}
-              townContexts={fullReport.townContexts ?? []}
-              leads={fullReport.leads}
-              borderFindings={fullReport.borderFindings}
-              matchedCountries={teaser.matchedCountries}
             />
           )}
 
@@ -1785,7 +1741,7 @@ export function RootsResultsView({
                         if (onConfirmUnlock) {
                           openInlineUpgrade({ hasDocs: false });
                         } else {
-                          onOpenUnlock(isGenealogy ? "deep_archive" : "full_dossier");
+                          onOpenUnlock("full_dossier");
                         }
                       }}
                       className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172B4D] px-5 py-3 text-xs font-bold text-white shadow-md shadow-[#172B4D]/15 transition hover:bg-[#1E3A68] sm:text-sm"
@@ -1957,31 +1913,6 @@ export function RootsResultsView({
 
       {/* Footer Actions */}
       <div className="flex flex-col items-stretch justify-center gap-2.5 pt-2 sm:flex-row sm:items-center sm:gap-3 print:hidden">
-        {isGenealogy && canDownloadTree && tree && (
-          <button
-            type="button"
-            onClick={() => {
-              downloadTreeAsGedcom(tree);
-              trackEvent("gedcom_exported", {
-                locale,
-                scanId,
-                intent,
-                source: "results_footer",
-              });
-            }}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#2A6F4E]/40 bg-[#EEF7F2] px-5 py-2.5 text-xs font-bold text-[#1E4F38] shadow-2xs transition hover:bg-[#2A6F4E] hover:text-white sm:text-sm"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span>
-              {locale === "ru"
-                ? "Скачать дерево (.ged)"
-                : locale === "uk"
-                  ? "Завантажити дерево (.ged)"
-                  : "Download Tree (.ged)"}
-            </span>
-          </button>
-        )}
-
         <button
           type="button"
           onClick={onEditTree}
@@ -1989,13 +1920,11 @@ export function RootsResultsView({
         >
           <Pencil className="h-4 w-4" aria-hidden="true" />
           <span>
-            {isGenealogy
-              ? t.editTreeBtn
-              : locale === "ru"
-                ? "Изменить список предков"
-                : locale === "uk"
-                  ? "Змінити список предків"
-                  : "Edit ancestors"}
+            {locale === "ru"
+              ? "Изменить список предков"
+              : locale === "uk"
+                ? "Змінити список предків"
+                : "Edit ancestors"}
           </span>
         </button>
 
@@ -2006,13 +1935,11 @@ export function RootsResultsView({
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           <span>
-            {isGenealogy
-              ? t.newTreeBtn
-              : locale === "ru"
-                ? "Новая проверка"
-                : locale === "uk"
-                  ? "Нова перевірка"
-                  : "New check"}
+            {locale === "ru"
+              ? "Новая проверка"
+              : locale === "uk"
+                ? "Нова перевірка"
+                : "New check"}
           </span>
         </button>
       </div>

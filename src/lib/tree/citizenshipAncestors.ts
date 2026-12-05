@@ -11,7 +11,6 @@ export interface CitizenshipAncestorDraft {
 
 export const CITIZENSHIP_SINGLE_STORAGE_KEY = "roots_radar_citizenship_single_v1";
 export const CITIZENSHIP_MULTI_STORAGE_KEY = "roots_radar_citizenship_multi_v1";
-export const GENEALOGY_TREE_STORAGE_KEY = "roots_radar_genealogy_tree_v3";
 
 export function createEmptyAncestorDraft(
   index = 1,

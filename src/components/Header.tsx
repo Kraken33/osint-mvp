@@ -4,17 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
-import {
-  getProductHomeRoute,
-  ROUTES,
-  type ProductArea,
-} from "@/lib/routes";
+import { ROUTES } from "@/lib/routes";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type { Locale } from "@/lib/types";
 
 interface HeaderProps {
   locale: Locale;
-  product?: ProductArea;
 }
 
 interface NavLinkItem {
@@ -23,141 +18,52 @@ interface NavLinkItem {
   isActive: (pathname: string) => boolean;
 }
 
-export function Header({ locale, product = "hub" }: HeaderProps) {
+export function Header({ locale }: HeaderProps) {
   const pathname = usePathname() || "/";
   const t = TREE_TRANSLATIONS[locale].header;
 
-  const brandHref = getProductHomeRoute(product);
-
   const brandSubtitle =
-    product === "citizenship"
-      ? locale === "ru"
-        ? "Паспорт ЕС и ВНЖ по корням"
-        : locale === "uk"
-          ? "Паспорт ЄС і ПМП за корінням"
-          : "EU Citizenship & Residency by Descent"
-      : product === "genealogy"
-        ? locale === "ru"
-          ? "Генеалогическое дерево и архивы"
-          : locale === "uk"
-            ? "Родинне дерево та архіви"
-            : "Family Tree & Archival Genealogy"
-        : t.subtitle;
+    locale === "ru"
+      ? "Паспорт ЕС и ВНЖ по корням"
+      : locale === "uk"
+        ? "Паспорт ЄС і ПМП за корінням"
+        : "EU Citizenship & Residency by Descent";
 
   const brandBadge =
-    product === "citizenship"
-      ? locale === "ru"
-        ? "ВНЖ / ЕС"
-        : locale === "uk"
-          ? "ПМП / ЄС"
-          : "CITIZENSHIP"
-      : product === "genealogy"
-        ? locale === "ru"
-          ? "ГЕНЕАЛОГИЯ"
-          : locale === "uk"
-            ? "ГЕНЕАЛОГІЯ"
-            : "GENEALOGY"
-        : t.badge;
+    locale === "ru" ? "ВНЖ / ЕС" : locale === "uk" ? "ПМП / ЄС" : "CITIZENSHIP";
 
-  const navItems: NavLinkItem[] =
-    product === "citizenship"
-      ? [
-          {
-            href: ROUTES.citizenship.landing,
-            label:
-              locale === "ru"
-                ? "О программе"
-                : locale === "uk"
-                  ? "Про програму"
-                  : "Overview",
-            isActive: (p) => p === ROUTES.citizenship.landing,
-          },
-          {
-            href: ROUTES.citizenship.check,
-            label:
-              locale === "ru"
-                ? "Проверка"
-                : locale === "uk"
-                  ? "Перевірка"
-                  : "Check",
-            isActive: (p) => p.startsWith(ROUTES.citizenship.check),
-          },
-          {
-            href: ROUTES.pricing("citizenship"),
-            label:
-              locale === "ru"
-                ? "Тарифы"
-                : locale === "uk"
-                  ? "Тарифи"
-                  : "Pricing",
-            isActive: (p) => p === "/pricing",
-          },
-        ]
-      : product === "genealogy"
-        ? [
-            {
-              href: ROUTES.genealogy.landing,
-              label:
-                locale === "ru"
-                  ? "О сервисе"
-                  : locale === "uk"
-                    ? "Про сервіс"
-                    : "Overview",
-              isActive: (p) => p === ROUTES.genealogy.landing,
-            },
-            {
-              href: ROUTES.genealogy.tree,
-              label:
-                locale === "ru"
-                  ? "Дерево"
-                  : locale === "uk"
-                    ? "Дерево"
-                    : "Tree",
-              isActive: (p) => p.startsWith(ROUTES.genealogy.tree),
-            },
-            {
-              href: ROUTES.pricing("genealogy"),
-              label:
-                locale === "ru"
-                  ? "Тарифы"
-                  : locale === "uk"
-                    ? "Тарифи"
-                    : "Pricing",
-              isActive: (p) => p === "/pricing",
-            },
-          ]
-        : [
-            {
-              href: ROUTES.citizenship.landing,
-              label:
-                locale === "ru"
-                  ? "ВНЖ и паспорт"
-                  : locale === "uk"
-                    ? "ПМП і паспорт"
-                    : "Citizenship",
-              isActive: (p) => p.startsWith(ROUTES.citizenship.landing),
-            },
-            {
-              href: ROUTES.genealogy.landing,
-              label:
-                locale === "ru"
-                  ? "Генеалогия"
-                  : locale === "uk"
-                    ? "Генеалогія"
-                    : "Genealogy",
-              isActive: (p) => p.startsWith(ROUTES.genealogy.landing),
-            },
-            {
-              href: ROUTES.pricing(),
-              label:
-                locale === "ru"
-                  ? "Тарифы"
-                  : locale === "uk"
-                    ? "Тарифи"
-                    : "Pricing",
-              isActive: (p) => p === "/pricing",
-            },
-          ];
+  const navItems: NavLinkItem[] = [
+    {
+      href: ROUTES.home,
+      label:
+        locale === "ru"
+          ? "О сервисе"
+          : locale === "uk"
+            ? "Про сервіс"
+            : "Overview",
+      isActive: (p) => p === ROUTES.home,
+    },
+    {
+      href: ROUTES.check,
+      label:
+        locale === "ru"
+          ? "Проверка"
+          : locale === "uk"
+            ? "Перевірка"
+            : "Check",
+      isActive: (p) => p.startsWith(ROUTES.check),
+    },
+    {
+      href: ROUTES.pricing,
+      label:
+        locale === "ru"
+          ? "Тарифы"
+          : locale === "uk"
+            ? "Тарифи"
+            : "Pricing",
+      isActive: (p) => p === ROUTES.pricing,
+    },
+  ];
 
   const navAriaLabel =
     locale === "ru"
@@ -170,7 +76,7 @@ export function Header({ locale, product = "hub" }: HeaderProps) {
     <header className="safe-top-bar sticky top-0 z-30 border-b border-stone-200/90 bg-[#F8F7F4]/92 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
         <Link
-          href={brandHref}
+          href={ROUTES.home}
           className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-[#172B4D] sm:gap-3"
         >
           <Image

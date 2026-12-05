@@ -8,13 +8,9 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
-  Clock,
   Copy,
-  Globe2,
-  Landmark,
   Languages,
   Lock,
-  MapPin,
   Sparkles,
 } from "lucide-react";
 import { ONBOARDING_TRANSLATIONS } from "@/lib/i18n/onboardingTranslations";
@@ -23,10 +19,7 @@ import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import type {
   FreePathwayPreview,
   GeocodedMapPlace,
-  RealBorderFinding,
-  RealTreeLead,
   SurnameVariantPreview,
-  TownHistoricalContext,
   UserIntent,
 } from "@/lib/tree/treeTypes";
 import type { ConfidenceLevel, CountryCode, Locale } from "@/lib/types";
@@ -448,131 +441,6 @@ export function SurnameCodeSection({
           );
         })}
       </div>
-    </div>
-  );
-}
-
-interface GenealogyTimelineSectionProps {
-  locale: Locale;
-  townContexts: TownHistoricalContext[];
-  leads: RealTreeLead[];
-  borderFindings: RealBorderFinding[];
-  matchedCountries: CountryCode[];
-}
-
-export function GenealogyTimelineSection({
-  locale,
-  townContexts,
-  leads,
-  borderFindings,
-  matchedCountries,
-}: GenealogyTimelineSectionProps) {
-  const fv = ONBOARDING_TRANSLATIONS[locale].freeValue;
-
-  const timelineEvents = [
-    ...townContexts.map((tc, idx) => ({
-      id: `tc-${idx}`,
-      era: tc.birthYear || "1900–1945",
-      title: `${tc.ancestorName} — ${tc.place}`,
-      subtitle: tc.historicalRegion,
-      description: tc.summary,
-    })),
-    ...leads.slice(0, 3).map((lead) => ({
-      id: `tl-${lead.id}`,
-      era: lead.era,
-      title: lead.title,
-      subtitle: `${lead.location} • ${lead.sourceName}`,
-      description: lead.relationNote,
-    })),
-  ].slice(0, 6);
-
-  const countriesText = matchedCountries
-    .map((c) => `${COUNTRY_META[c].flag} ${COUNTRY_META[c].names[locale]}`)
-    .join(", ");
-
-  return (
-    <div className="space-y-6">
-      {/* Historical Town Contexts */}
-      {townContexts.length > 0 && (
-        <div className="space-y-3">
-          <div>
-            <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D] sm:text-lg">
-              <Landmark className="h-4 w-4 text-[#B8873B]" aria-hidden="true" />
-              <span>{fv.townContextsTitle}</span>
-            </h3>
-            <p className="mt-1 text-xs text-slate-600">{fv.townContextsSub}</p>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2">
-            {townContexts.map((tc, idx) => (
-              <div
-                key={`${tc.place}-${idx}`}
-                className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#172B4D]">
-                    <MapPin className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
-                    {tc.place}
-                  </span>
-                  {tc.birthYear && (
-                    <span className="rounded-md border border-stone-200 bg-[#F8F7F4] px-2 py-0.5 font-mono text-xs text-slate-600">
-                      {tc.birthYear}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-1 text-xs font-semibold text-[#8A6120]">
-                  {tc.historicalRegion}
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                  {tc.summary}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Family Timeline */}
-      {timelineEvents.length > 0 && (
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h3 className="flex items-center gap-2 text-base font-bold text-[#172B4D]">
-            <Clock className="h-4 w-4 text-[#2A6F4E]" aria-hidden="true" />
-            <span>{fv.timelineTitle}</span>
-          </h3>
-          <p className="mt-1 text-xs text-slate-600">{fv.timelineSub}</p>
-
-          <ol className="mt-4 space-y-4 border-l-2 border-[#B8873B]/40 pl-4">
-            {timelineEvents.map((ev) => (
-              <li key={ev.id} className="relative">
-                <span
-                  aria-hidden="true"
-                  className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#172B4D] shadow-xs"
-                />
-                <div className="font-mono text-[11px] font-bold text-[#8A6120]">
-                  {ev.era}
-                </div>
-                <div className="text-sm font-bold text-[#172B4D]">
-                  {ev.title}
-                </div>
-                <div className="text-xs font-medium text-[#2A6F4E]">
-                  {ev.subtitle}
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  {ev.description}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-
-      {/* Gentle informational note if historical borders also overlapped */}
-      {borderFindings.length > 0 && countriesText && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-[#2A6F4E]/25 bg-[#EEF7F2]/60 px-4 py-3 text-xs text-[#1E4F38]">
-          <Globe2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{fv.genealogyBorderNote(countriesText)}</span>
-        </div>
-      )}
     </div>
   );
 }

@@ -38,9 +38,9 @@ const PRICING_JSON_LD = {
           price: "0",
           priceCurrency: "EUR",
           availability: "https://schema.org/InStock",
-          url: `${SITE_URL}/citizenship/check`,
+          url: `${SITE_URL}/check`,
           description:
-            "Up to 2 free live scans per day: 1918–1945 border map, surname archival spellings, open-archive leads with source URLs, permanent report link, and GEDCOM export.",
+            "Up to 2 free live scans per day: 1918–1945 border map, surname archival spellings, open-archive leads with source URLs, and permanent report link.",
         },
         {
           "@type": "Offer",

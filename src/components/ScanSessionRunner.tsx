@@ -49,14 +49,12 @@ import {
   type DeepResearchJobState,
   type FamilyTreeState,
   type FullDossierAddon,
-  type GenealogyFocus,
   type OnboardingEntryMode,
   type PaidReportTier,
   type ReportTier,
   type TreeResearchStatusResponse,
   type TreeScanApiResponse,
   type TreeScanFullReport,
-  type UserIntent,
   type UserResearchContextInput,
 } from "@/lib/tree/treeTypes";
 
@@ -95,14 +93,10 @@ export interface ScanInputControls {
 }
 
 interface ScanSessionRunnerProps {
-  intent: UserIntent;
   entryMode: OnboardingEntryMode;
   returnRoute: string;
-  genealogyFocus?: GenealogyFocus[];
-  /** Optional tree snapshot passed ONLY in genealogy mode for GEDCOM export */
-  treeForExport?: FamilyTreeState;
   initialDemo?: boolean;
-  /** Optional callback to switch to another edit route (e.g. expand single -> multiple) */
+  /** Optional callback to switch to another edit route */
   onExpandToMultiple?: () => void;
   onResetInput: () => void;
   renderInput: (controls: ScanInputControls) => ReactNode;
@@ -120,16 +114,14 @@ const IDLE_JOB: DeepResearchJobState = {
 const LAST_PAYLOAD_STORAGE_KEY = "roots_radar_last_scan_payload_v1";
 
 export function ScanSessionRunner({
-  intent,
   entryMode,
   returnRoute,
-  genealogyFocus,
-  treeForExport,
   initialDemo = false,
   onExpandToMultiple,
   onResetInput,
   renderInput,
 }: ScanSessionRunnerProps) {
+  const intent = "citizenship" as const;
   const router = useRouter();
   const { locale } = useLocale();
   const t = TREE_TRANSLATIONS[locale];
@@ -273,7 +265,6 @@ export function ScanSessionRunner({
             locale,
             intent,
             entryMode: resolvedEntryMode,
-            genealogyFocus,
           }),
         });
 
@@ -355,7 +346,7 @@ export function ScanSessionRunner({
         setPhase("input");
       }
     },
-    [entryMode, genealogyFocus, intent, locale, t.tree.errorBanner]
+    [entryMode, intent, locale, t.tree.errorBanner]
   );
 
   useEffect(() => {
@@ -920,14 +911,11 @@ export function ScanSessionRunner({
             unlocked={unlocked}
             isUnlocking={isUnlocking}
             checkoutError={checkoutError}
-            tree={intent === "genealogy" ? treeForExport ?? activePayload : undefined}
             onOpenUnlock={handleOpenUnlock}
             onConfirmUnlock={handleConfirmUnlock}
             onRetryDeepResearch={handleRetryDeepResearch}
             onEditTree={
-              intent === "citizenship" &&
-              entryMode === "quick" &&
-              onExpandToMultiple
+              entryMode === "quick" && onExpandToMultiple
                 ? onExpandToMultiple
                 : handleEditBack
             }

@@ -733,9 +733,9 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Откроем 7 закрытых и профильных баз с предзаполненными запросами (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архив, Память Народа, Familio)",
       ],
       genealogySpotlightTitle:
-        "Расширьте дерево на 1–2 поколения глубже: точные архивные фонды, письма и хроника рода",
+        "Узнайте в разы больше реальных фактов о своём роде с глубоким AI-исследованием",
       genealogySpotlightSub:
-        "Открытые сайты показывают лишь часть записей. В глубоком пакете мы найдём, где сегодня лежат метрические и актовые книги по городам ваших предков, составим письма в архивы и соберём план восстановления родословной.",
+        "Бесплатный скан за 15 секунд проверяет лишь 4 открытые базы. В платном исследовании мы подключаем более мощный многоступенчатый AI с веб-поиском по историческим источникам, 7 закрытым базам и областным архивам по городам ваших предков — а готовую хронику рода оформим в PDF бонусом.",
       previewSectionTitle: "Посмотрите, что именно вы получите внутри",
       previewSectionSub:
         "Каждый блок подстраивается под данные вашего предка — нажмите «Показать пример», чтобы увидеть фрагмент готового отчёта:",
@@ -822,19 +822,21 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         const base =
           tier === "full_dossier"
             ? isGenealogy
-              ? `Получить полное генеалогическое досье — €${eur}`
+              ? `Запустить полное AI-исследование рода — €${eur}`
               : `Открыть полное досье и план — €${eur}`
-            : `Получить архивные фонды и письма — €${eur}`;
+            : isGenealogy
+              ? `Запустить глубокий поиск по роду — €${eur}`
+              : `Получить архивные фонды и письма — €${eur}`;
         return currencySuffix ? `${base} (${currencySuffix})` : base;
       },
       genealogyTierNames: {
         deep_archive: {
-          name: "Архивный поиск + Письма",
-          tagline: "Точные архивные фонды + письма в ЗАГС/архивы + до 2 справок",
+          name: "Глубокий поиск и Архивы",
+          tagline: "История городов предков + 7 закрытых баз + архивы и до 2 фото/справок",
         },
         full_dossier: {
-          name: "Полное генеалогическое досье",
-          tagline: "Углублённый поиск + хроника рода в PDF + до 5 справок",
+          name: "Полное AI-исследование рода",
+          tagline: "Многоступенчатый AI-поиск + план до XIX века + до 5 фото + хроника PDF",
         },
       },
       tierOutcomes: {
@@ -854,15 +856,15 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         },
         genealogy: {
           deep_archive: [
-            "Узнаете точные областные и зарубежные архивы, куда перевезли метрики по городам семьи",
-            "Получите готовые письма в ЗАГС и архивы на нужном языке — просто подставить контакты и отправить",
-            "Откроете 7 закрытых и профильных баз и разбор до 2 семейных документов",
+            "Подробная история каждого города и села предков именно в годы их жизни: уезд, приходы и события эпохи",
+            "Откроете 7 закрытых и профильных баз + узнаете точные архивы, где хранятся метрические книги, и получите готовые письма",
+            "AI-расшифровка до 2 старых семейных фото, писем или справок и проверка семейных легенд",
           ],
           full_dossier: [
-            "Всё из пакета «Архивный поиск + Письма» плюс углублённый многоступенчатый поиск и перекрёстная сверка веток",
-            "Получите готовую цепочку актов ЗАГС и метрик, чтобы шаг за шагом углубить дерево до XIX века",
-            "Расшифруете до 5 старых справок, фото и семейных легенд с проверкой несостыковок в датах и фамилиях",
-            "Красивое PDF-досье с хроникой семьи — можно распечатать и передать родным или сохранить как семейный архив",
+            "Всё из €5 + самый сильный многоступенчатый AI-поиск с веб-проверкой и перекрёстной сверкой всех веток рода",
+            "Глубокий исторический разбор фамилий, миграций и пошаговый план, как пробить дерево на 1–2 поколения до XIX века",
+            "Персональные вопросы для интервью со старшими родственниками под ваши города и расшифровка до 5 старых фото/документов",
+            "Бонус: вся собранная информация оформлена в аккуратную Хронику рода (PDF) — удобно сохранить и переслать семье",
           ],
         },
       },
@@ -1278,9 +1280,9 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Відкриємо 7 закритих і профільних баз із підготовленими запитами (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Яндекс Архів, Пам'ять Народу, Familio)",
       ],
       genealogySpotlightTitle:
-        "Розширте дерево на 1–2 покоління глибше: точні архівні фонди, листи та хроніка роду",
+        "Дізнайтеся в рази більше реальних фактів про свій рід із глибоким AI-дослідженням",
       genealogySpotlightSub:
-        "Відкриті сайти показують лише частину записів. У глибокому пакеті ми знайдемо, де сьогодні зберігаються метричні книги по містах предків, складемо листи до архівів і план відновлення родоводу.",
+        "Безкоштовний скан за 15 секунд перевіряє лише 4 відкриті бази. У платному дослідженні ми підключаємо потужніший багатоступеневий AI із веб-пошуком по історичних джерелах, 7 закритих базах і обласних архівах — а готову хроніку роду оформимо в PDF бонусом.",
       previewSectionTitle: "Подивіться, що саме ви отримаєте всередині",
       previewSectionSub:
         "Кожен блок підлаштовується під дані вашого предка — натисніть «Показати приклад», щоб побачити фрагмент готового звіту:",
@@ -1367,19 +1369,21 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         const base =
           tier === "full_dossier"
             ? isGenealogy
-              ? `Отримати повне генеалогічне досьє — €${eur}`
+              ? `Запустити повне AI-дослідження роду — €${eur}`
               : `Відкрити повне досьє та план — €${eur}`
-            : `Отримати архівні фонди й листи — €${eur}`;
+            : isGenealogy
+              ? `Запустити глибокий пошук по роду — €${eur}`
+              : `Отримати архівні фонди й листи — €${eur}`;
         return currencySuffix ? `${base} (${currencySuffix})` : base;
       },
       genealogyTierNames: {
         deep_archive: {
-          name: "Архівний пошук + Листи",
-          tagline: "Точні архівні фонди + листи до РАЦС/архівів + до 2 довідок",
+          name: "Глибокий пошук і Архіви",
+          tagline: "Історія міст предків + 7 закритих баз + архіви та до 2 фото/довідок",
         },
         full_dossier: {
-          name: "Повне генеалогічне досьє",
-          tagline: "Поглиблений пошук + хроніка роду у PDF + до 5 довідок",
+          name: "Повне AI-дослідження роду",
+          tagline: "Багатоступеневий AI-пошук + план до XIX ст. + до 5 фото + хроніка PDF",
         },
       },
       tierOutcomes: {
@@ -1399,15 +1403,15 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         },
         genealogy: {
           deep_archive: [
-            "Дізнаєтесь точні обласні й закордонні архіви, де зберігаються метрики по містах родини",
-            "Отримаєте готові листи до РАЦС та архівів потрібною мовою — просто додати контакти й надіслати",
-            "Відкриєте 7 закритих і профільних баз і розбір до 2 сімейних довідок",
+            "Детальна історія кожного міста й села предків саме в роки їхнього життя: повіт, парафії та події епохи",
+            "Відкриєте 7 закритих і профільних баз + дізнаєтесь точні архіви з метричними книгами й отримаєте готові листи",
+            "AI-розшифровка до 2 старих сімейних фото, листів або довідок і перевірка сімейних легенд",
           ],
           full_dossier: [
-            "Усе з пакета «Архівний пошук + Листи» плюс поглиблений багатоступеневий пошук і перехресна звірка гілок",
-            "Отримаєте готовий ланцюжок актів РАЦС і метрик, щоб крок за кроком заглибити дерево до XIX ст.",
-            "Розшифруєте до 5 старих довідок і сімейних легенд із перевіркою розбіжностей у датах та прізвищах",
-            "Охайне PDF-досьє з хронікою роду — зручно роздрукувати й передати рідним",
+            "Усе з €5 + найсильніший багатоступеневий AI-пошук із веб-перевіркою та перехресною звіркою гілок роду",
+            "Глибокий історичний розбір прізвищ, міграцій і покроковий план, як поглибити дерево до XIX століття",
+            "Персональні запитання для інтерв'ю зі старшими родичами та розшифровка до 5 старих фото/документів",
+            "Бонус: уся зібрана інформація оформлена в охайну Хроніку роду (PDF) — зручно зберегти й надіслати родині",
           ],
         },
       },
@@ -1823,9 +1827,9 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         "Unlock pre-filled queries across 7 gated and specialized portals (Arolsen, Yad Vashem, JewishGen, CompGen 1890, Yandex Archive, Pamyat Naroda, Familio)",
       ],
       genealogySpotlightTitle:
-        "Extend your family tree 1–2 generations deeper: exact archive fonds, letters & family chronicle",
+        "Uncover far more real facts about your family lineage with Deep AI Research",
       genealogySpotlightSub:
-        "Open websites only show a fraction of vital records. Deep Research pinpoints which archives hold metric books for your ancestors' towns, drafts archive letters, and builds a step-by-step genealogy plan.",
+        "The free 15-second scan only queries 4 open databases. Paid research activates our stronger multi-stage AI with live web verification across historical sources, 7 gated archives, and regional metric-book fonds — plus packages your findings into a printable PDF chronicle as a bonus.",
       previewSectionTitle: "See exactly what you receive inside",
       previewSectionSub:
         "Each section is tailored to your ancestor’s details — click “See example” to inspect a live sample from the report:",
@@ -1912,19 +1916,21 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         const base =
           tier === "full_dossier"
             ? isGenealogy
-              ? `Get Full Genealogy Dossier — €${eur}`
+              ? `Run Full AI Family Research — €${eur}`
               : `Unlock Full Dossier & Roadmap — €${eur}`
-            : `Get Archive Fonds & Letters — €${eur}`;
+            : isGenealogy
+              ? `Run Deep Lineage & Archive Search — €${eur}`
+              : `Get Archive Fonds & Letters — €${eur}`;
         return currencySuffix ? `${base} (${currencySuffix})` : base;
       },
       genealogyTierNames: {
         deep_archive: {
-          name: "Deep Archive + Letters",
-          tagline: "Exact archive fonds + ZAGS/parish letters + review of up to 2 docs",
+          name: "Deep Lineage & Archives",
+          tagline: "Ancestral town/era history + 7 gated databases + archives & up to 2 photos/docs",
         },
         full_dossier: {
-          name: "Full Genealogy Dossier",
-          tagline: "Deeper multi-stage search + printable PDF chronicle + up to 5 docs",
+          name: "Full AI Family Research",
+          tagline: "Multi-stage AI deep search + 19th-century roadmap + up to 5 photos + PDF chronicle",
         },
       },
       tierOutcomes: {
@@ -1944,15 +1950,15 @@ export const ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingTranslations> = {
         },
         genealogy: {
           deep_archive: [
-            "Locate the exact regional & foreign archives holding your family's metric and vital books",
-            "Send ready-to-copy inquiries in the archive's language without translation guesswork",
-            "Unlock 7 specialized gated portals & review for up to 2 old documents",
+            "Rich historical reconstruction of every ancestral town during the exact years your family lived there (district, parishes & events)",
+            "Unlock 7 gated & specialized databases + pinpoint surviving metric-book archives with ready-to-send inquiry letters",
+            "AI Vision decoding for up to 2 old family photos, letters, or certificates plus verification of family stories",
           ],
           full_dossier: [
-            "Everything in Deep Archive + deeper multi-stage search and cross-verification across branches",
-            "Get a clear chronological chain of civil & parish books to extend your tree back toward the 19th century",
-            "Decode up to 5 old certificates and family stories with date & spelling discrepancy checks",
-            "Save a clean printable PDF family chronicle to share with relatives",
+            "Everything in €5 + our strongest multi-stage AI Deep Research with cross-source verification across all family branches",
+            "Deep surname & migration analysis plus a concrete step-by-step plan to extend your tree into the 19th century",
+            "Tailored interview questions for older relatives based on your towns & eras + AI decoding for up to 5 old photos/docs",
+            "Bonus: all findings compiled into a clean printable PDF family chronicle to keep and share with relatives",
           ],
         },
       },

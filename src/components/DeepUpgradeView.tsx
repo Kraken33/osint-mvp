@@ -70,8 +70,6 @@ interface DeepUpgradeViewProps {
 
 type PreviewTabId = "letter" | "town" | "ocr" | "roadmap";
 
-const PAID_DEEP_TIERS: PaidReportTier[] = ["deep_archive", "full_dossier"];
-
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -129,7 +127,6 @@ export function DeepUpgradeView({
   const ot = ONBOARDING_TRANSLATIONS[locale];
   const u = ot.upgradeScreen;
   const p = TREE_TRANSLATIONS[locale].pricing;
-  const isGenealogy = intent === "genealogy";
   const isUpgradeMode = currentTier === "deep_archive";
 
   const defaultTier: PaidReportTier = (() => {
@@ -140,8 +137,7 @@ export function DeepUpgradeView({
     ) {
       return initialSelectedTier;
     }
-    if (currentTier === "deep_archive") return "full_dossier";
-    return isGenealogy ? "deep_archive" : "full_dossier";
+    return "full_dossier";
   })();
 
   const [selectedTier, setSelectedTier] = useState<PaidReportTier>(defaultTier);
@@ -341,17 +337,13 @@ export function DeepUpgradeView({
     ? u.passportsSpotlightTitle(targetCountryReadable)
     : hasDocsOrGuesses
       ? u.docsSpotlightTitle
-      : isGenealogy
-        ? u.genealogySpotlightTitle
-        : u.archivesSpotlightTitle;
+      : u.archivesSpotlightTitle;
 
   const spotlightSub = isPassportsSpotlight
     ? u.passportsSpotlightSub(targetCountryReadable, openCountriesReadable)
     : hasDocsOrGuesses
       ? u.docsSpotlightSub
-      : isGenealogy
-        ? u.genealogySpotlightSub
-        : u.archivesSpotlightSub;
+      : u.archivesSpotlightSub;
 
   const spotlightBullets = isPassportsSpotlight
     ? u.passportsSpotlightBullets(targetCountryReadable)
@@ -549,17 +541,11 @@ export function DeepUpgradeView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold text-[#172B4D]">
             🗺️{" "}
-            {isGenealogy
-              ? locale === "ru"
-                ? "Углублённый поиск + пошаговый план восстановления рода (PDF)"
-                : locale === "uk"
-                  ? "Поглиблений пошук + покроковий план відновлення роду (PDF)"
-                  : "Deeper Multi-Stage Search + Genealogy Plan (PDF)"
-              : locale === "ru"
-                ? "Углублённый поиск + правовой аудит 2026 и маршрут подачи (PDF)"
-                : locale === "uk"
-                  ? "Поглиблений пошук + правовий аудит 2026 і маршрут подачі (PDF)"
-                  : "Deeper Multi-Stage Search + 2026 Legal Audit & Filing Roadmap (PDF)"}
+            {locale === "ru"
+              ? "Углублённый поиск + правовой аудит 2026 и маршрут подачи (PDF)"
+              : locale === "uk"
+                ? "Поглиблений пошук + правовий аудит 2026 і маршрут подачі (PDF)"
+                : "Deeper Multi-Stage Search + 2026 Legal Audit & Filing Roadmap (PDF)"}
           </span>
           <span className="rounded-full bg-[#172B4D] px-2.5 py-0.5 text-[10px] font-bold text-white">
             €15 • {u.compareDossierLabel}
@@ -568,17 +554,11 @@ export function DeepUpgradeView({
         <ol className="space-y-1.5 text-xs text-slate-700">
           <li className="rounded-lg border border-stone-200 bg-white px-3 py-2">
             <strong className="text-[#172B4D]">1. </strong>
-            {isGenealogy
-              ? locale === "ru"
-                ? "Многоступенчатый углублённый поиск с перекрёстной сверкой архивных фондов и цепочкой актов ЗАГС и метрик до XIX века."
-                : locale === "uk"
-                  ? "Багатоступеневий поглиблений пошук із перехресною звіркою архівних фондів і ланцюжком актів РАЦС і метрик до XIX ст."
-                  : "Multi-stage deeper archival search with cross-checked fonds and a chronological vital-record chain back toward the 19th century."
-              : locale === "ru"
-                ? "Расширенный многоступенчатый поиск с перекрёстной сверкой источников и проверкой юридических ограничений 2026 года (год рождения, колено родства, язык)."
-                : locale === "uk"
-                  ? "Розширений багатоступеневий пошук із перехресною звіркою джерел та перевіркою юридичних обмежень 2026 року (рік народження, коліно, мова)."
-                  : "Multi-stage cross-checked search with a 2026 legal eligibility audit (birth-year cutoffs, generational limits, language rules)."}
+            {locale === "ru"
+              ? "Расширенный многоступенчатый поиск с перекрёстной сверкой источников и проверкой юридических ограничений 2026 года (год рождения, колено родства, язык)."
+              : locale === "uk"
+                ? "Розширений багатоступеневий пошук із перехресною звіркою джерел та перевіркою юридичних обмежень 2026 року (рік народження, коліно, мова)."
+                : "Multi-stage cross-checked search with a 2026 legal eligibility audit (birth-year cutoffs, generational limits, language rules)."}
           </li>
           <li className="rounded-lg border border-stone-200 bg-white px-3 py-2">
             <strong className="text-[#172B4D]">2. </strong>
@@ -838,24 +818,15 @@ export function DeepUpgradeView({
           </div>
         </div>
 
-        {/* Tier Cards (€15 anchored first for Citizenship, €5 first for Genealogy) */}
+        {/* Tier Cards (€15 anchored first) */}
         <div className="grid gap-3.5 md:grid-cols-2">
-          {(isGenealogy
-            ? PAID_DEEP_TIERS
-            : (["full_dossier", "deep_archive"] as PaidReportTier[])
-          ).map((tierId) => {
-            const baseCopy = p.tiers[tierId];
-            const tierKey = tierId as "deep_archive" | "full_dossier";
-            const tierName = isGenealogy
-              ? u.genealogyTierNames[tierKey].name
-              : baseCopy.name;
-            const tierTagline = isGenealogy
-              ? u.genealogyTierNames[tierKey].tagline
-              : baseCopy.tagline;
-            const outcomes =
-              u.tierOutcomes[isGenealogy ? "genealogy" : "citizenship"][
-                tierKey
-              ];
+          {(["full_dossier", "deep_archive"] as PaidReportTier[]).map(
+            (tierId) => {
+              const baseCopy = p.tiers[tierId];
+              const tierKey = tierId as "deep_archive" | "full_dossier";
+              const tierName = baseCopy.name;
+              const tierTagline = baseCopy.tagline;
+              const outcomes = u.tierOutcomes.citizenship[tierKey];
 
             const alreadyOwned = TIER_RANK[currentTier] >= TIER_RANK[tierId];
             const isSelected = !alreadyOwned && effectiveTier === tierId;
@@ -904,7 +875,7 @@ export function DeepUpgradeView({
                         ) : (
                           <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                         )}
-                        {isMax && !isGenealogy
+                        {isMax
                           ? u.recommendedForCitizenshipBadge
                           : baseCopy.badge}
                       </span>
@@ -1445,7 +1416,7 @@ export function DeepUpgradeView({
                     : u.valuePayCta(
                         effectiveTier as "deep_archive" | "full_dossier",
                         TIER_PRICE_EUR[effectiveTier],
-                        isGenealogy,
+                        false,
                         currency !== "EUR"
                           ? u.currencyRateHint(currency)
                           : undefined
