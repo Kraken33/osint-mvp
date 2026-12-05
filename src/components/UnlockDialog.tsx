@@ -19,6 +19,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { LocalhostPrefillButton } from "@/components/LocalhostPrefillButton";
 import { NativeDialog } from "@/components/NativeDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import { COUNTRY_META } from "@/lib/i18n/translations";
@@ -819,14 +820,27 @@ export function UnlockDialog({
 
         {/* Required Email for Lava.top Checkout & Report Link */}
         <div className="mt-3 rounded-xl border border-stone-200 bg-[#F8F7F4] p-3.5">
-          <label
-            htmlFor={emailId}
-            className="flex items-center gap-1.5 text-xs font-semibold text-[#172B4D]"
-          >
-            <Mail className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
-            <span>{p.emailLabel}</span>
-            <span className="text-rose-600">*</span>
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor={emailId}
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#172B4D]"
+            >
+              <Mail className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
+              <span>{p.emailLabel}</span>
+              <span className="text-rose-600">*</span>
+            </label>
+            <LocalhostPrefillButton
+              onPrefill={() => {
+                setEmail("test@rootsradar.cc");
+                setEmailError(null);
+                if (!notes.trim()) {
+                  setNotes(
+                    "По семейным рассказам бабушка родилась во Львове около 1932 года, девичья фамилия Ковальская."
+                  );
+                }
+              }}
+            />
+          </div>
           <input
             ref={emailInputRef}
             id={emailId}

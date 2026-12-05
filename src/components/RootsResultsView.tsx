@@ -39,6 +39,7 @@ import {
   RootsMapSection,
   SurnameCodeSection,
 } from "@/components/FreeValueSections";
+import { LocalhostPrefillButton } from "@/components/LocalhostPrefillButton";
 import { trackEvent } from "@/lib/analytics/track";
 import { ONBOARDING_TRANSLATIONS } from "@/lib/i18n/onboardingTranslations";
 import { COUNTRY_META } from "@/lib/i18n/translations";
@@ -916,10 +917,16 @@ export function RootsResultsView({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-slate-500">
-              {t.analyzedSummary(
-                teaser.enteredPeopleCount,
-                teaser.generationsFilled
-              )}
+              {isGenealogy
+                ? t.analyzedSummary(
+                    teaser.enteredPeopleCount,
+                    teaser.generationsFilled
+                  )
+                : locale === "ru"
+                  ? `Проверено: ${teaser.enteredPeopleCount} чел.`
+                  : locale === "uk"
+                    ? `Перевірено: ${teaser.enteredPeopleCount} осіб`
+                    : `Analyzed: ${teaser.enteredPeopleCount} ${teaser.enteredPeopleCount === 1 ? "person" : "people"}`}
             </span>
             {scanId && (
               <>
@@ -988,19 +995,27 @@ export function RootsResultsView({
               </div>
             ) : (
               <div className="space-y-2">
-                <div>
-                  <label
-                    htmlFor={saveEmailInputId}
-                    className="block text-xs font-bold text-[#172B4D]"
-                  >
-                    {fv.emailSaveHeading}
-                  </label>
-                  <p
-                    id={saveEmailHintId}
-                    className="mt-0.5 text-[11px] text-slate-600"
-                  >
-                    {fv.emailSaveHint}
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <label
+                      htmlFor={saveEmailInputId}
+                      className="block text-xs font-bold text-[#172B4D]"
+                    >
+                      {fv.emailSaveHeading}
+                    </label>
+                    <p
+                      id={saveEmailHintId}
+                      className="mt-0.5 text-[11px] text-slate-600"
+                    >
+                      {fv.emailSaveHint}
+                    </p>
+                  </div>
+                  <LocalhostPrefillButton
+                    onPrefill={() => {
+                      setSaveEmail("test@rootsradar.cc");
+                      setSaveEmailError(null);
+                    }}
+                  />
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
@@ -1942,7 +1957,7 @@ export function RootsResultsView({
 
       {/* Footer Actions */}
       <div className="flex flex-col items-stretch justify-center gap-2.5 pt-2 sm:flex-row sm:items-center sm:gap-3 print:hidden">
-        {canDownloadTree && tree && (
+        {isGenealogy && canDownloadTree && tree && (
           <button
             type="button"
             onClick={() => {
@@ -1973,7 +1988,15 @@ export function RootsResultsView({
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-xs font-bold text-[#172B4D] shadow-2xs transition hover:border-[#172B4D] sm:text-sm"
         >
           <Pencil className="h-4 w-4" aria-hidden="true" />
-          <span>{t.editTreeBtn}</span>
+          <span>
+            {isGenealogy
+              ? t.editTreeBtn
+              : locale === "ru"
+                ? "Изменить список предков"
+                : locale === "uk"
+                  ? "Змінити список предків"
+                  : "Edit ancestors"}
+          </span>
         </button>
 
         <button
@@ -1982,7 +2005,15 @@ export function RootsResultsView({
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-[#F8F7F4] px-5 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-stone-300 hover:text-[#172B4D] sm:text-sm"
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          <span>{t.newTreeBtn}</span>
+          <span>
+            {isGenealogy
+              ? t.newTreeBtn
+              : locale === "ru"
+                ? "Новая проверка"
+                : locale === "uk"
+                  ? "Нова перевірка"
+                  : "New check"}
+          </span>
         </button>
       </div>
 

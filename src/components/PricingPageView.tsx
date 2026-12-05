@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,6 +20,11 @@ import { useLocale } from "@/components/LocaleProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { trackEvent } from "@/lib/analytics/track";
 import { FOOTER_LABELS } from "@/lib/legal/legalContent";
+import {
+  getProductHomeRoute,
+  ROUTES,
+  type ProductArea,
+} from "@/lib/routes";
 import type { Locale } from "@/lib/types";
 
 interface PricingTierCard {
@@ -125,7 +131,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "Shareable permanent report link (/report/[id]) + GEDCOM export",
         ],
         cta: "Run Free Scan",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
       {
         id: "deep_archive",
@@ -145,7 +151,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "AI OCR decoding for up to 2 uploaded certificates (JPG/PNG/PDF) + hypothesis check",
         ],
         cta: "Start Free Scan → Unlock €5",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
       {
         id: "full_dossier",
@@ -168,7 +174,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         ],
         highlighted: true,
         cta: "Start Free Scan → Unlock €15",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
     ],
   },
@@ -237,7 +243,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "Постоянная ссылка на отчёт (/report/[id]) и экспорт GEDCOM",
         ],
         cta: "Запустить бесплатный скан",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
       {
         id: "deep_archive",
@@ -257,7 +263,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "AI-расшифровка до 2 загруженных справок (JPG/PNG/PDF) + проверка семейных гипотез",
         ],
         cta: "Сначала бесплатный скан → €5",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
       {
         id: "full_dossier",
@@ -280,7 +286,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         ],
         highlighted: true,
         cta: "Сначала бесплатный скан → €15",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
     ],
   },
@@ -341,7 +347,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "Постійне посилання на звіт (/report/[id]) та експорт GEDCOM",
         ],
         cta: "Запустити безкоштовний скан",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
       {
         id: "deep_archive",
@@ -361,7 +367,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
           "AI-розшифровка до 2 завантажених довідок (JPG/PNG/PDF) + перевірка гіпотез",
         ],
         cta: "Спочатку безкоштовний скан → €5",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
       {
         id: "full_dossier",
@@ -384,7 +390,7 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
         ],
         highlighted: true,
         cta: "Спочатку безкоштовний скан → €15",
-        href: "/?step=mode",
+        href: "/citizenship/check",
       },
     ],
   },
@@ -392,20 +398,32 @@ const PRICING_COPY: Record<Locale, PricingCopy> = {
 
 export function PricingPageView() {
   const { locale } = useLocale();
+  const searchParams = useSearchParams();
+  const rawProduct = searchParams.get("product");
+  const product: ProductArea =
+    rawProduct === "citizenship" || rawProduct === "genealogy"
+      ? rawProduct
+      : "hub";
+  const backHref = getProductHomeRoute(product);
+  const startHref =
+    product === "genealogy"
+      ? ROUTES.genealogy.tree
+      : ROUTES.citizenship.check;
+
   const copy = PRICING_COPY[locale];
   const labels = FOOTER_LABELS[locale];
 
   useEffect(() => {
-    trackEvent("pricing_viewed", { locale });
-  }, [locale]);
+    trackEvent("pricing_viewed", { locale, product });
+  }, [locale, product]);
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header locale={locale} />
+      <Header locale={locale} product={product} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
         <Link
-          href="/"
+          href={backHref}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-[#172B4D]"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -501,7 +519,7 @@ export function PricingPageView() {
               </ul>
 
               <Link
-                href={tier.href}
+                href={startHref}
                 className={`mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${
                   tier.highlighted
                     ? "bg-[#172B4D] text-white shadow-sm hover:bg-[#1E3A68]"

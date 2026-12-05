@@ -11,6 +11,7 @@ import {
   Trees,
   X,
 } from "lucide-react";
+import { LocalhostPrefillButton } from "@/components/LocalhostPrefillButton";
 import { trackEvent } from "@/lib/analytics/track";
 import { TREE_TRANSLATIONS } from "@/lib/i18n/treeTranslations";
 import { downloadTreeAsGedcom } from "@/lib/tree/gedcomExport";
@@ -455,6 +456,10 @@ export function RootsTreeBuilder({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <LocalhostPrefillButton
+              onPrefill={handleFillExample}
+              label="Предзаполнить"
+            />
             <button
               type="button"
               onClick={handleFillExample}

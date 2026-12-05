@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Loader2 } from "lucide-react";
 import { PricingPageView } from "@/components/PricingPageView";
 
 const SITE_URL =
@@ -36,7 +38,7 @@ const PRICING_JSON_LD = {
           price: "0",
           priceCurrency: "EUR",
           availability: "https://schema.org/InStock",
-          url: `${SITE_URL}/?step=mode`,
+          url: `${SITE_URL}/citizenship/check`,
           description:
             "Up to 2 free live scans per day: 1918–1945 border map, surname archival spellings, open-archive leads with source URLs, permanent report link, and GEDCOM export.",
         },
@@ -101,7 +103,18 @@ export default function PricingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(PRICING_JSON_LD) }}
       />
-      <PricingPageView />
+      <Suspense
+        fallback={
+          <div className="flex min-h-dvh items-center justify-center bg-[#F8F7F4]">
+            <Loader2
+              className="h-7 w-7 animate-spin text-[#172B4D]"
+              aria-hidden="true"
+            />
+          </div>
+        }
+      >
+        <PricingPageView />
+      </Suspense>
     </>
   );
 }

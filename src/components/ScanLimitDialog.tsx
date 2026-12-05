@@ -14,6 +14,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { LocalhostPrefillButton } from "@/components/LocalhostPrefillButton";
 import { NativeDialog } from "@/components/NativeDialog";
 import { trackEvent } from "@/lib/analytics/track";
 import type {
@@ -489,13 +490,21 @@ export function ScanLimitDialog({
 
           {/* Email input */}
           <div>
-            <label
-              htmlFor={emailId}
-              className="flex items-center gap-1.5 text-xs font-semibold text-[#172B4D]"
-            >
-              <Mail className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
-              <span>{copy.emailLabel}</span>
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor={emailId}
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#172B4D]"
+              >
+                <Mail className="h-3.5 w-3.5 text-[#B8873B]" aria-hidden="true" />
+                <span>{copy.emailLabel}</span>
+              </label>
+              <LocalhostPrefillButton
+                onPrefill={() => {
+                  setEmail("test@rootsradar.cc");
+                  setEmailError(null);
+                }}
+              />
+            </div>
             <input
               ref={emailInputRef}
               id={emailId}

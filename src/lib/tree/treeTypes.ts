@@ -14,7 +14,11 @@ export type PersonRelation =
   | "paternal_gm"
   | "paternal_gf"
   | "great_gm"
-  | "great_gf";
+  | "great_gf"
+  | "parent"
+  | "grandparent"
+  | "great_grandparent"
+  | "ancestor";
 
 export type TreeGeneration = 0 | 1 | 2 | 3;
 

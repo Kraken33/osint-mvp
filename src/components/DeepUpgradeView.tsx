@@ -21,6 +21,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { LocalhostPrefillButton } from "@/components/LocalhostPrefillButton";
 import { trackEvent } from "@/lib/analytics/track";
 import { ONBOARDING_TRANSLATIONS } from "@/lib/i18n/onboardingTranslations";
 import { COUNTRY_META } from "@/lib/i18n/translations";
@@ -1344,13 +1345,26 @@ export function DeepUpgradeView({
 
           {/* Email */}
           <div>
-            <label
-              htmlFor={emailId}
-              className="flex items-center gap-1.5 text-xs font-bold text-[#172B4D]"
-            >
-              <Mail className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
-              <span>{p.emailLabel}</span>
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor={emailId}
+                className="flex items-center gap-1.5 text-xs font-bold text-[#172B4D]"
+              >
+                <Mail className="h-3.5 w-3.5 text-[#2A6F4E]" aria-hidden="true" />
+                <span>{p.emailLabel}</span>
+              </label>
+              <LocalhostPrefillButton
+                onPrefill={() => {
+                  setEmail("test@rootsradar.cc");
+                  setEmailError(null);
+                  if (!notes.trim()) {
+                    setNotes(
+                      "По семейным рассказам бабушка родилась во Львове около 1932 года, девичья фамилия Ковальская."
+                    );
+                  }
+                }}
+              />
+            </div>
             <p id={emailHintId} className="mt-0.5 text-[11px] text-slate-500">
               {p.emailHint}
             </p>

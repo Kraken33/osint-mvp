@@ -29,9 +29,13 @@ const VALID_RELATIONS = new Set<PersonRelation>([
   "paternal_gf",
   "great_gm",
   "great_gf",
+  "parent",
+  "grandparent",
+  "great_grandparent",
+  "ancestor",
 ]);
 
-const VALID_NODE_ID_REGEX = /^self(\.[mf]){0,3}$/;
+const VALID_NODE_ID_REGEX = /^(?:self(?:\.[mf]){0,3}|ancestor\.(?:[1-9]|1[0-5]))$/;
 
 export async function readJsonBodyWithLimit<T>(
   req: Request,
@@ -277,32 +281,49 @@ export function sanitizeFamilyTreeInput(raw: unknown): FamilyTreeState | null {
     if (!value || typeof value !== "object" || Array.isArray(value)) continue;
 
     const p = value as Partial<TreePerson>;
-    const derivedGen = Math.min(
-      3,
-      Math.max(0, key === "self" ? 0 : key.split(".").length - 1)
+    const isFlatAncestor = key.startsWith("ancestor.");
+    const rawGeneration =
+      typeof p.generation === "number" && Number.isFinite(p.generation)
+        ? Math.min(3, Math.max(1, Math.round(p.generation)))
+        : p.relation === "parent"
+          ? 1
+          : p.relation === "great_grandparent"
+            ? 3
+            : 2;
+
+    const derivedGen = (
+      isFlatAncestor
+        ? rawGeneration
+        : Math.min(3, Math.max(0, key === "self" ? 0 : key.split(".").length - 1))
     ) as TreeGeneration;
 
     const relation: PersonRelation =
       typeof p.relation === "string" &&
       VALID_RELATIONS.has(p.relation as PersonRelation)
         ? (p.relation as PersonRelation)
-        : derivedGen === 0
-          ? "self"
-          : derivedGen === 1
-            ? key.endsWith(".m")
-              ? "mother"
-              : "father"
-            : derivedGen === 2
-              ? key === "self.m.m"
-                ? "maternal_gm"
-                : key === "self.m.f"
-                  ? "maternal_gf"
-                  : key === "self.f.m"
-                    ? "paternal_gm"
-                    : "paternal_gf"
-              : key.endsWith(".m")
-                ? "great_gm"
-                : "great_gf";
+        : isFlatAncestor
+          ? derivedGen === 1
+            ? "parent"
+            : derivedGen === 3
+              ? "great_grandparent"
+              : "ancestor"
+          : derivedGen === 0
+            ? "self"
+            : derivedGen === 1
+              ? key.endsWith(".m")
+                ? "mother"
+                : "father"
+              : derivedGen === 2
+                ? key === "self.m.m"
+                  ? "maternal_gm"
+                  : key === "self.m.f"
+                    ? "maternal_gf"
+                    : key === "self.f.m"
+                      ? "paternal_gm"
+                      : "paternal_gf"
+                : key.endsWith(".m")
+                  ? "great_gm"
+                  : "great_gf";
 
     const rawYear =
       typeof p.birthYear === "string"

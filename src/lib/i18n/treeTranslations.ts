@@ -203,6 +203,10 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       paternal_gf: "Paternal Grandfather",
       great_gm: "Great-Grandmother",
       great_gf: "Great-Grandfather",
+      parent: "Parent",
+      grandparent: "Grandparent",
+      great_grandparent: "Great-Grandparent",
+      ancestor: "Ancestor",
     },
     fields: {
       firstName: "First name",
@@ -465,6 +469,10 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       paternal_gf: "Дедушка (по папе)",
       great_gm: "Прабабушка",
       great_gf: "Прадедушка",
+      parent: "Родитель",
+      grandparent: "Бабушка или дедушка",
+      great_grandparent: "Прабабушка или прадедушка",
+      ancestor: "Предок",
     },
     fields: {
       firstName: "Имя",
@@ -727,6 +735,10 @@ export const TREE_TRANSLATIONS: Record<Locale, TreeTranslations> = {
       paternal_gf: "Дідусь (по татові)",
       great_gm: "Прабабуся",
       great_gf: "Прадідусь",
+      parent: "Батько / Мати",
+      grandparent: "Бабуся або дідусь",
+      great_grandparent: "Прабабуся або прадідусь",
+      ancestor: "Предок",
     },
     fields: {
       firstName: "Ім'я",
